@@ -65,7 +65,8 @@ strict JSON reader in the test sources, since the JDK has none and JUnit stays t
 
 `DateTimeParseAllocationTest` and `SpanParseAllocationTest` run on their own task, `parseAllocation`, in the
 interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests keep the JIT. The
-README's allocation figures are measured there, and the tests hold them on Java 21 and on the newest Java.
+README's allocation figures are measured there. The tests compare a call with the same objects built directly, so they
+hold exactly on Java 21 and on the newest Java; a thrown refusal, most of it the JDK's stack trace, has a ceiling.
 
 The module is `io.ltr8.datetime`, exports the one package of that name and requires nothing (`PublicSurfaceTest`).
 
@@ -199,6 +200,8 @@ Each is easy to break silently; the test that holds it is named.
   U+00A0 among them, is written as it is.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
-- A parse allocates nothing beyond its value; a refusal that does not throw allocates nothing, but for the 16-byte
-  view a refusal of octets is handed; and a caller's functions that capture nothing make a parse that allocates
-  nothing (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).
+- A parse allocates nothing beyond its value, with two limits, both an offset's: what the JDK allocates to look up or
+  make the value's `ZoneOffset`, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal
+  that does not throw allocates nothing, but for the view a refusal of octets is handed; and a caller's functions that
+  capture nothing make a parse that allocates nothing, whatever the offset (`DateTimeParseAllocationTest`,
+  `SpanParseAllocationTest`).
