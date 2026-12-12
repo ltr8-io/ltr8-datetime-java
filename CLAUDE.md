@@ -4,10 +4,10 @@ A Java library, `io.ltr8.datetime`, for the dates and times of RFC 3339, and for
 Appendix A as XML Schema 1.1 Part 2 cuts ISO 8601's duration. Its runtime dependencies are of the ltr8 family alone: it
 may depend on another ltr8 library, and on nothing outside the family. It has none.
 
-The repository holds the build and no source yet. The library is being prepared within the TSON implementations for
-Java and TypeScript, which write and confirm it first, and it moves here once they have confirmed it. Bringing it is
-the first work here: what the library answers is settled at the hub, and `README.md` and this file gain their account
-of it in the change that brings it.
+It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
+`LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`, through `Dates`, `Times`, `DateTimes`,
+`Durations` and `Periods`, and a configured parser of each that judges bounds, a grid of fractional seconds and a
+span's step. What the library answers is settled at the hub.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
 of its own.
@@ -34,15 +34,17 @@ This repository is the Java port of the ltr8-datetime project, one library in se
 - **The version is the project's.** `X.Y.Z` means the same answers in every port, but for the differences
   `docs/differences.md` lists, and a release is cut in every port together.
 
-The library is written for TSON, and is being prepared in its Java implementation (`litterat/ltr8-io-tson-java`), in its
-module `ltr8-datetime`. A commit imported from there carries an `Imported-from:` trailer naming the original, and an issue or
-pull request such a message names is that repository's (`litterat/ltr8-io-tson-java#N`).
+The library is written for TSON, and is brought here from its Java implementation (`litterat/ltr8-io-tson-java`), from
+its module `ltr8-datetime`. A commit imported from there carries an `Imported-from:` trailer naming the original, and
+an issue or pull request such a message names is that repository's (`litterat/ltr8-io-tson-java#N`).
 
 ## Build
 
 ```
+scripts/fetch-suite.sh           # the conformance suite at the hub commit SUITE_PIN names, into .suite/
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.datetime.<a test class>"
+./gradlew parseAllocation        # what each parse allocates, in the interpreter; `test` runs it
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -53,9 +55,19 @@ and on the latest by running the build under each (`JAVA_HOME`).
 JDKs on the development machine are installed with SDKMAN, one directory a version under
 `~/.sdkman/candidates/java/` (list it for what is there): `JAVA_HOME=~/.sdkman/candidates/java/<version> ./gradlew build`.
 
-The module is `io.ltr8.datetime`, and exports the one package of that name. `src/main/java/module-info.java` is written
-with the first type: a module cannot export a package that holds none, so there is no module descriptor while there
-is no source.
+The tests include the project's conformance suite, which `HubVectorsTest` reads from `.suite/cases/` through
+`HubSuite`: the hub's `conformance/cases/` at the commit `SUITE_PIN` names, whose `README.md` is the contract the
+reader is written to. `scripts/fetch-suite.sh` fetches it, from the sibling `../ltr8-datetime` when that holds the
+commit and otherwise from GitHub, replaces a `.suite/` at another commit and leaves one at the pin alone. CI runs it
+before the build. Without `.suite/`, or with `.suite/PIN` other than `SUITE_PIN`, the reader fails and says to run the
+script; it never skips. `.suite/` is ignored by git and is in no jar. The reader parses the suite with `Json`, a
+strict JSON reader in the test sources, since the JDK has none and JUnit stays the tests' one dependency.
+
+`DateTimeParseAllocationTest` and `SpanParseAllocationTest` run on their own task, `parseAllocation`, in the
+interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests keep the JIT. The
+README's allocation figures are measured there, and the tests hold them on Java 21 and on the newest Java.
+
+The module is `io.ltr8.datetime`, exports the one package of that name and requires nothing (`PublicSurfaceTest`).
 
 ## A change
 
@@ -146,4 +158,41 @@ part; the upload is `curl`.
 
 Each is easy to break silently; the test that holds it is named.
 
-None is stated yet. An invariant is added here with the code that keeps it and the test that holds it.
+- The port passes the project's conformance suite at the hub commit `SUITE_PIN` names, every case, skipping none: the
+  port declares no capability it lacks (`HubVectorsTest`). Each case is asked of every entry point that answers it:
+  the parser and, with no option, the facade; the value function and the `java.time` value; whole and over a range;
+  as text and as UTF-8 octets. A failing case is a defect of the port or of the case, and either is a hub issue;
+  neither the reader nor the case is bent to pass. Moving the pin is a change like any other, from a hub issue.
+- A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
+  `java.time`'s parsers, which take ISO 8601's wider forms (`EquivalenceTest`, `ReasonTest`).
+- The fast read of the exact form and the scan of one character at a time give one answer, the same verdict, reason,
+  index and message, and octets agree with the characters they hold (`ExactFormOracleTest`). Only the scan names a
+  refusal.
+- A refusal names the first fault in judging order, and its index counts from the start of the caller's buffer, not
+  of the range read (`ReasonTest`, `SpanReasonTest`); the reasons and the constraints are declared in judging order
+  (`PublicSurfaceTest`).
+- What `java.time` cannot hold is refused under a reason of its own, never approximated: a leap second
+  (`LEAP_SECOND`) and a fraction finer than a nanosecond (`FRACTION_LENGTH`), whatever its digits (`ReasonTest`).
+- An offset beyond `ZoneOffset`'s `±18:00`, which RFC 3339 admits to `±23:59`, is read as the same instant at UTC; a
+  caller's value function is given the offset as written, and whether it was `-00:00` (`CallerFunctionsTest`,
+  `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
+  allows it and nothing wider.
+- A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
+  duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
+  `SpanEquivalenceTest`).
+- `text` writes what `parse` reads back to an equal value, each fraction in the fewest digits, and refuses a value
+  the form has no text for (`TextTest`, `SpanTextTest`). A writer refuses fields no read gives, and a `byte[]` too
+  short, before it writes anything (`CallerFunctionsTest`).
+- A time's bounds judge its time of day in UTC, which wraps at midnight; a date-time's the instant; a period's the
+  months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds.
+- A builder refuses exactly the incoherent options: both forms of one side, a lower bound above the upper or equal to
+  it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step
+  past 2^63 - 1 nanoseconds, and a period's bound or step with days (`ConstraintEquivalenceTest`,
+  `SpanConstraintEquivalenceTest`).
+- A refused text is quoted in a message with each control, format, separator and surrogate character escaped, to a
+  bound that counts code points and cuts no pair (`RefusedTextQuotingTest`).
+- The public types and members are exactly the settled ones, and a change to them is a change to the hub's
+  `docs/surface.md` (`PublicSurfaceTest`).
+- A parse allocates nothing beyond its value; a refusal that does not throw allocates nothing, but for the 16-byte
+  view a refusal of octets is handed; and a caller's functions that capture nothing make a parse that allocates
+  nothing (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).
