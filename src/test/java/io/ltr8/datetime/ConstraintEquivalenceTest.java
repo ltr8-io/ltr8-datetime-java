@@ -2,10 +2,15 @@ package io.ltr8.datetime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -101,6 +106,28 @@ class ConstraintEquivalenceTest {
                 assertEquals(expected.map(Enum::name), parser.violation(value).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
+        }
+    }
+
+    /**
+     * A parse counts a text's seconds itself, where {@code violation} takes them from {@code java.time}. The two meet
+     * where a parser whose one instant is {@code java.time}'s admits the text: every day a text names, each at a time
+     * and an offset of its own.
+     */
+    @Test
+    void aDateTimeReadIsJudgedAtTheInstantJavaTimeCounts() {
+        Random random = new Random(4);
+        byte[] text = new byte[40];
+        LocalDate last = LocalDate.of(9999, 12, 31);
+        for (LocalDate date = LocalDate.of(0, 1, 1); !date.isAfter(last); date = date.plusDays(1)) {
+            LocalTime time = LocalTime.ofSecondOfDay(random.nextInt(86_400));
+            int offsetMinutes = random.nextInt(-1439, 1440);
+            int end = DateTimes.writeText(date.getYear(), date.getMonthValue(), date.getDayOfMonth(), time.getHour(),
+                    time.getMinute(), time.getSecond(), 0, offsetMinutes * 60, false, text, 0);
+            OffsetDateTime instant = OffsetDateTime.of(LocalDateTime.of(date, time).minusMinutes(offsetMinutes),
+                    ZoneOffset.UTC);
+            assertTrue(DateTimes.parser().min(instant).max(instant).build().isValid(text, 0, end),
+                    () -> new String(text, 0, end, StandardCharsets.US_ASCII) + " is not at " + instant);
         }
     }
 

@@ -186,7 +186,9 @@ Each is easy to break silently; the test that holds it is named.
   the form has no text for (`TextTest`, `SpanTextTest`). A writer refuses fields no read gives, and a `byte[]` too
   short, before it writes anything (`CallerFunctionsTest`).
 - A time's bounds judge its time of day in UTC, which wraps at midnight; a date-time's the instant; a period's the
-  months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds.
+  months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds. A parse
+  counts a date-time's seconds itself, as `java.time` counts them for every day of the years 0000 to 9999
+  (`ConstraintEquivalenceTest`).
 - A builder refuses exactly the incoherent options: both forms of one side, a lower bound above the upper or equal to
   it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step
   past 2^63 - 1 nanoseconds, and a period's bound or step with days (`ConstraintEquivalenceTest`,
