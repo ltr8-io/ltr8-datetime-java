@@ -5,8 +5,9 @@ import java.time.OffsetDateTime;
 /**
  * Thrown by {@link DateTimeParser#parse} when the text is a date-time and the parser's options refuse it: a different
  * type from {@link DateTimeSyntaxException} so that text not of the form and a date-time outside the options are told
- * apart. {@link #constraint()} names the option and {@link #dateTime()} is the date-time refused, its offset as
- * written; the message is for reading, and may change.
+ * apart. {@link #constraint()} names the option and {@link #dateTime()} is the date-time refused, as {@code parse}
+ * would return it: its offset as written to {@code -18:00} and {@code +18:00}, and beyond that the same instant at UTC.
+ * The message is for reading, and may change.
  */
 public final class DateTimeConstraintException extends IllegalArgumentException {
 

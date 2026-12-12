@@ -97,7 +97,11 @@ millis.isValid("10:15:30.0001Z");                                        // fals
 ```
 
 `DateParser.ANY` and its siblings are the parsers with no option set. A parser is immutable and safe to share between
-threads. A builder refuses options that admit no value.
+threads. A builder refuses options that contradict each other or are out of range: both forms of one side, a lower
+bound above the upper or equal to it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to
+9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, and a period's with days. It does not look for a
+value the options admit: a period's `min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which
+refuses every period.
 
 A caller that builds its own value, or answers a refusal without an exception, passes two functions: the value
 function receives the fields as primitives, and the refusal function the reason and index, or the option broken and

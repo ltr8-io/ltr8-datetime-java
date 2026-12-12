@@ -6,10 +6,11 @@ import java.util.Locale;
  * Text a message quotes, which is text a parse refused and so may be anything: in double quotes, its first
  * {@value #BOUND} code points and then {@code ...} where more follow, so that a megabyte refused is not a megabyte
  * message. Each character of General_Category Cc, Cf, Zl, Zp or Cs, a lone surrogate among them, is escaped, so that
- * no control, format or separator character reaches a log as written; so are {@code "} and <code>&#92;</code>, so that the
- * quotation reads back as one. An escape is <code>&#92;uXXXX</code>, four uppercase hexadecimal digits, or
- * <code>&#92;u{XXXXX}</code> for a code point beyond the Basic Multilingual Plane. Every other character, the Hangul
- * fillers (Lo) and all else beyond ASCII, is written as it is. Every {@code ltr8-*} library quotes by this rule.
+ * no control or format character and no line or paragraph separator reaches a log as written; so are {@code "} and
+ * <code>&#92;</code>, so that the quotation reads back as one. An escape is <code>&#92;uXXXX</code>, four uppercase
+ * hexadecimal digits, or <code>&#92;u{XXXXX}</code> for a code point beyond the Basic Multilingual Plane. Every other
+ * character, the space separators (Zs), the Hangul fillers (Lo) and all else beyond ASCII, is written as it is. Every
+ * {@code ltr8-*} library quotes by this rule.
  */
 final class Quoting {
 

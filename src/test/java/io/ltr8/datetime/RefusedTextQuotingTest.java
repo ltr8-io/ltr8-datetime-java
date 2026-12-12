@@ -12,18 +12,19 @@ class RefusedTextQuotingTest {
 
     /**
      * One character of each escaped category -- Cc (U+0007, U+0085), Cf (U+200B, U+E0001), Zl, Zp, and Cs (a lone
-     * high and a lone low surrogate) -- then the Hangul fillers, which are Lo, and U+00E9.
+     * high and a lone low surrogate) -- then the characters written as they are: the Hangul fillers, which are Lo,
+     * U+00E9, and the space separators U+00A0 and U+3000, which are Zs.
      */
     private static final String MIXED = "\u0007\u0085\u200B\uDB40\uDC01\u2028\u2029\uD800\u115F\u3164\uFFA0"
-            + "\uDC00\u00E9";
+            + "\uDC00\u00E9\u00A0\u3000";
 
     private static final String QUOTED = "\"\\u0007\\u0085\\u200B\\u{E0001}\\u2028\\u2029\\uD800\u115F\u3164\uFFA0"
-            + "\\uDC00\u00E9\"";
+            + "\\uDC00\u00E9\u00A0\u3000\"";
 
     private static final String LONG = "\u0007" + "a".repeat(1 << 20);
 
     @Test
-    void aRefusedTextIsQuotedWithEachControlFormatSeparatorAndSurrogateEscaped() {
+    void aRefusedTextIsQuotedWithEachControlFormatLineSeparatorAndSurrogateEscaped() {
         for (String message : messages(MIXED)) {
             assertTrue(message.contains(QUOTED), message);
             assertTrue(message.codePoints().noneMatch(RefusedTextQuotingTest::escapedCategory), message);

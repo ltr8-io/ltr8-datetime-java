@@ -182,8 +182,9 @@ Each is easy to break silently; the test that holds it is named.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
   `SpanEquivalenceTest`).
-- `text` writes what `parse` reads back to an equal value, each fraction in the fewest digits, and refuses a value
-  the form has no text for (`TextTest`, `SpanTextTest`). A writer refuses fields no read gives, and a `byte[]` too
+- `text` writes what `parse` reads back to an equal value, but for a period, which is written by its months and reads
+  back as its `normalized()` value; each fraction is in the fewest digits, and a value the form has no text for is
+  refused (`TextTest`, `SpanTextTest`). A writer refuses fields no read gives, and a `byte[]` too
   short, before it writes anything (`CallerFunctionsTest`).
 - A time's bounds judge its time of day in UTC, which wraps at midnight; a date-time's the instant; a period's the
   months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds. A parse
@@ -193,8 +194,9 @@ Each is easy to break silently; the test that holds it is named.
   it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step
   past 2^63 - 1 nanoseconds, and a period's bound or step with days (`ConstraintEquivalenceTest`,
   `SpanConstraintEquivalenceTest`).
-- A refused text is quoted in a message with each control, format, separator and surrogate character escaped, to a
-  bound that counts code points and cuts no pair (`RefusedTextQuotingTest`).
+- A refused text is quoted in a message with each control, format, line separator, paragraph separator and surrogate
+  character escaped, to a bound that counts code points and cuts no pair (`RefusedTextQuotingTest`). A space separator,
+  U+00A0 among them, is written as it is.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A parse allocates nothing beyond its value; a refusal that does not throw allocates nothing, but for the 16-byte
