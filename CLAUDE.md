@@ -170,7 +170,8 @@ Each is easy to break silently; the test that holds it is named.
   index and message, and octets agree with the characters they hold (`ExactFormOracleTest`). Only the scan names a
   refusal.
 - A refusal names the first fault in judging order, and its index counts from the start of the caller's buffer, not
-  of the range read (`ReasonTest`, `SpanReasonTest`); the reasons and the constraints are declared in judging order
+  of the range read (`ReasonTest`, `SpanReasonTest`). A span past its range is refused at the component that takes it
+  past, whatever follows (`SpanReasonTest`). The reasons and the constraints are declared in judging order
   (`PublicSurfaceTest`).
 - What `java.time` cannot hold is refused under a reason of its own, never approximated: a leap second
   (`LEAP_SECOND`) and a fraction finer than a nanosecond (`FRACTION_LENGTH`), whatever its digits (`ReasonTest`).

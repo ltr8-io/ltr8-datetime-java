@@ -80,6 +80,7 @@ class SpanReasonTest {
                 Arguments.of(Span.DURATION, "P106751DT23H47M16.854775808S", Reason.MAGNITUDE, 15),
                 Arguments.of(Span.DURATION, "P106751DT24H", Reason.MAGNITUDE, 9),
                 Arguments.of(Span.DURATION, "PT99999999999999999999999H", Reason.MAGNITUDE, 2),
+                Arguments.of(Span.DURATION, "PT99999999H1M", Reason.MAGNITUDE, 2),
                 Arguments.of(Span.PERIOD, "PX", Reason.DIGIT, 1),
                 Arguments.of(Span.PERIOD, "P1Yx", Reason.DIGIT, 3),
                 Arguments.of(Span.PERIOD, "1Y", Reason.DESIGNATOR, 0),
@@ -100,6 +101,7 @@ class SpanReasonTest {
                 Arguments.of(Span.PERIOD, "P2147483648M", Reason.MONTHS_RANGE, 1),
                 Arguments.of(Span.PERIOD, "-P2147483649M", Reason.MONTHS_RANGE, 2),
                 Arguments.of(Span.PERIOD, "P178956970Y8M", Reason.MONTHS_RANGE, 11),
+                Arguments.of(Span.PERIOD, "P178956971Y1M", Reason.MONTHS_RANGE, 1),
                 Arguments.of(Span.PERIOD, "P99999999999999999999Y", Reason.MONTHS_RANGE, 1));
     }
 
