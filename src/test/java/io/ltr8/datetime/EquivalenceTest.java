@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
-import io.ltr8.datetime.LegacyDateTimeReads.Refusal;
+import io.ltr8.datetime.RegexDateTimeReads.Refusal;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.util.EnumSet;
@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every verdict of {@link LegacyDateTimeReads} is this library's: a text it accepted is accepted with an equal value,
- * the offset as written included, and a text it refused is refused for a reason of the same kind -- its regular
+ * Every verdict of {@link RegexDateTimeReads} is this library's: a text it accepts is accepted with an equal value,
+ * the offset as written included, and a text it refuses is refused for a reason of the same kind -- its regular
  * expression's refusal for one of the form, its digit count's for {@link Reason#FRACTION_LENGTH}, and
  * {@code java.time}'s for a field out of range.
  *
@@ -152,11 +152,11 @@ class EquivalenceTest {
     /** How many of the texts were accepted with an offset beyond 18:00. */
     static int agreeEverywhere(String text) {
         writtenBack(text);
-        return agree(text, LegacyDateTimeReads::date, (date, seconds) -> date, Dates::parse, Dates::tryParse,
+        return agree(text, RegexDateTimeReads::date, (date, seconds) -> date, Dates::parse, Dates::tryParse,
                 Dates::isValid)
-                + agree(text, LegacyDateTimeReads::time, OffsetTime::minusSeconds, Times::parse, Times::tryParse,
+                + agree(text, RegexDateTimeReads::time, OffsetTime::minusSeconds, Times::parse, Times::tryParse,
                         Times::isValid)
-                + agree(text, LegacyDateTimeReads::dateTime, OffsetDateTime::minusSeconds, DateTimes::parse,
+                + agree(text, RegexDateTimeReads::dateTime, OffsetDateTime::minusSeconds, DateTimes::parse,
                         DateTimes::tryParse, DateTimes::isValid);
     }
 
@@ -183,14 +183,14 @@ class EquivalenceTest {
         return seconds <= 18 * 3600 ? 0 : offset.group(2).equals("-") ? -seconds : seconds;
     }
 
-    private static <T> int agree(String text, Function<String, T> legacy, BiFunction<T, Long, T> atUtc,
+    private static <T> int agree(String text, Function<String, T> oracle, BiFunction<T, Long, T> atUtc,
             Function<String, T> parse, Function<String, Optional<T>> tryParse, Function<String, Boolean> isValid) {
         Matcher offset = BEYOND_EIGHTEEN_HOURS.matcher(text);
         int beyond = beyondEighteenHours(offset);
         T expected;
         try {
-            expected = beyond == 0 ? legacy.apply(text) : atUtc.apply(legacy.apply(offset.group(1) + "Z"), (long) beyond);
-        } catch (LegacyDateTimeReads.Refused refused) {
+            expected = beyond == 0 ? oracle.apply(text) : atUtc.apply(oracle.apply(offset.group(1) + "Z"), (long) beyond);
+        } catch (RegexDateTimeReads.Refused refused) {
             DateTimeSyntaxException thrown = refusal(text, parse);
             Set<Reason> kind = refused.refusal == Refusal.SHAPE ? FORM : refused.refusal == Refusal.PRECISION
                     ? EnumSet.of(Reason.FRACTION_LENGTH) : RANGE;

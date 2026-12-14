@@ -1,19 +1,30 @@
 package io.ltr8.datetime;
 
 import java.time.Period;
+import java.util.Optional;
 
 /**
- * Thrown by {@link PeriodParser#parse} when the text is a period and the parser's options refuse it: a different type
- * from {@link SpanSyntaxException} so that text not of the form and a period outside the options are told apart.
- * {@link #constraint()} names the option and {@link #period()} is the period refused; the message is for reading, and
- * may change.
+ * Thrown by {@link PeriodParser#parse}, and by {@link PeriodRefusal#length} and {@link PeriodRefusal#constraint}
+ * unless a caller overrides them, when the parser's options refuse a text for its length, or the period it is: a
+ * different type from {@link SpanSyntaxException}, so that text not of the form and what is outside the options are
+ * told apart. {@link #constraint()} names the option and {@link #period()} is the period refused; the message is for
+ * reading, and may change.
  */
 public final class PeriodConstraintException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** The option that refused the period, in the order a parser judges them. Each compares a number of months. */
+    /**
+     * The option that refused the text or the period, in the order a parser judges them. Each compares a number of
+     * months.
+     */
     public enum Constraint {
+
+        /** The text has fewer UTF-8 bytes than {@code minLength}. It may be no period. */
+        MIN_LENGTH,
+
+        /** The text has more UTF-8 bytes than {@code maxLength}. It may be no period. */
+        MAX_LENGTH,
 
         /** The period is fewer months than {@code min}. */
         MIN,
@@ -40,12 +51,23 @@ public final class PeriodConstraintException extends IllegalArgumentException {
         this.period = period;
     }
 
-    /** The option that refused the period. */
+    /** {@code constraint} is {@code MIN_LENGTH} or {@code MAX_LENGTH}, which refuses the text and knows no period. */
+    PeriodConstraintException(Constraint constraint, int limit, CharSequence text, int from, int to) {
+        super(Options.lengthRefusal(constraint == Constraint.MIN_LENGTH, limit, text, from, to));
+        this.constraint = constraint;
+        this.period = null;
+    }
+
+    /** The option that refused the text or the period. */
     public Constraint constraint() {
         return constraint;
     }
 
-    public Period period() {
-        return period;
+    /**
+     * The period refused, or empty where {@link #constraint()} is {@link Constraint#MIN_LENGTH} or
+     * {@link Constraint#MAX_LENGTH}: a text refused for its length is not read.
+     */
+    public Optional<Period> period() {
+        return Optional.ofNullable(period);
     }
 }

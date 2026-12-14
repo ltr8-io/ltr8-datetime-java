@@ -43,8 +43,8 @@ an issue or pull request such a message names is that repository's (`litterat/lt
 ```
 scripts/fetch-suite.sh           # the conformance suite at the hub commit SUITE_PIN names, into .suite/
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
-./gradlew test --tests "io.ltr8.datetime.<a test class>"
-./gradlew parseAllocation        # what each parse allocates, in the interpreter; `test` runs it
+./gradlew test --tests "io.ltr8.datetime.<a test class>"   # but for the two ParseAllocationTest classes
+./gradlew parseAllocation        # those two, what each parse allocates, in the interpreter; `test` runs it
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -180,6 +180,13 @@ Each is easy to break silently; the test that holds it is named.
   caller's value function is given the offset as written, and whether it was `-00:00` (`CallerFunctionsTest`,
   `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
   allows it and nothing wider.
+- A span's text has its length judged before anything else of it, and the length is the bytes of its UTF-8, a lone
+  surrogate three. `Utf8Length` answers it as two questions, whether the text is shorter and whether it is longer,
+  neither made from the other, and each reads no more of the text than tells: none of one of up to a third of its
+  limit, and none of one of more characters than its limit (`Utf8LengthTest`;
+  `LengthLimitTest.everyTextIsHeldToItsUtf8Bytes`, `aTextOfUpToAThirdOfItsLimitIsNotCounted`,
+  `noCharacterIsReadOfATextOfMoreThanTheLimit`). The README's table states the default and the greatest limit
+  (`LengthLimitTest.theReadmeStatesTheLimits`). A date, a time and a date-time have no such option.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
   `SpanEquivalenceTest`).
@@ -193,15 +200,18 @@ Each is easy to break silently; the test that holds it is named.
   (`ConstraintEquivalenceTest`).
 - A builder refuses exactly the incoherent options: both forms of one side, a lower bound above the upper or equal to
   it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step
-  past 2^63 - 1 nanoseconds, and a period's bound or step with days (`ConstraintEquivalenceTest`,
-  `SpanConstraintEquivalenceTest`).
+  past 2^63 - 1 nanoseconds, a period's bound or step with days (`ConstraintEquivalenceTest`,
+  `SpanConstraintEquivalenceTest`), and lengths that admit nothing or are past the greatest (`LengthLimitTest`).
+- A character of a text is read by `Input.charAt`, never by the sequence's own method, which is an interface call in a
+  program that passes sequences of several types, and several times as slow for a `String` (`CharacterReadTest`, over the
+  sources).
 - A refused text is quoted in a message with each control, format, line separator, paragraph separator and surrogate
   character escaped, to a bound that counts code points and cuts no pair (`RefusedTextQuotingTest`). A space separator,
   U+00A0 among them, is written as it is.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
-- A parse allocates nothing beyond its value, with two limits, both an offset's: what the JDK allocates to look up or
-  make the value's `ZoneOffset`, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal
-  that does not throw allocates nothing, but for the view a refusal of octets is handed; and a caller's functions that
-  capture nothing make a parse that allocates nothing, whatever the offset (`DateTimeParseAllocationTest`,
-  `SpanParseAllocationTest`).
+- A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an
+  offset's: what the JDK allocates to look up or make the value's `ZoneOffset`, and, for an offset beyond `±18:00`,
+  one value more, at UTC, which is dropped. A refusal that does not throw allocates nothing, but for the view a
+  refusal of octets is handed; and a caller's functions that capture nothing make a parse that allocates nothing,
+  whatever the offset (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).

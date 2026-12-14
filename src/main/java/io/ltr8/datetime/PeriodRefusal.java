@@ -23,6 +23,19 @@ public interface PeriodRefusal<T> {
     T syntax(CharSequence text, int from, int to, Reason reason, int index);
 
     /**
+     * Answers text over {@code [from, to)} of {@code text} whose length breaks {@code constraint},
+     * {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH}. It is judged before anything else of the text,
+     * which may be no period.
+     *
+     * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in UTF-8 bytes
+     * @return the parse's result
+     * @throws PeriodConstraintException unless overridden, as {@code parse} throws it
+     */
+    default T length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+        return PeriodRefusal.<T>throwing().length(text, from, to, constraint, limit);
+    }
+
+    /**
      * Answers a period {@code parser}'s options refuse: the text over {@code [from, to)} of {@code text} is the
      * period of {@code months}, as {@link PeriodValue#of} receives it, and it breaks {@code constraint}, the first
      * option in judging order it breaks.
@@ -36,9 +49,9 @@ public interface PeriodRefusal<T> {
 
     /**
      * The refusal {@link PeriodParser#parse(CharSequence)} uses: it throws a {@link SpanSyntaxException} for text
-     * that is not a period and a {@link PeriodConstraintException} for one the options refuse, each with the reason,
-     * index, constraint, period and message {@code parse} gives, and returns nothing, so it serves a parse of any
-     * value.
+     * that is not a period, and a {@link PeriodConstraintException} for a text of a length the options refuse or a
+     * period they refuse, each with the reason, index, constraint, period and message {@code parse} gives, and
+     * returns nothing, so it serves a parse of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> PeriodRefusal<T> throwing() {

@@ -101,11 +101,11 @@ class SpanConfigurableParserTest {
     void theRefusalNamesTheOptionTheValueAndTheLimit() {
         DurationConstraintException duration = assertThrows(DurationConstraintException.class,
                 () -> Durations.parser().multipleOf(Duration.ofMinutes(15)).build().parse("PT20M"));
-        assertEquals(Duration.ofMinutes(20), duration.duration());
+        assertEquals(Optional.of(Duration.ofMinutes(20)), duration.duration());
         assertEquals("PT20M is not a multiple of multipleOf PT15M", duration.getMessage());
         PeriodConstraintException period = assertThrows(PeriodConstraintException.class,
                 () -> Periods.parser().min(Period.ofYears(1)).build().parse("P11M"));
-        assertEquals(Period.ofMonths(11), period.period());
+        assertEquals(Optional.of(Period.ofMonths(11)), period.period());
         assertEquals("P11M is before min P1Y", period.getMessage());
     }
 
@@ -152,7 +152,7 @@ class SpanConfigurableParserTest {
             DurationConstraintException.Constraint constraint) {
         DurationConstraintException thrown = assertThrows(DurationConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Durations.parse(text), thrown.duration());
+        assertEquals(Optional.of(Durations.parse(text)), thrown.duration());
         assertEquals(Optional.of(constraint), parser.violation(Durations.parse(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryParse(text).isEmpty());
@@ -161,7 +161,7 @@ class SpanConfigurableParserTest {
     private static void assertPeriod(PeriodParser parser, String text, PeriodConstraintException.Constraint constraint) {
         PeriodConstraintException thrown = assertThrows(PeriodConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Periods.parse(text), thrown.period());
+        assertEquals(Optional.of(Periods.parse(text)), thrown.period());
         assertEquals(Optional.of(constraint), parser.violation(Periods.parse(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryParse(text).isEmpty());

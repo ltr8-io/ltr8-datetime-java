@@ -10,14 +10,14 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The read paths this library replaced, kept as the oracle its verdicts are tested against: a regular expression for
- * the shape, a count of the fraction's digits, then {@code java.time}'s own parse, whose refusal is caught; and the
- * fraction grid and the four bounds judged over each format's order. Test-only, and never to be fixed: where it
- * is wrong, the library reproduces it under a reason of its own.
+ * A second reading of a date, a time and a date-time, the oracle this library's verdicts are tested against: a regular
+ * expression for the shape, a count of the fraction's digits, then {@code java.time}'s own parse, whose refusal is
+ * caught; and the fraction grid and the four bounds judged over each format's order. It shares no code with the
+ * library, which is what its agreement is worth.
  */
-final class LegacyDateTimeReads {
+final class RegexDateTimeReads {
 
-    /** How the old read refused a text, in the order it judged them. */
+    /** How this read refuses a text, in the order it judges them. */
     enum Refusal {
         SHAPE, PRECISION, JAVA_TIME
     }
@@ -34,7 +34,7 @@ final class LegacyDateTimeReads {
         }
     }
 
-    /** Which bound refused a value, in the order the old read judged them. */
+    /** Which bound refuses a value, in the order this read judges them. */
     enum Broken {
         FRACTION_DIGITS, MIN, EXCLUSIVE_MIN, MAX, EXCLUSIVE_MAX
     }
@@ -49,7 +49,7 @@ final class LegacyDateTimeReads {
     private static final Pattern DATE_TIME = Pattern.compile(
             "\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?([Zz]|[+-]\\d{2}:\\d{2})");
 
-    private LegacyDateTimeReads() {
+    private RegexDateTimeReads() {
     }
 
     static LocalDate date(String text) {

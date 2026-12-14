@@ -12,7 +12,15 @@ final class Input {
     private Input() {
     }
 
+    /**
+     * The character at {@code index}, as every read of one asks for it. A {@code String} is asked as one, so that its
+     * reads stay direct in a program that passes other sequences too, where a sequence's {@code charAt} is an interface
+     * call.
+     */
     static char charAt(Object text, int index) {
+        if (text instanceof String string) {
+            return string.charAt(index);
+        }
         return text instanceof byte[] octets ? (char) (octets[index] & 0xFF) : ((CharSequence) text).charAt(index);
     }
 

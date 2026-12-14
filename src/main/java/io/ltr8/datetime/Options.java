@@ -7,7 +7,30 @@ import java.util.Comparator;
 /** What every builder of this package refuses, stated once over each format's order. */
 final class Options {
 
+    /** The greatest length of a span's text, in UTF-8 bytes, unless an option sets another, and the most it may set. */
+    static final int DEFAULT_MAX_LENGTH = 64;
+    static final int GREATEST_MAX_LENGTH = 8 * DEFAULT_MAX_LENGTH;
+
     private Options() {
+    }
+
+    /** Refuses lengths that admit no text, and a greatest length past the most an option may set. */
+    static void checkLengths(int minLength, int maxLength) {
+        if (minLength < 0) {
+            throw new IllegalArgumentException("minLength is negative: " + minLength);
+        }
+        if (maxLength < 1 || maxLength > GREATEST_MAX_LENGTH) {
+            throw new IllegalArgumentException("maxLength is " + maxLength + ", and is from 1 to " + GREATEST_MAX_LENGTH);
+        }
+        if (minLength > maxLength) {
+            throw new IllegalArgumentException("minLength, " + minLength + ", is greater than maxLength, " + maxLength);
+        }
+    }
+
+    /** The message of a constraint exception for a text's length, too short or too long. */
+    static String lengthRefusal(boolean tooShort, int limit, CharSequence text, int from, int to) {
+        return Quoting.quote(text, from, to) + (tooShort ? " is shorter than minLength, " : " is longer than maxLength, ")
+                + limit + " UTF-8 bytes";
     }
 
     /**

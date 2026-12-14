@@ -20,7 +20,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 /**
- * Each parser's options judge as {@link LegacyDateTimeReads} judged, over its order, and its builder refuses exactly
+ * Each parser's options judge as {@link RegexDateTimeReads} judges, over its order, and its builder refuses exactly
  * the incoherent options: both forms of one side, a lower bound above the upper or equal to it where either is
  * exclusive, and a {@code fractionDigits} outside 0 to 9.
  */
@@ -66,15 +66,15 @@ class ConstraintEquivalenceTest {
             bounds.max.ifPresent(builder::max);
             bounds.exclusiveMax.ifPresent(builder::exclusiveMax);
             fractionDigits.ifPresent(digits -> builder.fractionDigits(digits.intValue()));
-            if (!bounds.coherent(LegacyDateTimeReads.TIME_ORDER, fractionDigits)) {
+            if (!bounds.coherent(RegexDateTimeReads.TIME_ORDER, fractionDigits)) {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
             TimeParser parser = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 OffsetTime value = pool.get(random.nextInt(pool.size()));
-                Optional<LegacyDateTimeReads.Broken> expected = LegacyDateTimeReads.judgeFraction(fractionDigits,
-                        value.getNano()).or(() -> bounds.judge(value, LegacyDateTimeReads.TIME_ORDER));
+                Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
+                        value.getNano()).or(() -> bounds.judge(value, RegexDateTimeReads.TIME_ORDER));
                 assertEquals(expected.map(Enum::name), parser.violation(value).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
@@ -94,15 +94,15 @@ class ConstraintEquivalenceTest {
             bounds.max.ifPresent(builder::max);
             bounds.exclusiveMax.ifPresent(builder::exclusiveMax);
             fractionDigits.ifPresent(digits -> builder.fractionDigits(digits.intValue()));
-            if (!bounds.coherent(LegacyDateTimeReads.DATE_TIME_ORDER, fractionDigits)) {
+            if (!bounds.coherent(RegexDateTimeReads.DATE_TIME_ORDER, fractionDigits)) {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
             DateTimeParser parser = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 OffsetDateTime value = pool.get(random.nextInt(pool.size()));
-                Optional<LegacyDateTimeReads.Broken> expected = LegacyDateTimeReads.judgeFraction(fractionDigits,
-                        value.getNano()).or(() -> bounds.judge(value, LegacyDateTimeReads.DATE_TIME_ORDER));
+                Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
+                        value.getNano()).or(() -> bounds.judge(value, RegexDateTimeReads.DATE_TIME_ORDER));
                 assertEquals(expected.map(Enum::name), parser.violation(value).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
@@ -190,8 +190,8 @@ class ConstraintEquivalenceTest {
             return sign < 0 || sign == 0 && min.isPresent() && max.isPresent();
         }
 
-        Optional<LegacyDateTimeReads.Broken> judge(T value, Comparator<? super T> order) {
-            return LegacyDateTimeReads.judgeBounds(value, order, min, exclusiveMin, max, exclusiveMax);
+        Optional<RegexDateTimeReads.Broken> judge(T value, Comparator<? super T> order) {
+            return RegexDateTimeReads.judgeBounds(value, order, min, exclusiveMin, max, exclusiveMax);
         }
     }
 }

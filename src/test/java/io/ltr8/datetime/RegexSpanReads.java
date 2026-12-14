@@ -9,15 +9,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The read paths of the duration and the period this library replaced, kept as the oracle its verdicts are tested
- * against: a regular expression for the form, a check that a component is present, a count of the fraction's digits,
- * the components summed in {@link BigDecimal} and {@link BigInteger}, and the ceiling, then the options judged.
- * Test-only, and never to be fixed: where it is wrong, the library reproduces it under a reason of its own, save a
- * {@code T} with nothing after it, which the library refuses.
+ * A second reading of a duration and a period, the oracle this library's verdicts are tested against: a regular
+ * expression for the form, a check that a component is present, a count of the fraction's digits, the components
+ * summed in {@link BigDecimal} and {@link BigInteger}, and the ceiling, then the options judged. It shares no code
+ * with the library, which is what its agreement is worth. It reads a {@code T} with nothing after it, which the
+ * library refuses, and has no limit on a text's length.
  */
-final class LegacySpanReads {
+final class RegexSpanReads {
 
-    /** How the old read refused a text, in the order it judged them. */
+    /** How this read refuses a text, in the order it judges them. */
     enum Refusal {
         SHAPE, NO_COMPONENT, PRECISION, CEILING, INT_RANGE
     }
@@ -34,7 +34,7 @@ final class LegacySpanReads {
         }
     }
 
-    /** Which facet refused a value, in the order the old read judged them. */
+    /** Which option refuses a value, in the order this read judges them. */
     enum Broken {
         FRACTION_DIGITS, MIN, EXCLUSIVE_MIN, MAX, EXCLUSIVE_MAX, MULTIPLE_OF
     }
@@ -50,7 +50,7 @@ final class LegacySpanReads {
             new BigDecimal(BigInteger.valueOf(Long.MAX_VALUE)).movePointLeft(MAX_FRACTION_DIGITS);
     private static final BigInteger NANOS_PER_SECOND = BigInteger.valueOf(1_000_000_000L);
 
-    private LegacySpanReads() {
+    private RegexSpanReads() {
     }
 
     static Duration duration(String text) {
@@ -108,7 +108,7 @@ final class LegacySpanReads {
         }
     }
 
-    /** The old {@code fraction_digits}, bounds and {@code multiple_of} of a duration, on its seconds. */
+    /** The {@code fractionDigits}, bounds and {@code multipleOf} of a duration, on its seconds. */
     static Optional<Broken> judge(Duration value, Optional<Long> fractionDigits, Optional<Duration> min,
             Optional<Duration> exclusiveMin, Optional<Duration> max, Optional<Duration> exclusiveMax,
             Optional<Duration> multipleOf) {
@@ -127,7 +127,7 @@ final class LegacySpanReads {
                 && value.abs().toNanos() % step.abs().toNanos() == 0)).map(step -> Broken.MULTIPLE_OF);
     }
 
-    /** The old bounds and {@code multiple_of} of a period, on its months. */
+    /** The bounds and {@code multipleOf} of a period, on its months. */
     static Optional<Broken> judge(Period value, Optional<Period> min, Optional<Period> exclusiveMin,
             Optional<Period> max, Optional<Period> exclusiveMax, Optional<Period> multipleOf) {
         BigInteger months = months(value);

@@ -11,10 +11,12 @@ import java.util.OptionalInt;
  * Reads a duration as {@link Durations#parse} does and judges it against the options: from {@link Durations#parser()}.
  * Immutable, and safe to share between threads.
  *
- * <p>A duration is judged against {@code fractionDigits}, then its lower bound, {@code min} or {@code exclusiveMin},
- * then its upper, {@code max} or {@code exclusiveMax}, then {@code multipleOf}. The bounds compare the signed value,
- * as {@link Duration#compareTo} does, so {@code -PT1H} is less than {@code PT0S}; {@code multipleOf} judges the
- * magnitude, so {@code -PT30M} is a multiple of {@code PT15M}.
+ * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in UTF-8 bytes: a text of more
+ * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A duration is judged against
+ * {@code fractionDigits}, then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or
+ * {@code exclusiveMax}, then {@code multipleOf}. The bounds compare the signed value, as {@link Duration#compareTo}
+ * does, so {@code -PT1H} is less than {@code PT0S}; {@code multipleOf} judges the magnitude, so {@code -PT30M} is a
+ * multiple of {@code PT15M}.
  *
  * <p>The caller decides what a parse builds: {@link #parse(CharSequence, DurationValue, DurationRefusal)} takes the
  * function that makes the value and the one that answers a refusal, and {@link #reader} binds the two once.
@@ -28,7 +30,7 @@ import java.util.OptionalInt;
  */
 public final class DurationParser {
 
-    /** The parser of every duration: no option set. */
+    /** The parser of every duration of up to 64 UTF-8 bytes: no option set. */
     public static final DurationParser ANY = Durations.parser().build();
 
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
@@ -40,6 +42,8 @@ public final class DurationParser {
     private static final DurationValue<Boolean> ADMITTED = (seconds, nano) -> Boolean.TRUE;
     private static final DurationRefusal<Boolean> REFUSED = new Answer<>(Boolean.FALSE);
 
+    private final int minLength;
+    private final int maxLength;
     /** Each null where unset. */
     private final Duration min;
     private final Duration exclusiveMin;
@@ -57,6 +61,8 @@ public final class DurationParser {
     private final long step;
 
     private DurationParser(Builder builder, int fractionStep) {
+        this.minLength = builder.minLength;
+        this.maxLength = builder.maxLength;
         this.min = builder.min;
         this.exclusiveMin = builder.exclusiveMin;
         this.max = builder.max;
@@ -75,7 +81,7 @@ public final class DurationParser {
      * The duration {@code text} names, if the options admit it.
      *
      * @throws SpanSyntaxException if the text is not a duration
-     * @throws DurationConstraintException if it is one and an option refuses it
+     * @throws DurationConstraintException if an option refuses its length or the duration it is
      * @throws NullPointerException if {@code text} is null
      */
     public Duration parse(CharSequence text) {
@@ -86,7 +92,7 @@ public final class DurationParser {
      * The duration {@code text} names over {@code [from, to)}, if the options admit it.
      *
      * @throws SpanSyntaxException if the text is not a duration
-     * @throws DurationConstraintException if it is one and an option refuses it
+     * @throws DurationConstraintException if an option refuses its length or the duration it is
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -156,7 +162,7 @@ public final class DurationParser {
      * octets as {@link DateParser#parse(byte[], int, int)}'s does.
      *
      * @throws SpanSyntaxException if the text is not a duration
-     * @throws DurationConstraintException if it is one and an option refuses it
+     * @throws DurationConstraintException if an option refuses its length or the duration it is
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -185,13 +191,24 @@ public final class DurationParser {
     }
 
     /**
-     * The first option {@code duration} breaks, or empty where every one admits it.
+     * The first option {@code duration} breaks, or empty where every one admits it. A length is of a text, so a value
+     * breaks neither {@code minLength} nor {@code maxLength}.
      *
      * @throws IllegalArgumentException if its magnitude is past 2<sup>63</sup> - 1 nanoseconds, which no text reads to
      */
     public Optional<Constraint> violation(Duration duration) {
         Options.checkMagnitude("duration", Objects.requireNonNull(duration, "duration"));
         return Optional.ofNullable(judge(duration.toNanos()));
+    }
+
+    /** The least length of a text, in UTF-8 bytes; 0 unless it is set. */
+    public int minLength() {
+        return minLength;
+    }
+
+    /** The greatest length of a text, in UTF-8 bytes; 64 unless it is set. */
+    public int maxLength() {
+        return maxLength;
     }
 
     public Optional<Duration> min() {
@@ -220,12 +237,31 @@ public final class DurationParser {
 
     <T> T read(CharSequence text, int from, int to, DurationValue<T> value, DurationRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
+        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+            return refusal.length(text, from, to, Constraint.MIN_LENGTH, minLength);
+        }
+        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+            return refusal.length(text, from, to, Constraint.MAX_LENGTH, maxLength);
+        }
         return judged(text, from, to, value, refusal);
     }
 
     <T> T read(byte[] text, int from, int to, DurationValue<T> value, DurationRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length);
+        if (to - from < minLength) {
+            return refuseLength(refusal, text, from, to, Constraint.MIN_LENGTH, minLength);
+        }
+        if (to - from > maxLength) {
+            return refuseLength(refusal, text, from, to, Constraint.MAX_LENGTH, maxLength);
+        }
         return judged(text, from, to, value, refusal);
+    }
+
+    /** The view of the octets a refusal is handed is made only for one that is the caller's or throws. */
+    private static <T> T refuseLength(DurationRefusal<T> refusal, byte[] text, int from, int to, Constraint broken,
+            int limit) {
+        return refusal instanceof Answer<T> answer ? answer.answer()
+                : refusal.length(Input.sequence(text), from, to, broken, limit);
     }
 
     /**
@@ -277,6 +313,7 @@ public final class DurationParser {
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
             case MULTIPLE_OF -> multipleOf;
+            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " refuses a text");
         };
     }
 
@@ -289,15 +326,25 @@ public final class DurationParser {
         }
 
         @Override
+        public T length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+            return answer;
+        }
+
+        @Override
         public T constraint(CharSequence text, int from, int to, DurationParser parser, Constraint constraint,
                 long seconds, int nano) {
             return answer;
         }
     }
 
-    /** The options of a {@link DurationParser}, each unset until given; an option given twice is the second. */
+    /**
+     * The options of a {@link DurationParser}, each unset until given but for {@code maxLength}; an option given twice
+     * is the second.
+     */
     public static final class Builder {
 
+        private int minLength;
+        private int maxLength = Options.DEFAULT_MAX_LENGTH;
         private Duration min;
         private Duration exclusiveMin;
         private Duration max;
@@ -306,6 +353,18 @@ public final class DurationParser {
         private Duration multipleOf;
 
         Builder() {
+        }
+
+        /** The greatest length of a text, in UTF-8 bytes: 64 unless it is given, and 1 to 512. */
+        public Builder maxLength(int maxLength) {
+            this.maxLength = maxLength;
+            return this;
+        }
+
+        /** The least length of a text, in UTF-8 bytes: 0 unless it is given, which is none. */
+        public Builder minLength(int minLength) {
+            this.minLength = minLength;
+            return this;
         }
 
         /** The least duration admitted. */
@@ -350,13 +409,16 @@ public final class DurationParser {
         /**
          * The parser of these options.
          *
-         * @throws IllegalArgumentException naming the options, where {@code min} and {@code exclusiveMin} are both
-         *         set, or {@code max} and {@code exclusiveMax}, or the bounds admit no duration: the lower greater
-         *         than the upper, or the two one duration and either exclusive; where {@code fractionDigits} is
-         *         outside 0 to 9; where {@code multipleOf} is zero or negative; or where a bound or
-         *         {@code multipleOf} has a magnitude past 2<sup>63</sup> - 1 nanoseconds, which no text reads to
+         * @throws IllegalArgumentException naming the options, where {@code minLength} is negative, {@code maxLength}
+         *         is less than 1 or greater than 512, or {@code minLength} is greater than {@code maxLength}, given or
+         *         by default; where {@code min} and {@code exclusiveMin} are both set, or {@code max} and
+         *         {@code exclusiveMax}, or the bounds admit no duration: the lower greater than the upper, or the two
+         *         one duration and either exclusive; where {@code fractionDigits} is outside 0 to 9; where
+         *         {@code multipleOf} is zero or negative; or where a bound or {@code multipleOf} has a magnitude past
+         *         2<sup>63</sup> - 1 nanoseconds, which no text reads to
          */
         public DurationParser build() {
+            Options.checkLengths(minLength, maxLength);
             Options.checkBounds(min, exclusiveMin, max, exclusiveMax, Duration::compareTo);
             int fractionStep = fractionDigits == null ? 1 : Options.fractionStep(fractionDigits);
             if (multipleOf != null && (multipleOf.isZero() || multipleOf.isNegative())) {
