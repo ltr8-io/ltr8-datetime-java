@@ -277,7 +277,7 @@ final class SpanGrammar {
         long scanned = duration ? duration(text, from, to) : period(text, from, to);
         String expected = scanned < 0 ? EXPECTED[(int) (~scanned >>> 5 & 0xF)] : null;
         String at = reason == Reason.END || reason == Reason.EMPTY ? null
-                : "has " + shown(text.charAt(index)) + " at index " + index;
+                : "has " + shown(Input.charAt(text, index)) + " at index " + index;
         return switch (reason) {
             case DIGIT, DESIGNATOR -> at + ", where " + expected + " belongs";
             case END -> "ends at index " + index + ", where " + expected + " belongs";

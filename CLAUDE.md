@@ -202,6 +202,9 @@ Each is easy to break silently; the test that holds it is named.
   it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step
   past 2^63 - 1 nanoseconds, a period's bound or step with days (`ConstraintEquivalenceTest`,
   `SpanConstraintEquivalenceTest`), and lengths that admit nothing or are past the greatest (`LengthLimitTest`).
+- A character of a text is read by `Input.charAt`, never by the sequence's own method, which is an interface call in a
+  program that passes sequences of several types, and several times as slow for a `String` (`CharacterReadTest`, over the
+  sources).
 - A refused text is quoted in a message with each control, format, line separator, paragraph separator and surrogate
   character escaped, to a bound that counts code points and cuts no pair (`RefusedTextQuotingTest`). A space separator,
   U+00A0 among them, is written as it is.

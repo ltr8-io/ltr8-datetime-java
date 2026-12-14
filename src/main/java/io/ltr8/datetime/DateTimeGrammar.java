@@ -193,7 +193,7 @@ final class DateTimeGrammar {
     private static long form(Object text, int at, String form, int to) {
         for (int k = 0; k < form.length(); k++) {
             int i = at + k;
-            char f = form.charAt(k);
+            char f = Input.charAt(form, k);
             int expected = f == 'd' ? DIGIT : f == '-' ? HYPHEN : COLON;
             if (i == to) {
                 return refusal(Reason.END, i, expected);
@@ -356,10 +356,11 @@ final class DateTimeGrammar {
         long scanned = scan.scan(text, from, to);
         String expected = scanned < 0 ? EXPECTED[(int) (~scanned >>> 5 & 0x7)] : null;
         return switch (reason) {
-            case DIGIT, SEPARATOR, OFFSET -> "has " + shown(text.charAt(index)) + " at index " + index + ", where "
+            case DIGIT, SEPARATOR, OFFSET -> "has " + shown(Input.charAt(text, index)) + " at index " + index + ", where "
                     + expected + " belongs";
             case END -> "ends at index " + index + ", where " + expected + " belongs";
-            case TRAILING -> "has " + shown(text.charAt(index)) + " at index " + index + ", after its form is complete";
+            case TRAILING -> "has " + shown(Input.charAt(text, index)) + " at index " + index
+                    + ", after its form is complete";
             case FRACTION_LENGTH -> "has " + digitsFrom(text, index - NANO_DIGITS) + " fractional-second digits, more "
                     + "than the nine of a nanosecond, the finest resolution java.time holds";
             case MONTH -> "has month " + field(text, index, 2) + ", outside 01 to 12";
@@ -385,7 +386,7 @@ final class DateTimeGrammar {
     private static String field(CharSequence text, int at, int length) {
         StringBuilder out = new StringBuilder(length);
         for (int i = at; i < at + length; i++) {
-            out.append(text.charAt(i));
+            out.append(Input.charAt(text, i));
         }
         return out.toString();
     }
@@ -393,7 +394,7 @@ final class DateTimeGrammar {
     /** The run ends within the text: a fraction is judged only once the offset after it is. */
     private static int digitsFrom(CharSequence text, int at) {
         int i = at;
-        while (isDigit(text.charAt(i))) {
+        while (isDigit(Input.charAt(text, i))) {
             i++;
         }
         return i - at;
