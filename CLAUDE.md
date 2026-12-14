@@ -164,7 +164,7 @@ Each is easy to break silently; the test that holds it is named.
   the parser and, with no option, the facade; the value function, passed to a parse and bound to a reader, and the
   `java.time` value; whole and over a range; as text and as UTF-8 octets. A failing case is a defect of the port or of
   the case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a
-  change like any other, from a hub issue.
+  change like any other, from a hub issue, and moves the count of cases that `HubVectorsTest` asserts.
 - A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
   `java.time`'s parsers, which take ISO 8601's wider forms (`EquivalenceTest`, `ReasonTest`).
 - The fast read of the exact form and the scan of one character at a time give one answer, the same verdict, reason,
