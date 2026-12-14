@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.vectors.HubSuite;
 import io.ltr8.vectors.HubSuite.Case;
+import io.ltr8.vectors.HubSuite.Counts;
 import io.ltr8.vectors.HubSuite.Format;
 import io.ltr8.vectors.HubSuite.Refusal;
 import java.math.BigInteger;
@@ -90,9 +91,12 @@ class HubVectorsTest {
         return set;
     }
 
+    /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
+    private static final Counts COUNTS = new Counts(4112, Map.of());
+
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
-        return HubSuite.tests("ltr8-datetime", FORMATS, Set.of(), HubVectorsTest::judge);
+        return HubSuite.tests("ltr8-datetime", FORMATS, Set.of(), COUNTS, HubVectorsTest::judge);
     }
 
     private static List<String> judge(Case c) {
