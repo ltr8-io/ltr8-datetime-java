@@ -14,7 +14,7 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 
 /**
- * Each span parser's options judge as {@link LegacySpanReads} judged, and its builder refuses exactly the incoherent
+ * Each span parser's options judge as {@link RegexSpanReads} judges, and its builder refuses exactly the incoherent
  * options: both forms of one side, a lower bound above the upper or equal to it where either
  * is exclusive, a step not above zero, a {@code fractionDigits} outside 0 to 9, for a duration a bound or step whose
  * magnitude is past 2^63 - 1 nanoseconds, and for a period a bound or step with days.
@@ -74,7 +74,7 @@ class SpanConstraintEquivalenceTest {
             built++;
             for (int v = 0; v < VALUES; v++) {
                 Duration value = DURATIONS.get(random.nextInt(DURATIONS.size()));
-                assertEquals(LegacySpanReads.judge(value, fractionDigits, min, exclusiveMin, max, exclusiveMax,
+                assertEquals(RegexSpanReads.judge(value, fractionDigits, min, exclusiveMin, max, exclusiveMax,
                         multipleOf).map(Enum::name), parser.violation(value).map(Enum::name), () -> options + " "
                         + value);
             }
@@ -117,7 +117,7 @@ class SpanConstraintEquivalenceTest {
                     assertThrows(IllegalArgumentException.class, () -> parser.violation(value), value::toString);
                     continue;
                 }
-                assertEquals(LegacySpanReads.judge(value, min, exclusiveMin, max, exclusiveMax, multipleOf)
+                assertEquals(RegexSpanReads.judge(value, min, exclusiveMin, max, exclusiveMax, multipleOf)
                         .map(Enum::name), parser.violation(value).map(Enum::name), () -> options + " " + value);
             }
         }

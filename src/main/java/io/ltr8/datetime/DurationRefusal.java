@@ -23,6 +23,19 @@ public interface DurationRefusal<T> {
     T syntax(CharSequence text, int from, int to, Reason reason, int index);
 
     /**
+     * Answers text over {@code [from, to)} of {@code text} whose length breaks {@code constraint},
+     * {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH}. It is judged before anything else of the text,
+     * which may be no duration.
+     *
+     * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in UTF-8 bytes
+     * @return the parse's result
+     * @throws DurationConstraintException unless overridden, as {@code parse} throws it
+     */
+    default T length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+        return DurationRefusal.<T>throwing().length(text, from, to, constraint, limit);
+    }
+
+    /**
      * Answers a duration {@code parser}'s options refuse: the text over {@code [from, to)} of {@code text} is the
      * duration of {@code seconds} and {@code nano}, as {@link DurationValue#of} receives them, and it breaks
      * {@code constraint}, the first option in judging order it breaks.
@@ -37,9 +50,9 @@ public interface DurationRefusal<T> {
 
     /**
      * The refusal {@link DurationParser#parse(CharSequence)} uses: it throws a {@link SpanSyntaxException} for text
-     * that is not a duration and a {@link DurationConstraintException} for one the options refuse, each with the
-     * reason, index, constraint, duration and message {@code parse} gives, and returns nothing, so it serves a parse
-     * of any value.
+     * that is not a duration, and a {@link DurationConstraintException} for a text of a length the options refuse or
+     * a duration they refuse, each with the reason, index, constraint, duration and message {@code parse} gives, and
+     * returns nothing, so it serves a parse of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> DurationRefusal<T> throwing() {

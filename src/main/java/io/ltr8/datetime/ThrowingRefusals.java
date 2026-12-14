@@ -68,6 +68,12 @@ final class ThrowingRefusals {
         }
 
         @Override
+        public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
+                int limit) {
+            throw new DurationConstraintException(constraint, limit, text, from, to);
+        }
+
+        @Override
         public Object constraint(CharSequence text, int from, int to, DurationParser parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
             throw new DurationConstraintException(constraint, Duration.ofSeconds(seconds, nano),
@@ -81,6 +87,12 @@ final class ThrowingRefusals {
         public Object syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason, int index) {
             throw new SpanSyntaxException(reason, index, PeriodRefusal.detail(text, from, to, reason, index), text,
                     from, to);
+        }
+
+        @Override
+        public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
+                int limit) {
+            throw new PeriodConstraintException(constraint, limit, text, from, to);
         }
 
         @Override

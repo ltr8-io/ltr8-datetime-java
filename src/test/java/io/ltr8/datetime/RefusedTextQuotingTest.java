@@ -46,6 +46,14 @@ class RefusedTextQuotingTest {
         assertEquals("\"\\u0022\\u005C'\"", Quoting.quote("\"\\'"));
     }
 
+    /** Of 45 characters of two {@code char}s, 40 are quoted and not 20. */
+    @Test
+    void aMessageQuotesFortyCodePointsWhateverTheirWidth() {
+        for (String message : messages("\uD83D\uDE00".repeat(45))) {
+            assertTrue(message.startsWith("\"" + "\uD83D\uDE00".repeat(40) + "...\" "), message);
+        }
+    }
+
     private static boolean escapedCategory(int codePoint) {
         return switch (Character.getType(codePoint)) {
             case Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
@@ -56,6 +64,8 @@ class RefusedTextQuotingTest {
 
     private static List<String> messages(String text) {
         return List.of(assertThrows(DateTimeSyntaxException.class, () -> Dates.parse(text)).getMessage(),
-                assertThrows(SpanSyntaxException.class, () -> Durations.parse(text)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> Durations.parse(text)).getMessage(),
+                assertThrows(IllegalArgumentException.class, () -> Periods.parser().maxLength(1).build().parse(text))
+                        .getMessage());
     }
 }

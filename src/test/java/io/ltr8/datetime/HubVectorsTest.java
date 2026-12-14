@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DynamicTest;
@@ -55,14 +56,15 @@ class HubVectorsTest {
         Map<String, Boolean> dateTime = indexed(DateTimeSyntaxException.Reason.values(), true);
         Map<String, Boolean> span = indexed(SpanSyntaxException.Reason.values(), true);
         Set<String> fraction = with(BOUNDS, "fraction_digits");
-        Set<String> step = with(fraction, "multiple_of");
-        Set<String> periodOptions = with(BOUNDS, "multiple_of");
+        Set<String> step = with(fraction, "multiple_of", "min_length", "max_length");
+        Set<String> periodOptions = with(BOUNDS, "multiple_of", "min_length", "max_length");
+        Set<String> limits = Set.of("max_length");
         return Map.of(
                 "date", new Format(BOUNDS, writes(dateTime, "YEAR"), BOUNDS),
                 "time", new Format(fraction, dateTime, fraction),
                 "date-time", new Format(fraction, writes(dateTime, "YEAR"), fraction),
-                "duration", new Format(step, span, step),
-                "period", new Format(periodOptions, span, periodOptions));
+                "duration", new Format(step, span, step, limits),
+                "period", new Format(periodOptions, span, periodOptions, limits));
     }
 
     /** {@code reasons} with those only a writer gives. */
@@ -82,9 +84,9 @@ class HubVectorsTest {
         return map;
     }
 
-    private static Set<String> with(Set<String> names, String name) {
+    private static Set<String> with(Set<String> names, String... more) {
         Set<String> set = new HashSet<>(names);
-        set.add(name);
+        set.addAll(List.of(more));
         return set;
     }
 
@@ -114,7 +116,7 @@ class HubVectorsTest {
         Object host = c.accepted() == null ? null : host(c.format(), fields(c.accepted()));
         for (Reads r : readers) {
             if (c.octets() != null) {
-                octets(r, c, host, differences);
+                octets(r, c, c.octets(), host, index -> index, differences);
             } else {
                 text(r, c, host, differences);
             }
@@ -133,7 +135,7 @@ class HubVectorsTest {
             }
             readers.getFirst().violation().apply(host)
                     .ifPresent(broken -> differences.add("parser.violation answered " + broken));
-        } else if (c.refused().constraint() != null) {
+        } else if (c.refused().constraint() != null && !c.refused().constraint().endsWith("_length")) {
             Object read = facade(c.format()).host().whole(c.input());
             Optional<String> broken = readers.getFirst().violation().apply(read);
             if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
@@ -148,11 +150,7 @@ class HubVectorsTest {
         String buffer = BEFORE + text + AFTER;
         int from = BEFORE.length();
         int to = from + text.length();
-        byte[] octets = text.getBytes(StandardCharsets.UTF_8);
-        byte[] bufferOctets = buffer.getBytes(StandardCharsets.UTF_8);
-        int octetsTo = from + octets.length;
         IntUnaryOperator utf16 = index -> Case.utf16(text, index);
-        IntUnaryOperator utf8 = index -> Case.utf8(text, index);
         String p = r.name();
         for (Fields f : List.of(r.fields(), r.reader())) {
             String q = p + f.name();
@@ -160,26 +158,25 @@ class HubVectorsTest {
             same(q + " of a text's range", f.text().ranged(buffer, from, to), c, from, utf16, differences);
             same(q + " of a CharBuffer's range", f.text().ranged(CharBuffer.wrap(buffer), from, to), c, from, utf16,
                     differences);
-            same(q + " of a byte[]", f.octets().at(octets, 0, octets.length), c, 0, utf8, differences);
-            same(q + " of a byte[]'s range", f.octets().at(bufferOctets, from, octetsTo), c, from, utf8, differences);
         }
         sameHost(p + ".parse(text)", r.host().whole(text), c, host, 0, utf16, differences);
         sameHost(p + ".parse(text, from, to)", r.host().ranged(new StringBuilder(buffer), from, to), c, host, from,
                 utf16, differences);
-        sameHost(p + ".parse(byte[], from, to)", r.hostOctets().at(bufferOctets, from, octetsTo), c, host, from, utf8,
-                differences);
         boolean accepts = c.accepted() != null;
         quiet(p + ".tryParse(text)", (Optional<?>) r.tryParse().whole(text), host, accepts, differences);
         quiet(p + ".tryParse(text, from, to)", (Optional<?>) r.tryParse().ranged(buffer, from, to), host, accepts,
                 differences);
         answered(p + ".isValid(text)", r.isValid().whole(text), accepts, differences);
         answered(p + ".isValid(text, from, to)", r.isValid().ranged(buffer, from, to), accepts, differences);
-        answered(p + ".isValid(byte[], from, to)", r.isValidOctets().at(bufferOctets, from, octetsTo), accepts,
-                differences);
+        // A text of a lone surrogate has no octets: getBytes answers those of another text.
+        if (StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
+            octets(r, c, text.getBytes(StandardCharsets.UTF_8), host, index -> Case.utf8(text, index), differences);
+        }
     }
 
-    private static void octets(Reads r, Case c, Object host, List<String> differences) {
-        byte[] octets = c.octets();
+    /** {@code unit} is the octet a case's index is of. */
+    private static void octets(Reads r, Case c, byte[] octets, Object host, IntUnaryOperator unit,
+            List<String> differences) {
         byte[] buffer = new byte[octets.length + BEFORE.length() + AFTER.length()];
         System.arraycopy(octets, 0, buffer, BEFORE.length(), octets.length);
         Arrays.fill(buffer, BEFORE.length() + octets.length, buffer.length, (byte) '0');
@@ -188,10 +185,10 @@ class HubVectorsTest {
         String p = r.name();
         for (Fields f : List.of(r.fields(), r.reader())) {
             String q = p + f.name();
-            same(q + " of a byte[]", f.octets().at(octets, 0, octets.length), c, 0, index -> index, differences);
-            same(q + " of a byte[]'s range", f.octets().at(buffer, from, to), c, from, index -> index, differences);
+            same(q + " of a byte[]", f.octets().at(octets, 0, octets.length), c, 0, unit, differences);
+            same(q + " of a byte[]'s range", f.octets().at(buffer, from, to), c, from, unit, differences);
         }
-        sameHost(p + ".parse(byte[], from, to)", r.hostOctets().at(buffer, from, to), c, host, from, index -> index,
+        sameHost(p + ".parse(byte[], from, to)", r.hostOctets().at(buffer, from, to), c, host, from, unit,
                 differences);
         answered(p + ".isValid(byte[], from, to)", r.isValidOctets().at(buffer, from, to), c.accepted() != null,
                 differences);
@@ -368,6 +365,8 @@ class HubVectorsTest {
             case "duration" -> {
                 DurationParser.Builder b = Durations.parser();
                 bounds(c, Durations::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+                length(c, "min_length", b::minLength);
+                length(c, "max_length", b::maxLength);
                 if (c.option("fraction_digits") != null) {
                     b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
                 }
@@ -389,6 +388,8 @@ class HubVectorsTest {
             case "period" -> {
                 PeriodParser.Builder b = Periods.parser();
                 bounds(c, Periods::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+                length(c, "min_length", b::minLength);
+                length(c, "max_length", b::maxLength);
                 if (c.option("multiple_of") != null) {
                     b.multipleOf(Periods.parse((String) c.option("multiple_of")));
                 }
@@ -491,6 +492,12 @@ class HubVectorsTest {
         });
     }
 
+    private static void length(Case c, String option, IntFunction<?> setter) {
+        if (c.option(option) != null) {
+            setter.apply(HubSuite.integer(c.option(option)));
+        }
+    }
+
     private static Object raising(Supplier<?> read) {
         try {
             return read.get();
@@ -588,6 +595,12 @@ class HubVectorsTest {
         }
 
         @Override
+        public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
+                int limit) {
+            return HubVectorsTest.constraint(constraint);
+        }
+
+        @Override
         public Object constraint(CharSequence text, int from, int to, DurationParser parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
             return HubVectorsTest.constraint(constraint);
@@ -597,6 +610,12 @@ class HubVectorsTest {
         @Override
         public Object syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason, int index) {
             return HubVectorsTest.syntax(reason, index);
+        }
+
+        @Override
+        public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
+                int limit) {
+            return HubVectorsTest.constraint(constraint);
         }
 
         @Override

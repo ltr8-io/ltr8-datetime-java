@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import io.ltr8.datetime.LegacySpanReads.Refusal;
+import io.ltr8.datetime.RegexSpanReads.Refusal;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 import java.util.EnumSet;
 import java.util.Map;
@@ -17,12 +17,12 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every verdict of {@link LegacySpanReads} but one ({@code bareT}) is this library's: a text it accepted is
- * accepted with an equal value, and a text it refused is refused for a reason of the same kind -- its regular
- * expression's refusal for one of the form, its check for a component for {@link Reason#EMPTY}, its digit count for
+ * Every verdict of {@link RegexSpanReads} but one ({@code bareT}) is this library's: a text it accepts is accepted
+ * with an equal value, and a text it refuses is refused for a reason of the same kind -- its regular expression's
+ * refusal for one of the form, its check for a component for {@link Reason#EMPTY}, its digit count for
  * {@link Reason#FRACTION_LENGTH}, its ceiling for {@link Reason#MAGNITUDE}, and the {@code int} its months were
- * narrowed to for {@link Reason#MONTHS_RANGE}. Every value accepted is also written by {@code text}, and read back
- * to an equal value.
+ * narrowed to for {@link Reason#MONTHS_RANGE}. Every value accepted is also written by {@code text}, and read back to
+ * an equal value.
  */
 class SpanEquivalenceTest {
 
@@ -47,6 +47,9 @@ class SpanEquivalenceTest {
         "-P178956970Y8M", "-P178956970Y9M", "P178956971Y", "P99999999999999999999999Y", "P1Y99999999999999999999M",
         "P0000000000000000000012M", " P1D", "P1D ", "P1D\u0000", "P１D", "P١D", "PT1H−", "P1D-", "PP1D",
         "PTT1H", "P-1D", "-P-1D", "P1", "PT1", "P1Y1", "PT1H1", "PT1S5", "P1M1", "PT0.5SS"};
+
+    private static final DurationParser LONG_DURATIONS = Durations.parser().maxLength(512).build();
+    private static final PeriodParser LONG_PERIODS = Periods.parser().maxLength(512).build();
 
     @Test
     void theHandTable() {
@@ -147,12 +150,16 @@ class SpanEquivalenceTest {
 
     /** How many of the two spans accepted the text. */
     static int agree(String text) {
-        int accepted = (BARE_T.matcher(text).matches() ? bareT(text) : agree(text, LegacySpanReads::duration,
-                Durations::parse, Durations::tryParse, Durations::isValid)) + agree(text, LegacySpanReads::period,
-                Periods::parse, Periods::tryParse, Periods::isValid);
-        Durations.tryParse(text).ifPresent(duration -> assertEquals(duration, Durations.parse(Durations.text(
+        // The oracle has no limit on a text's length, so a text past the default is read under the greatest.
+        boolean wide = text.length() > 64;
+        DurationParser durations = wide ? LONG_DURATIONS : Durations.parser().build();
+        PeriodParser periods = wide ? LONG_PERIODS : Periods.parser().build();
+        int accepted = (BARE_T.matcher(text).matches() ? bareT(text) : agree(text, RegexSpanReads::duration,
+                durations::parse, durations::tryParse, durations::isValid)) + agree(text, RegexSpanReads::period,
+                periods::parse, periods::tryParse, periods::isValid);
+        durations.tryParse(text).ifPresent(duration -> assertEquals(duration, Durations.parse(Durations.text(
                 duration)), text));
-        Periods.tryParse(text).ifPresent(period -> assertEquals(period, Periods.parse(Periods.text(period)), text));
+        periods.tryParse(text).ifPresent(period -> assertEquals(period, Periods.parse(Periods.text(period)), text));
         return accepted;
     }
 
@@ -169,12 +176,12 @@ class SpanEquivalenceTest {
         return 0;
     }
 
-    private static <T> int agree(String text, Function<String, T> legacy, Function<String, T> parse,
+    private static <T> int agree(String text, Function<String, T> oracle, Function<String, T> parse,
             Function<String, Optional<T>> tryParse, Function<String, Boolean> isValid) {
         T expected;
         try {
-            expected = legacy.apply(text);
-        } catch (LegacySpanReads.Refused refused) {
+            expected = oracle.apply(text);
+        } catch (RegexSpanReads.Refused refused) {
             SpanSyntaxException thrown = refusal(text, parse);
             assertTrue(KIND.get(refused.refusal).contains(thrown.reason()), () -> refused.refusal + " "
                     + thrown.reason() + " " + thrown.getMessage());

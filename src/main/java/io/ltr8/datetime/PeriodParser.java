@@ -11,12 +11,13 @@ import java.util.Optional;
  * Reads a period as {@link Periods#parse} does and judges it against the options: from {@link Periods#parser()}.
  * Immutable, and safe to share between threads.
  *
- * <p>A period is judged against its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or
- * {@code exclusiveMax}, then {@code multipleOf}. <b>Each compares the number of months</b>,
- * {@link Period#toTotalMonths()}: {@code P1Y} and {@code P12M} are one bound. {@link Period} has no order of its own,
- * its days having no fixed number of months, so a period with days is refused as an option and as a period judged,
- * as {@link Periods#text} refuses it; a period read has none. {@code multipleOf} judges the magnitude, so
- * {@code -P6M} is a multiple of {@code P3M}.
+ * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in UTF-8 bytes: a text of more
+ * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A period is judged against its lower
+ * bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}, then
+ * {@code multipleOf}. <b>Each compares the number of months</b>, {@link Period#toTotalMonths()}: {@code P1Y} and
+ * {@code P12M} are one bound. {@link Period} has no order of its own, its days having no fixed number of months, so a
+ * period with days is refused as an option and as a period judged, as {@link Periods#text} refuses it; a period read
+ * has none. {@code multipleOf} judges the magnitude, so {@code -P6M} is a multiple of {@code P3M}.
  *
  * <p>The caller decides what a parse builds: {@link #parse(CharSequence, PeriodValue, PeriodRefusal)} takes the
  * function that makes the value and the one that answers a refusal, and {@link #reader} binds the two once.
@@ -32,7 +33,7 @@ public final class PeriodParser {
 
     private static final Comparator<Period> MONTHS = Comparator.comparingLong(Period::toTotalMonths);
 
-    /** The parser of every period: no option set. */
+    /** The parser of every period of up to 64 UTF-8 bytes: no option set. */
     public static final PeriodParser ANY = Periods.parser().build();
 
     private static final PeriodValue<Period> NEW = Periods::of;
@@ -41,6 +42,8 @@ public final class PeriodParser {
     private static final PeriodValue<Boolean> ADMITTED = months -> Boolean.TRUE;
     private static final PeriodRefusal<Boolean> REFUSED = new Answer<>(Boolean.FALSE);
 
+    private final int minLength;
+    private final int maxLength;
     /** Each null where unset. */
     private final Period min;
     private final Period exclusiveMin;
@@ -56,6 +59,8 @@ public final class PeriodParser {
     private final long step;
 
     private PeriodParser(Builder builder) {
+        this.minLength = builder.minLength;
+        this.maxLength = builder.maxLength;
         this.min = builder.min;
         this.exclusiveMin = builder.exclusiveMin;
         this.max = builder.max;
@@ -72,7 +77,7 @@ public final class PeriodParser {
      * The period {@code text} names, if the options admit it.
      *
      * @throws SpanSyntaxException if the text is not a period
-     * @throws PeriodConstraintException if it is one and an option refuses it
+     * @throws PeriodConstraintException if an option refuses its length or the period it is
      * @throws NullPointerException if {@code text} is null
      */
     public Period parse(CharSequence text) {
@@ -83,7 +88,7 @@ public final class PeriodParser {
      * The period {@code text} names over {@code [from, to)}, if the options admit it.
      *
      * @throws SpanSyntaxException if the text is not a period
-     * @throws PeriodConstraintException if it is one and an option refuses it
+     * @throws PeriodConstraintException if an option refuses its length or the period it is
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -153,7 +158,7 @@ public final class PeriodParser {
      * octets as {@link DateParser#parse(byte[], int, int)}'s does.
      *
      * @throws SpanSyntaxException if the text is not a period
-     * @throws PeriodConstraintException if it is one and an option refuses it
+     * @throws PeriodConstraintException if an option refuses its length or the period it is
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -182,13 +187,24 @@ public final class PeriodParser {
     }
 
     /**
-     * The first option {@code period} breaks, or empty where every one admits it.
+     * The first option {@code period} breaks, or empty where every one admits it. A length is of a text, so a value
+     * breaks neither {@code minLength} nor {@code maxLength}.
      *
      * @throws IllegalArgumentException if it has days, which have no number of months to compare
      */
     public Optional<Constraint> violation(Period period) {
         Options.checkNoDays("period", Objects.requireNonNull(period, "period"));
         return Optional.ofNullable(judge(period.toTotalMonths()));
+    }
+
+    /** The least length of a text, in UTF-8 bytes; 0 unless it is set. */
+    public int minLength() {
+        return minLength;
+    }
+
+    /** The greatest length of a text, in UTF-8 bytes; 64 unless it is set. */
+    public int maxLength() {
+        return maxLength;
     }
 
     public Optional<Period> min() {
@@ -213,12 +229,31 @@ public final class PeriodParser {
 
     <T> T read(CharSequence text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
+        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+            return refusal.length(text, from, to, Constraint.MIN_LENGTH, minLength);
+        }
+        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+            return refusal.length(text, from, to, Constraint.MAX_LENGTH, maxLength);
+        }
         return judged(text, from, to, value, refusal);
     }
 
     <T> T read(byte[] text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length);
+        if (to - from < minLength) {
+            return refuseLength(refusal, text, from, to, Constraint.MIN_LENGTH, minLength);
+        }
+        if (to - from > maxLength) {
+            return refuseLength(refusal, text, from, to, Constraint.MAX_LENGTH, maxLength);
+        }
         return judged(text, from, to, value, refusal);
+    }
+
+    /** The view of the octets a refusal is handed is made only for one that is the caller's or throws. */
+    private static <T> T refuseLength(PeriodRefusal<T> refusal, byte[] text, int from, int to, Constraint broken,
+            int limit) {
+        return refusal instanceof Answer<T> answer ? answer.answer()
+                : refusal.length(Input.sequence(text), from, to, broken, limit);
     }
 
     /**
@@ -263,6 +298,7 @@ public final class PeriodParser {
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
             case MULTIPLE_OF -> multipleOf;
+            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " refuses a text");
         };
     }
 
@@ -275,15 +311,25 @@ public final class PeriodParser {
         }
 
         @Override
+        public T length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+            return answer;
+        }
+
+        @Override
         public T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint,
                 int months) {
             return answer;
         }
     }
 
-    /** The options of a {@link PeriodParser}, each unset until given; an option given twice is the second. */
+    /**
+     * The options of a {@link PeriodParser}, each unset until given but for {@code maxLength}; an option given twice
+     * is the second.
+     */
     public static final class Builder {
 
+        private int minLength;
+        private int maxLength = Options.DEFAULT_MAX_LENGTH;
         private Period min;
         private Period exclusiveMin;
         private Period max;
@@ -291,6 +337,18 @@ public final class PeriodParser {
         private Period multipleOf;
 
         Builder() {
+        }
+
+        /** The greatest length of a text, in UTF-8 bytes: 64 unless it is given, and 1 to 512. */
+        public Builder maxLength(int maxLength) {
+            this.maxLength = maxLength;
+            return this;
+        }
+
+        /** The least length of a text, in UTF-8 bytes: 0 unless it is given, which is none. */
+        public Builder minLength(int minLength) {
+            this.minLength = minLength;
+            return this;
         }
 
         /** The fewest months admitted. */
@@ -326,12 +384,15 @@ public final class PeriodParser {
         /**
          * The parser of these options.
          *
-         * @throws IllegalArgumentException naming the option, where an option has days; naming the options, where
-         *         {@code min} and {@code exclusiveMin} are both set, or {@code max} and {@code exclusiveMax}, or the
-         *         bounds admit no number of months: the lower more than the upper, or the two one number and either
-         *         exclusive; or where {@code multipleOf} is not more than zero months
+         * @throws IllegalArgumentException naming the options, where {@code minLength} is negative, {@code maxLength}
+         *         is less than 1 or greater than 512, or {@code minLength} is greater than {@code maxLength}, given or
+         *         by default; naming the option, where an option has days; naming the options, where {@code min} and
+         *         {@code exclusiveMin} are both set, or {@code max} and {@code exclusiveMax}, or the bounds admit no
+         *         number of months: the lower more than the upper, or the two one number and either exclusive; or
+         *         where {@code multipleOf} is not more than zero months
          */
         public PeriodParser build() {
+            Options.checkLengths(minLength, maxLength);
             Options.checkNoDays("min", min);
             Options.checkNoDays("exclusiveMin", exclusiveMin);
             Options.checkNoDays("max", max);

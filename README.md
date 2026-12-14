@@ -62,6 +62,45 @@ number of seconds:
 `Durations` and `Periods` state each form exactly against RFC 3339 and XML Schema. A span's refusal is a
 `SpanSyntaxException`, with a reason and an index.
 
+A duration or a period of more than 64 UTF-8 bytes is refused for its length, unless the caller sets another limit:
+[below](#the-limit-on-a-spans-length).
+
+## The limit on a span's length
+
+A span may be written with any number of leading zeros, so every read of one holds its text to a maximum length:
+
+| What is read | Default `maxLength` | At most | What is counted |
+|---|---|---|---|
+| a duration, by every read of `Durations`, `DurationParser` and `DurationReader` | 64 | 512 | UTF-8 bytes of the text |
+| a period, by every read of `Periods`, `PeriodParser` and `PeriodReader` | 64 | 512 | UTF-8 bytes of the text |
+
+The limit is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
+zero included, or of the range where one is read. Every span is ASCII, a byte a character. A character beyond ASCII, of
+which no span has any, counts its two to four bytes, and a lone surrogate, which UTF-8 does not encode, three. A read of
+octets counts them. A date, a time and a date-time take no such option: their forms end at 10, 24 and 35 characters.
+
+A text past its limit is refused for that, whatever else is wrong with it. One of more characters than the limit is
+refused with none read, and no other has more to read than the limit, so the cost does not grow with the text. The refusal
+is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
+`MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `is longer than
+maxLength, 64 UTF-8 bytes`.
+
+**To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
+catch the one exception or the other, or give a read a `DurationRefusal` or a `PeriodRefusal` ([below](#use)): it is called
+at `length` for the one and at `syntax` for the other, and nothing is thrown.
+
+**To raise it**, a caller makes a parser:
+
+```java
+DurationParser longer = Durations.parser().maxLength(128).build();
+longer.parse("PT" + "0".repeat(80) + "90M");                             // 90 minutes, which Durations.parse refuses
+```
+
+The options are `maxLength`, from 1 to the greatest limit of the table, and `minLength`, which is 0 unless it is set. Any
+other `maxLength`, a negative `minLength`, or one greater than `maxLength` is refused by `build()` with an
+`IllegalArgumentException`. There is no way to say no limit: a text longer than 512 bytes takes a parser of the caller's
+own. **A value is written whatever its length**, and no value a caller holds is refused by `violation` for one.
+
 ## What it writes, and what it refuses
 
 `text` writes what `parse` reads back to an equal value, with each fraction in the fewest digits that state it. A
@@ -88,7 +127,9 @@ String written = Periods.text(Period.ofMonths(18));                       // "P1
 ```
 
 A configured parser admits only the values within its bounds, on its grid or step, and refuses the rest with the
-format's constraint exception, `DateConstraintException` to `PeriodConstraintException`:
+format's constraint exception, `DateConstraintException` to `PeriodConstraintException`, whose `constraint()` names
+the option. Its value, `date()` to `period()`, is the one refused: a duration and a period are an `Optional`, empty
+where the text was refused for its length and not read:
 
 ```java
 DurationParser slot = Durations.parser().min(Duration.ZERO).max(Duration.ofHours(8))
@@ -102,14 +143,17 @@ millis.isValid("10:15:30.0001Z");                                        // fals
 `DateParser.ANY` and its siblings are the parsers with no option set. A parser is immutable and safe to share between
 threads. A builder refuses options that contradict each other or are out of range: both forms of one side, a lower
 bound above the upper or equal to it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to
-9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, and a period's with days. It does not look for a
-value the options admit: a period's `min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which
-refuses every period.
+9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, a period's with days, and
+[lengths](#the-limit-on-a-spans-length) that admit nothing. It does not look for a value the options admit: a period's
+`min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which refuses every period.
 
 A caller that builds its own value, or answers a refusal without an exception, passes two functions: the value
 function receives the fields as primitives, and the refusal function the reason and index, or the option broken and
-the fields. A reader binds the two once. Text held as ASCII or UTF-8 octets is read in place from a `byte[]`, and the
-fields are written back into one:
+the fields. A duration's and a period's are told of a length at `length`, with the option and its limit, and like
+`constraint` it throws what `parse` throws unless it is overridden, so a refusal may be one lambda. Every one of those
+parsers has a limit, so a caller that must not be thrown at overrides `length`, whatever its options. A reader binds
+the two once. Text held as ASCII or UTF-8 octets is read in place from a `byte[]`, and the fields are written back
+into one:
 
 ```java
 record Day(int year, int month, int day) {}
@@ -176,6 +220,7 @@ figure in its row.
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | any format, `parse` with a caller's functions, or a reader's `read` | what they return | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
+| a duration or a period past the limit on its length, by any of these | | | 3,104 | 0, and 16 for a caller's refusal of a `byte[]` |
 | `writeText` of any format | the index after it | 0 | | |
 
 **A time or a date-time allocates more for some offsets.** The JDK keeps the `ZoneOffset` of a multiple of 15 minutes,

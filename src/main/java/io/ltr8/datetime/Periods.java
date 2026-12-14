@@ -21,6 +21,10 @@ import java.util.Optional;
  * {@code -2147483648} to {@code 2147483647}, which every common host holds, and a text naming more is refused
  * ({@link SpanSyntaxException.Reason#MONTHS_RANGE}).
  *
+ * <p><b>A text has at most 64 UTF-8 bytes</b>, and a longer one is refused whatever it spells, by a
+ * {@link PeriodConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512 at
+ * most. A period is written whatever its length.
+ *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
  * throws a refusal, and every form also takes a range {@code [from, to)} of a larger buffer. Text held as ASCII or
@@ -40,6 +44,7 @@ public final class Periods {
      * @param text the text to read; not null
      * @return the period the text names, in years and months
      * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
+     * @throws PeriodConstraintException if the text is longer than 64 UTF-8 bytes
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(CharSequence text) {
@@ -51,6 +56,7 @@ public final class Periods {
      * a whole text. A refusal's {@link SpanSyntaxException#index()} is into {@code text}, not into the range.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
+     * @throws PeriodConstraintException if the text is longer than 64 UTF-8 bytes
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -114,6 +120,7 @@ public final class Periods {
      * {@link PeriodParser#parse(byte[], int, int)} of {@link PeriodParser#ANY}.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
+     * @throws PeriodConstraintException if the text is longer than 64 UTF-8 bytes
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -171,8 +178,9 @@ public final class Periods {
     }
 
     /**
-     * Makes a {@link PeriodParser} that admits only the periods within the bounds and on the step given. Each option
-     * is unset until given, and a parser with none set admits every period, as {@link PeriodParser#ANY} does.
+     * Makes a {@link PeriodParser} that admits only the texts of the lengths given, and the periods within the bounds
+     * and on the step given. Each option is unset until given but for {@code maxLength}, which is 64, and a parser with
+     * none set admits every period of such a text, as {@link PeriodParser#ANY} does.
      */
     public static PeriodParser.Builder parser() {
         return new PeriodParser.Builder();

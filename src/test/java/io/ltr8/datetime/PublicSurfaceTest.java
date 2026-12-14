@@ -111,9 +111,11 @@ class PublicSurfaceTest {
                 publicMembers(TimeParser.class));
         assertEquals(union(parser(common, DateTimes.class), "violation(OffsetDateTime)", "fractionDigits()"),
                 publicMembers(DateTimeParser.class));
-        assertEquals(union(parser(common, Durations.class), "violation(Duration)", "fractionDigits()", "multipleOf()"),
+        assertEquals(union(parser(common, Durations.class), "violation(Duration)", "fractionDigits()", "multipleOf()",
+                "minLength()", "maxLength()"),
                 publicMembers(DurationParser.class));
-        assertEquals(union(parser(common, Periods.class), "violation(Period)", "multipleOf()"),
+        assertEquals(union(parser(common, Periods.class), "violation(Period)", "multipleOf()", "minLength()",
+                "maxLength()"),
                 publicMembers(PeriodParser.class));
         assertEquals(Set.of("min(LocalDate)", "exclusiveMin(LocalDate)", "max(LocalDate)", "exclusiveMax(LocalDate)",
                 "build()"), publicMembers(DateParser.Builder.class));
@@ -123,9 +125,11 @@ class PublicSurfaceTest {
                 "exclusiveMax(OffsetDateTime)", "fractionDigits(int)", "build()"),
                 publicMembers(DateTimeParser.Builder.class));
         assertEquals(Set.of("min(Duration)", "exclusiveMin(Duration)", "max(Duration)", "exclusiveMax(Duration)",
-                "fractionDigits(int)", "multipleOf(Duration)", "build()"), publicMembers(DurationParser.Builder.class));
+                "fractionDigits(int)", "multipleOf(Duration)", "minLength(int)", "maxLength(int)", "build()"),
+                publicMembers(DurationParser.Builder.class));
         assertEquals(Set.of("min(Period)", "exclusiveMin(Period)", "max(Period)", "exclusiveMax(Period)",
-                "multipleOf(Period)", "build()"), publicMembers(PeriodParser.Builder.class));
+                "multipleOf(Period)", "minLength(int)", "maxLength(int)", "build()"),
+                publicMembers(PeriodParser.Builder.class));
     }
 
     @Test
@@ -137,9 +141,13 @@ class PublicSurfaceTest {
             Class<?> refusal = Class.forName(Dates.class.getPackageName() + "." + format + "Refusal");
             Class<?> reader = Class.forName(Dates.class.getPackageName() + "." + format + "Reader");
             assertEquals(Set.of("of(" + fields(type) + ")"), publicMembers(value), format);
-            assertEquals(Set.of("syntax(CharSequence,int,int,Reason,int)",
+            Set<String> answers = union(Set.of("syntax(CharSequence,int,int,Reason,int)",
                     "constraint(CharSequence,int,int," + parser + ",Constraint," + fields(type) + ")", "throwing()",
-                    "detail(CharSequence,int,int,Reason,int)"), publicMembers(refusal), format);
+                    "detail(CharSequence,int,int,Reason,int)"));
+            if (type == Durations.class || type == Periods.class) {
+                answers.add("length(CharSequence,int,int,Constraint,int)");
+            }
+            assertEquals(answers, publicMembers(refusal), format);
             assertEquals(Set.of("read(CharSequence)", "read(CharSequence,int,int)", "read(byte[],int,int)",
                     "parser()"), publicMembers(reader), format);
             assertTrue(value.isInterface() && value.isAnnotationPresent(FunctionalInterface.class), format);
@@ -214,9 +222,10 @@ class PublicSurfaceTest {
         assertEquals(fractioned, Arrays.stream(TimeConstraintException.Constraint.values()).map(Enum::name).toList());
         assertEquals(fractioned,
                 Arrays.stream(DateTimeConstraintException.Constraint.values()).map(Enum::name).toList());
-        assertEquals(List.of("FRACTION_DIGITS", "MIN", "EXCLUSIVE_MIN", "MAX", "EXCLUSIVE_MAX", "MULTIPLE_OF"),
+        assertEquals(List.of("MIN_LENGTH", "MAX_LENGTH", "FRACTION_DIGITS", "MIN", "EXCLUSIVE_MIN", "MAX", "EXCLUSIVE_MAX",
+                "MULTIPLE_OF"),
                 Arrays.stream(DurationConstraintException.Constraint.values()).map(Enum::name).toList());
-        assertEquals(List.of("MIN", "EXCLUSIVE_MIN", "MAX", "EXCLUSIVE_MAX", "MULTIPLE_OF"),
+        assertEquals(List.of("MIN_LENGTH", "MAX_LENGTH", "MIN", "EXCLUSIVE_MIN", "MAX", "EXCLUSIVE_MAX", "MULTIPLE_OF"),
                 Arrays.stream(PeriodConstraintException.Constraint.values()).map(Enum::name).toList());
     }
 

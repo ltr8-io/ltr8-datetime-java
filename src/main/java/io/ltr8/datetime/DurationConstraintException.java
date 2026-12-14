@@ -1,19 +1,30 @@
 package io.ltr8.datetime;
 
 import java.time.Duration;
+import java.util.Optional;
 
 /**
- * Thrown by {@link DurationParser#parse} when the text is a duration and the parser's options refuse it: a different
- * type from {@link SpanSyntaxException} so that text not of the form and a duration outside the options are told
- * apart. {@link #constraint()} names the option and {@link #duration()} is the duration refused; the message is for
- * reading, and may change.
+ * Thrown by {@link DurationParser#parse}, and by {@link DurationRefusal#length} and
+ * {@link DurationRefusal#constraint} unless a caller overrides them, when the parser's options refuse a text for its
+ * length, or the duration it is: a different type from {@link SpanSyntaxException}, so that text not of the form and
+ * what is outside the options are told apart. {@link #constraint()} names the option and {@link #duration()} is the
+ * duration refused; the message is for reading, and may change.
  */
 public final class DurationConstraintException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** The option that refused the duration, in the order a parser judges them. The bounds compare signed values. */
+    /**
+     * The option that refused the text or the duration, in the order a parser judges them. The bounds compare signed
+     * values.
+     */
     public enum Constraint {
+
+        /** The text has fewer UTF-8 bytes than {@code minLength}. It may be no duration. */
+        MIN_LENGTH,
+
+        /** The text has more UTF-8 bytes than {@code maxLength}. It may be no duration. */
+        MAX_LENGTH,
 
         /** The duration is not a whole number of 10<sup>-N</sup> seconds, {@code N} being {@code fractionDigits}. */
         FRACTION_DIGITS,
@@ -43,12 +54,23 @@ public final class DurationConstraintException extends IllegalArgumentException 
         this.duration = duration;
     }
 
-    /** The option that refused the duration. */
+    /** {@code constraint} is {@code MIN_LENGTH} or {@code MAX_LENGTH}, which refuses the text and knows no duration. */
+    DurationConstraintException(Constraint constraint, int limit, CharSequence text, int from, int to) {
+        super(Options.lengthRefusal(constraint == Constraint.MIN_LENGTH, limit, text, from, to));
+        this.constraint = constraint;
+        this.duration = null;
+    }
+
+    /** The option that refused the text or the duration. */
     public Constraint constraint() {
         return constraint;
     }
 
-    public Duration duration() {
-        return duration;
+    /**
+     * The duration refused, or empty where {@link #constraint()} is {@link Constraint#MIN_LENGTH} or
+     * {@link Constraint#MAX_LENGTH}: a text refused for its length is not read.
+     */
+    public Optional<Duration> duration() {
+        return Optional.ofNullable(duration);
     }
 }

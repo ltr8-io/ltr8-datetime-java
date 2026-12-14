@@ -29,6 +29,12 @@ class SpanParseAllocationTest {
         }
 
         @Override
+        public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
+                int limit) {
+            return Boolean.FALSE;
+        }
+
+        @Override
         public Object constraint(CharSequence text, int from, int to, DurationParser parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
             return Boolean.FALSE;
@@ -42,12 +48,20 @@ class SpanParseAllocationTest {
         }
 
         @Override
+        public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
+                int limit) {
+            return Boolean.FALSE;
+        }
+
+        @Override
         public Object constraint(CharSequence text, int from, int to, PeriodParser parser,
                 PeriodConstraintException.Constraint constraint, int months) {
             return Boolean.FALSE;
         }
     };
     private static final byte[] DESTINATION = new byte[64];
+    private static final String LONG = "P" + "0".repeat(63) + "1M";
+    private static final byte[] LONG_OCTETS = LONG.getBytes(StandardCharsets.US_ASCII);
 
     private static final String DURATION = "P1DT1H30M0.5S";
     private static final String DURATION_IN_BUFFER = "for P1DT1H30M0.5S;";
@@ -109,6 +123,15 @@ class SpanParseAllocationTest {
         ledger.none("Durations.tryParse refused", () -> sink = Durations.tryParse(DURATION_REFUSED));
         ledger.none("Durations.isValid refused", () -> sink = Durations.isValid(DURATION_REFUSED));
 
+        ledger.throwsAtMost("Durations.parse refused for its length", DurationConstraintException.class,
+                () -> sink = Durations.parse(LONG), 4000);
+        ledger.none("Durations.tryParse refused for its length", () -> sink = Durations.tryParse(LONG));
+        ledger.none("Durations.isValid refused for its length", () -> sink = Durations.isValid(LONG));
+        ledger.none("Durations.isValid byte[] refused for its length",
+                () -> sink = Durations.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
+        ledger.none("Durations.parse refused for its length, the caller's functions", () -> sink = Durations.parse(LONG,
+                DURATION_FIELDS, DURATION_REFUSAL));
+
         ledger.none("Durations.parse, the caller's functions", () -> sink = Durations.parse(DURATION,
                 DURATION_FIELDS, DURATION_REFUSAL));
         ledger.none("Durations.parse byte[], the caller's functions", () -> sink = Durations.parse(DURATION_OCTETS,
@@ -168,6 +191,15 @@ class SpanParseAllocationTest {
                 () -> sink = Periods.parse(PERIOD_REFUSED), 4160);
         ledger.none("Periods.tryParse refused", () -> sink = Periods.tryParse(PERIOD_REFUSED));
         ledger.none("Periods.isValid refused", () -> sink = Periods.isValid(PERIOD_REFUSED));
+
+        ledger.throwsAtMost("Periods.parse refused for its length", PeriodConstraintException.class,
+                () -> sink = Periods.parse(LONG), 4000);
+        ledger.none("Periods.tryParse refused for its length", () -> sink = Periods.tryParse(LONG));
+        ledger.none("Periods.isValid refused for its length", () -> sink = Periods.isValid(LONG));
+        ledger.none("Periods.isValid byte[] refused for its length",
+                () -> sink = Periods.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
+        ledger.none("Periods.parse refused for its length, the caller's functions", () -> sink = Periods.parse(LONG,
+                PERIOD_FIELDS, PERIOD_REFUSAL));
 
         ledger.none("Periods.parse, the caller's functions", () -> sink = Periods.parse(PERIOD, PERIOD_FIELDS,
                 PERIOD_REFUSAL));

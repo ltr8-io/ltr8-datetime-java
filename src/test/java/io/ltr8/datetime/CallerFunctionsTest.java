@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -152,25 +153,147 @@ class CallerFunctionsTest {
         assertEquals(30, Durations.writeText(1, 1, destination, 16));
     }
 
+    /** Each writer's count of the room it needs is the length of what it writes: that much room is enough, and no less. */
     @Test
-    void aWriterRefusesFieldsNoReadGives() {
+    void aWriterNeedsExactlyTheRoomItsTextTakes() {
+        List<Writer> writers = new ArrayList<>(List.of((d, at) -> Dates.writeText(2026, 1, 31, d, at)));
+        for (int nano : new int[] {0, 500_000_000, 250_000_000, 123_000_000, 100_010_000, 123_456_780, 1}) {
+            for (int offset : new int[] {0, 3600, -19_800, 86_340}) {
+                writers.add((d, at) -> Times.writeText(10, 15, 30, nano, offset, false, d, at));
+                writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, offset, false, d, at));
+            }
+            writers.add((d, at) -> Times.writeText(10, 15, 30, nano, 0, true, d, at));
+            writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, 0, true, d, at));
+            for (long seconds : new long[] {0, 5, 59, 60, 600, 3600, 3605, 36_000, 91_815, 9_223_372_035L, -1, -2, -60,
+                -61, -3600, -3601, -36_011, -9_223_372_036L}) {
+                writers.add((d, at) -> Durations.writeText(seconds, nano, d, at));
+            }
+        }
+        for (int months : new int[] {0, 1, 11, 12, 18, 119, 120, 131, -1, -12, -23, Integer.MAX_VALUE,
+            Integer.MIN_VALUE}) {
+            writers.add((d, at) -> Periods.writeText(months, d, at));
+        }
+        for (Writer writer : writers) {
+            byte[] roomy = new byte[64];
+            int length = writer.write(roomy, 0);
+            String text = new String(roomy, 0, length, StandardCharsets.US_ASCII);
+            byte[] exact = new byte[3 + length];
+            assertEquals(3 + length, writer.write(exact, 3), text);
+            assertEquals(text, new String(exact, 3, length, StandardCharsets.US_ASCII));
+            byte[] shorter = new byte[3 + length - 1];
+            assertThrows(IndexOutOfBoundsException.class, () -> writer.write(shorter, 3), text);
+            assertArrayEquals(new byte[shorter.length], shorter, text);
+        }
+    }
+
+    private interface Writer {
+        int write(byte[] destination, int offset);
+    }
+
+    /** One field out of its range at a time, below and above, of each writer, which names it and writes nothing. */
+    @Test
+    void aWriterRefusesEachFieldOutOfItsRange() {
+        int[][] dates = {{-1, 1, 1}, {10_000, 1, 1}, {2026, 0, 1}, {2026, 13, 1}, {2026, 1, 0}, {2026, 1, 32},
+            {2026, 2, 29}, {2024, 2, 30}, {2026, 4, 31}};
+        String[] dateMessages = {"year -1 is outside 0 to 9999", "year 10000 is outside 0 to 9999",
+            "month 0 is outside 1 to 12", "month 13 is outside 1 to 12", "day 0 is outside 1 to 31",
+            "day 32 is outside 1 to 31", "day 29 is outside 1 to 28", "day 30 is outside 1 to 29",
+            "day 31 is outside 1 to 30"};
+        for (int i = 0; i < dates.length; i++) {
+            int[] f = dates[i];
+            refuses(dateMessages[i], (d, at) -> Dates.writeText(f[0], f[1], f[2], d, at));
+            refuses(dateMessages[i], (d, at) -> DateTimes.writeText(f[0], f[1], f[2], 10, 15, 30, 0, 0, false, d, at));
+        }
+        int[][] times = {{-1, 0, 0, 0, 0}, {24, 0, 0, 0, 0}, {0, -1, 0, 0, 0}, {0, 60, 0, 0, 0}, {0, 0, -1, 0, 0},
+            {0, 0, 60, 0, 0}, {0, 0, 0, -1, 0}, {0, 0, 0, 1_000_000_000, 0}, {0, 0, 0, 0, -86_400}, {0, 0, 0, 0, 86_400},
+            {0, 0, 0, 0, -3601}};
+        String[] timeMessages = {"hour -1 is outside 0 to 23", "hour 24 is outside 0 to 23",
+            "minute -1 is outside 0 to 59", "minute 60 is outside 0 to 59", "second -1 is outside 0 to 59",
+            "second 60 is outside 0 to 59", "nano -1 is outside 0 to 999999999",
+            "nano 1000000000 is outside 0 to 999999999", "offsetSeconds -86400 is outside -86340 to 86340",
+            "offsetSeconds 86400 is outside -86340 to 86340",
+            "offsetSeconds -3601 is not a whole number of minutes, where the form's offset is hours and minutes"};
+        for (int i = 0; i < times.length; i++) {
+            int[] f = times[i];
+            refuses(timeMessages[i], (d, at) -> Times.writeText(f[0], f[1], f[2], f[3], f[4], false, d, at));
+            refuses(timeMessages[i], (d, at) -> DateTimes.writeText(2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false, d,
+                    at));
+        }
+        String unknown = "unknownOffset is set with offsetSeconds 3600, where the unknown local offset, -00:00, is 0";
+        refuses(unknown, (d, at) -> Times.writeText(0, 0, 0, 0, 3600, true, d, at));
+        refuses(unknown, (d, at) -> DateTimes.writeText(2026, 1, 31, 0, 0, 0, 0, 3600, true, d, at));
+        refuses("nano -1 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, -1, d, at));
+        refuses("nano 1000000000 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, 1_000_000_000, d, at));
+        for (long[] f : new long[][] {{9_223_372_036L, 854_775_808}, {9_223_372_037L, 0}, {Long.MAX_VALUE, 0},
+            {-9_223_372_037L, 145_224_192}, {-9_223_372_038L, 999_999_999}, {Long.MIN_VALUE, 0}}) {
+            refuses("seconds " + f[0] + " and nano " + f[1] + " have a magnitude past 2^63 - 1 nanoseconds, which no "
+                    + "duration read has", (d, at) -> Durations.writeText(f[0], (int) f[1], d, at));
+        }
+    }
+
+    private static void refuses(String message, Writer writer) {
         byte[] destination = new byte[64];
-        assertEquals("year 10000 is outside 0 to 9999", assertThrows(IllegalArgumentException.class,
-                () -> Dates.writeText(10_000, 1, 1, destination, 0)).getMessage());
-        assertEquals("day 29 is outside 1 to 28", assertThrows(IllegalArgumentException.class,
-                () -> Dates.writeText(2026, 2, 29, destination, 0)).getMessage());
-        assertThrows(IllegalArgumentException.class, () -> Times.writeText(23, 59, 60, 0, 0, false, destination, 0));
-        assertThrows(IllegalArgumentException.class, () -> Times.writeText(0, 0, 0, 0, 30, false, destination, 0));
-        assertThrows(IllegalArgumentException.class, () -> Times.writeText(0, 0, 0, 0, 86_400, false, destination,
-                0));
-        assertThrows(IllegalArgumentException.class, () -> Times.writeText(0, 0, 0, 0, 3600, true, destination, 0));
-        assertThrows(IllegalArgumentException.class, () -> Durations.writeText(0, 1_000_000_000, destination, 0));
-        assertThrows(IllegalArgumentException.class, () -> Durations.writeText(9_223_372_036L, 854_775_808,
-                destination, 0));
-        assertThrows(IllegalArgumentException.class, () -> Durations.writeText(-9_223_372_037L, 145_224_192,
-                destination, 0));
+        assertEquals(message, assertThrows(IllegalArgumentException.class, () -> writer.write(destination, 0))
+                .getMessage());
+        assertArrayEquals(new byte[64], destination, message);
+    }
+
+    @Test
+    void theLongestDurationIsReadAndWritten() {
+        byte[] destination = new byte[64];
         assertEquals(Reason.MAGNITUDE, assertThrows(SpanSyntaxException.class,
                 () -> Durations.parse("PT9223372036.854775808S")).reason());
         assertEquals(Duration.ofSeconds(9_223_372_036L, 854_775_807), Durations.parse("PT9223372036.854775807S"));
+        int end = Durations.writeText(9_223_372_036L, 854_775_807, destination, 0);
+        assertEquals(Durations.text(Durations.LONGEST), new String(destination, 0, end, StandardCharsets.US_ASCII));
+    }
+
+    /** The refusal is told which limit, what it is and the range given; a lambda leaves a length to the library. */
+    @Test
+    void aSpansRefusalIsToldOfALength() {
+        DurationRefusal<String> told = new DurationRefusal<>() {
+            @Override
+            public String syntax(CharSequence text, int from, int to, Reason reason, int index) {
+                return text + " " + from + " " + to + " " + reason + " " + index;
+            }
+
+            @Override
+            public String length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
+                    int limit) {
+                return text + " " + from + " " + to + " " + constraint + " " + limit;
+            }
+        };
+        DurationParser parser = Durations.parser().minLength(4).maxLength(5).build();
+        String text = "<PT1H30M>";
+        byte[] octets = text.getBytes(StandardCharsets.US_ASCII);
+        assertEquals(text + " 1 8 MAX_LENGTH 5", parser.parse(text, 1, 8, (seconds, nano) -> "", told));
+        assertEquals(text + " 1 4 MIN_LENGTH 4", parser.reader((seconds, nano) -> "", told).read(text, 1, 4));
+        assertEquals(text + " 1 6 END 6", parser.parse(octets, 1, 6, (seconds, nano) -> "", told));
+        assertEquals(text + " 1 8 MAX_LENGTH 5", parser.parse(octets, 1, 8, (seconds, nano) -> "", told));
+        assertEquals(text + " 1 4 MIN_LENGTH 4", parser.parse(octets, 1, 4, (seconds, nano) -> "", told));
+        String longer = "P" + "0".repeat(63) + "D";
+        assertEquals(longer + " 0 65 MAX_LENGTH 64", Durations.parse(longer, (seconds, nano) -> "", told));
+        assertEquals(DurationConstraintException.Constraint.MAX_LENGTH, assertThrows(DurationConstraintException.class,
+                () -> Durations.parse(longer, (seconds, nano) -> "", (t, from, to, reason, index) -> "")).constraint());
+        PeriodRefusal<Integer> limit = new PeriodRefusal<>() {
+            @Override
+            public Integer syntax(CharSequence of, int from, int to, Reason reason, int index) {
+                throw new AssertionError(reason);
+            }
+
+            @Override
+            public Integer length(CharSequence of, int from, int to, PeriodConstraintException.Constraint constraint,
+                    int most) {
+                return most;
+            }
+        };
+        assertEquals(64, Periods.parse(longer, months -> months, limit));
+        PeriodParser between = Periods.parser().minLength(4).maxLength(5).build();
+        assertEquals(5, between.parse(octets, 1, 8, months -> months, limit));
+        assertEquals(4, between.parse(octets, 1, 4, months -> months, limit));
+        assertEquals(5, between.parse(text, 1, 8, months -> months, limit));
+        assertEquals(4, between.parse(text, 1, 4, months -> months, limit));
+        assertEquals(PeriodConstraintException.Constraint.MAX_LENGTH, assertThrows(PeriodConstraintException.class,
+                () -> Periods.parse(longer, months -> months, (t, from, to, reason, index) -> 0)).constraint());
     }
 }

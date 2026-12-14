@@ -30,6 +30,10 @@ import java.util.Optional;
  * finer than a nanosecond is refused whatever its digits ({@link SpanSyntaxException.Reason#FRACTION_LENGTH}), not
  * rounded.
  *
+ * <p><b>A text has at most 64 UTF-8 bytes</b>, and a longer one is refused whatever it spells, by a
+ * {@link DurationConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512 at
+ * most. A duration is written whatever its length.
+ *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
  * throws a refusal, and every form also takes a range {@code [from, to)} of a larger buffer. Text held as ASCII or
@@ -51,6 +55,7 @@ public final class Durations {
      * @param text the text to read; not null
      * @return the duration the text names
      * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
+     * @throws DurationConstraintException if the text is longer than 64 UTF-8 bytes
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(CharSequence text) {
@@ -62,6 +67,7 @@ public final class Durations {
      * reads a whole text. A refusal's {@link SpanSyntaxException#index()} is into {@code text}, not into the range.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
+     * @throws DurationConstraintException if the text is longer than 64 UTF-8 bytes
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -126,6 +132,7 @@ public final class Durations {
      * {@link DurationParser#parse(byte[], int, int)} of {@link DurationParser#ANY}.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
+     * @throws DurationConstraintException if the text is longer than 64 UTF-8 bytes
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -177,9 +184,9 @@ public final class Durations {
     }
 
     /**
-     * Makes a {@link DurationParser} that admits only the durations within the bounds, on the fraction grid and on
-     * the step given. Each option is unset until given, and a parser with none set admits every duration, as
-     * {@link DurationParser#ANY} does.
+     * Makes a {@link DurationParser} that admits only the texts of the lengths given, and the durations within the
+     * bounds, on the fraction grid and on the step given. Each option is unset until given but for {@code maxLength},
+     * which is 64, and a parser with none set admits every duration of such a text, as {@link DurationParser#ANY} does.
      */
     public static DurationParser.Builder parser() {
         return new DurationParser.Builder();
