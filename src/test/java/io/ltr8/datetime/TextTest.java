@@ -1,7 +1,6 @@
 package io.ltr8.datetime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.ltr8.datetime.DateTimeTextException.Reason;
@@ -89,14 +88,13 @@ class TextTest {
     void aValueTheFormCannotSpellIsRefused(TemporalAccessor value, Reason reason) {
         DateTimeTextException thrown = assertThrows(DateTimeTextException.class, () -> text(value));
         assertEquals(reason, thrown.reason());
-        assertSame(value, thrown.value());
     }
 
     @Test
-    void theRefusalNamesTheValueAndWhatTheFormCannotSpell() {
-        assertEquals("-0001-12-31 has no RFC 3339 text: its year is outside 0000 to 9999",
+    void theRefusalNamesWhatTheFormCannotSpellAndNotTheValue() {
+        assertEquals("the value has no RFC 3339 text: its year is outside 0000 to 9999",
                 assertThrows(DateTimeTextException.class, () -> Dates.text(LocalDate.of(-1, 12, 31))).getMessage());
-        assertEquals("10:00+01:00:30 has no RFC 3339 text: its offset has seconds, where the form's offset is hours "
+        assertEquals("the value has no RFC 3339 text: its offset has seconds, where the form's offset is hours "
                 + "and minutes", assertThrows(DateTimeTextException.class,
                         () -> Times.text(OffsetTime.of(10, 0, 0, 0, WITH_SECONDS))).getMessage());
     }

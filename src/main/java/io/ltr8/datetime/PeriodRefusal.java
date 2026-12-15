@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.PeriodConstraintException.Constraint;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
+import java.util.Objects;
 
 /**
  * Answers a parse's refusal of a period, given as arguments and not as an exception, as {@link DateRefusal} answers
@@ -10,7 +11,6 @@ import io.ltr8.datetime.SpanSyntaxException.Reason;
  *
  * @param <T> the value the parse returns
  */
-@FunctionalInterface
 public interface PeriodRefusal<T> {
 
     /**
@@ -29,11 +29,8 @@ public interface PeriodRefusal<T> {
      *
      * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code points
      * @return the parse's result
-     * @throws PeriodConstraintException unless overridden, as {@code parse} throws it
      */
-    default T length(CharSequence text, int from, int to, Constraint constraint, int limit) {
-        return PeriodRefusal.<T>throwing().length(text, from, to, constraint, limit);
-    }
+    T length(CharSequence text, int from, int to, Constraint constraint, int limit);
 
     /**
      * Answers a period {@code parser}'s options refuse: the text over {@code [from, to)} of {@code text} is the
@@ -41,16 +38,41 @@ public interface PeriodRefusal<T> {
      * option in judging order it breaks.
      *
      * @return the parse's result
-     * @throws PeriodConstraintException unless overridden, as {@code parse} throws it
      */
-    default T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint, int months) {
-        return PeriodRefusal.<T>throwing().constraint(text, from, to, parser, constraint, months);
+    T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint, int months);
+
+    /**
+     * The refusal that calls the function of each kind for a refusal of that kind, passing what the method it
+     * answers receives. No method of a refusal has a default, since every one may be called: a refusal built here
+     * throws only where the caller's own functions do.
+     */
+    static <T> PeriodRefusal<T> of(SyntaxFunction<T> syntax, LengthFunction<T> length,
+            ConstraintFunction<T> constraint) {
+        Objects.requireNonNull(syntax, "syntax");
+        Objects.requireNonNull(length, "length");
+        Objects.requireNonNull(constraint, "constraint");
+        return new PeriodRefusal<>() {
+            @Override
+            public T syntax(CharSequence text, int from, int to, Reason reason, int index) {
+                return syntax.syntax(text, from, to, reason, index);
+            }
+
+            @Override
+            public T length(CharSequence text, int from, int to, Constraint option, int limit) {
+                return length.length(text, from, to, option, limit);
+            }
+
+            @Override
+            public T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint option, int months) {
+                return constraint.constraint(text, from, to, parser, option, months);
+            }
+        };
     }
 
     /**
      * The refusal {@link PeriodParser#parse(CharSequence)} uses: it throws a {@link SpanSyntaxException} for text
      * that is not a period, and a {@link PeriodConstraintException} for a text of a length the options refuse or a
-     * period they refuse, each with the reason, index, constraint, period and message {@code parse} gives, and
+     * period they refuse, each with the reason, index, constraint and message {@code parse} gives, and
      * returns nothing, so it serves a parse of any value.
      */
     @SuppressWarnings("unchecked")
@@ -64,5 +86,23 @@ public interface PeriodRefusal<T> {
      */
     static String detail(CharSequence text, int from, int to, Reason reason, int index) {
         return SpanGrammar.detail(false, text, from, to, reason, index);
+    }
+
+    /** {@link PeriodRefusal#syntax} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface SyntaxFunction<T> {
+        T syntax(CharSequence text, int from, int to, Reason reason, int index);
+    }
+
+    /** {@link PeriodRefusal#length} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface LengthFunction<T> {
+        T length(CharSequence text, int from, int to, Constraint constraint, int limit);
+    }
+
+    /** {@link PeriodRefusal#constraint} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface ConstraintFunction<T> {
+        T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint, int months);
     }
 }

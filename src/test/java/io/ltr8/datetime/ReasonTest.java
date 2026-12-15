@@ -138,26 +138,27 @@ class ReasonTest {
 
     @ParameterizedTest
     @MethodSource("refusals")
-    void theMessageQuotesTheTextAndLeadsWithIt(Format format, String text, Reason reason, int index) {
+    void theMessageIsTheDetailAndNamesTheIndex(Format format, String text, Reason reason, int index) {
         DateTimeSyntaxException thrown = assertThrows(DateTimeSyntaxException.class,
                 () -> format.parse(text, 0, text.length()));
-        assertTrue(thrown.getMessage().endsWith("\" " + thrown.detail()), thrown::getMessage);
-        assertTrue(thrown.detail().startsWith("has ") || thrown.detail().startsWith("ends "), thrown::detail);
+        assertEquals(thrown.detail(), thrown.getMessage());
+        assertTrue(thrown.detail().contains(" index " + index), thrown::detail);
     }
 
     @Test
-    void theDetailNamesTheFieldAndItsRange() {
-        assertEquals("has day 29, outside 01 to 28 in 2023-02", detail(Format.DATE, "2023-02-29"));
-        assertEquals("has month 13, outside 01 to 12", detail(Format.DATE, "2026-13-01"));
-        assertEquals("has second 60, a leap second, which no java.time value holds",
+    void theDetailNamesTheFieldAndItsRangeAndNothingOfTheText() {
+        assertEquals("the day at index 8 is outside its month", detail(Format.DATE, "2023-02-29"));
+        assertEquals("the month at index 5 is outside 01 to 12", detail(Format.DATE, "2026-13-01"));
+        assertEquals("the second at index 6 is a leap second, which no java.time value holds",
                 detail(Format.TIME, "23:59:60Z"));
-        assertEquals("has 10 fractional-second digits, more than the nine of a nanosecond, the finest resolution "
+        assertEquals("the fraction has a tenth digit at index 18, finer than a nanosecond, the finest resolution "
                 + "java.time holds", detail(Format.TIME, "12:00:00.0000000000Z"));
-        assertEquals("has U+0020 at index 10, where 'T' or 't' belongs",
-                detail(Format.DATE_TIME, "2026-01-01 00:00:00Z"));
-        assertEquals("ends at index 8, where '.', 'Z', 'z', '+' or '-' belongs", detail(Format.TIME, "12:00:00"));
-        assertEquals("\"12:00:00\" ends at index 8, where '.', 'Z', 'z', '+' or '-' belongs",
-                assertThrows(DateTimeSyntaxException.class, () -> Times.parse("12:00:00")).getMessage());
+        assertEquals("expected 'T' or 't' at index 10", detail(Format.DATE_TIME, "2026-01-01 00:00:00Z"));
+        assertEquals("expected '.', 'Z', 'z', '+' or '-' at index 8, where the text ends",
+                detail(Format.TIME, "12:00:00"));
+        assertEquals("expected the end of the text at index 10, where its form is complete",
+                detail(Format.DATE, "2026-01-011"));
+        assertEquals("the offset's minute at index 12 is past 59", detail(Format.TIME, "12:00:00-00:60"));
     }
 
     private static String detail(Format format, String text) {

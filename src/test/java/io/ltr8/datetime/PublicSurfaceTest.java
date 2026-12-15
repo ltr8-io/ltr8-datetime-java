@@ -76,7 +76,11 @@ class PublicSurfaceTest {
                 "PeriodConstraintException$Constraint", "SpanTextException", "SpanTextException$Reason", "DateValue",
                 "DateRefusal", "DateReader", "TimeValue", "TimeRefusal", "TimeReader", "DateTimeValue",
                 "DateTimeRefusal", "DateTimeReader", "DurationValue", "DurationRefusal", "DurationReader",
-                "PeriodValue", "PeriodRefusal", "PeriodReader")), exported);
+                "PeriodValue", "PeriodRefusal", "PeriodReader", "DateRefusal$SyntaxFunction",
+                "DateRefusal$ConstraintFunction", "TimeRefusal$SyntaxFunction", "TimeRefusal$ConstraintFunction",
+                "DateTimeRefusal$SyntaxFunction", "DateTimeRefusal$ConstraintFunction", "DurationRefusal$SyntaxFunction",
+                "DurationRefusal$LengthFunction", "DurationRefusal$ConstraintFunction", "PeriodRefusal$SyntaxFunction",
+                "PeriodRefusal$LengthFunction", "PeriodRefusal$ConstraintFunction")), exported);
     }
 
     @Test
@@ -141,17 +145,32 @@ class PublicSurfaceTest {
             Class<?> refusal = Class.forName(Dates.class.getPackageName() + "." + format + "Refusal");
             Class<?> reader = Class.forName(Dates.class.getPackageName() + "." + format + "Reader");
             assertEquals(Set.of("of(" + fields(type) + ")"), publicMembers(value), format);
-            Set<String> answers = union(Set.of("syntax(CharSequence,int,int,Reason,int)",
-                    "constraint(CharSequence,int,int," + parser + ",Constraint," + fields(type) + ")", "throwing()",
-                    "detail(CharSequence,int,int,Reason,int)"));
-            if (type == Durations.class || type == Periods.class) {
-                answers.add("length(CharSequence,int,int,Constraint,int)");
+            String syntax = "syntax(CharSequence,int,int,Reason,int)";
+            String constraint = "constraint(CharSequence,int,int," + parser + ",Constraint," + fields(type) + ")";
+            String length = "length(CharSequence,int,int,Constraint,int)";
+            boolean span = type == Durations.class || type == Periods.class;
+            Set<String> answers = union(Set.of(syntax, constraint, "throwing()",
+                    "detail(CharSequence,int,int,Reason,int)", span
+                            ? "of(SyntaxFunction,LengthFunction,ConstraintFunction)"
+                            : "of(SyntaxFunction,ConstraintFunction)"));
+            if (span) {
+                answers.add(length);
             }
             assertEquals(answers, publicMembers(refusal), format);
+            for (Class<?> function : refusal.getDeclaredClasses()) {
+                assertTrue(function.isInterface() && function.isAnnotationPresent(FunctionalInterface.class), format);
+                assertEquals(Set.of(function.getSimpleName().equals("SyntaxFunction") ? syntax
+                        : function.getSimpleName().equals("LengthFunction") ? length : constraint),
+                        publicMembers(function), function::getName);
+            }
+            assertEquals(span ? 3 : 2, refusal.getDeclaredClasses().length, format);
             assertEquals(Set.of("read(CharSequence)", "read(CharSequence,int,int)", "read(byte[],int,int)",
                     "parser()"), publicMembers(reader), format);
             assertTrue(value.isInterface() && value.isAnnotationPresent(FunctionalInterface.class), format);
-            assertTrue(refusal.isInterface() && refusal.isAnnotationPresent(FunctionalInterface.class), format);
+            assertTrue(refusal.isInterface() && !refusal.isAnnotationPresent(FunctionalInterface.class), format);
+            for (Method method : refusal.getDeclaredMethods()) {
+                assertFalse(method.isDefault(), method::toString);
+            }
             assertTrue(Modifier.isFinal(reader.getModifiers()), format);
             for (Constructor<?> constructor : reader.getDeclaredConstructors()) {
                 assertFalse(Modifier.isPublic(constructor.getModifiers()), constructor::toString);
@@ -184,14 +203,14 @@ class PublicSurfaceTest {
     @Test
     void theExceptionsHaveExactlyTheSettledMembers() {
         assertEquals(Set.of("reason()", "index()", "detail()"), publicMembers(DateTimeSyntaxException.class));
-        assertEquals(Set.of("constraint()", "date()"), publicMembers(DateConstraintException.class));
-        assertEquals(Set.of("constraint()", "time()"), publicMembers(TimeConstraintException.class));
-        assertEquals(Set.of("constraint()", "dateTime()"), publicMembers(DateTimeConstraintException.class));
-        assertEquals(Set.of("reason()", "value()"), publicMembers(DateTimeTextException.class));
+        assertEquals(Set.of("constraint()"), publicMembers(DateConstraintException.class));
+        assertEquals(Set.of("constraint()"), publicMembers(TimeConstraintException.class));
+        assertEquals(Set.of("constraint()"), publicMembers(DateTimeConstraintException.class));
+        assertEquals(Set.of("reason()"), publicMembers(DateTimeTextException.class));
         assertEquals(Set.of("reason()", "index()", "detail()"), publicMembers(SpanSyntaxException.class));
-        assertEquals(Set.of("constraint()", "duration()"), publicMembers(DurationConstraintException.class));
-        assertEquals(Set.of("constraint()", "period()"), publicMembers(PeriodConstraintException.class));
-        assertEquals(Set.of("reason()", "value()"), publicMembers(SpanTextException.class));
+        assertEquals(Set.of("constraint()"), publicMembers(DurationConstraintException.class));
+        assertEquals(Set.of("constraint()"), publicMembers(PeriodConstraintException.class));
+        assertEquals(Set.of("reason()"), publicMembers(SpanTextException.class));
         for (Class<?> type : List.of(DateTimeSyntaxException.class, DateConstraintException.class,
                 TimeConstraintException.class, DateTimeConstraintException.class, DateTimeTextException.class,
                 SpanSyntaxException.class, DurationConstraintException.class, PeriodConstraintException.class,

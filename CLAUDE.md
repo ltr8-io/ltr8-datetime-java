@@ -3,8 +3,8 @@
 A Java library, `io.ltr8.datetime`, for the dates and times of RFC 3339, and for the durations and periods cut from its
 Appendix A as XML Schema 1.1 Part 2 cuts ISO 8601's duration. Its runtime dependencies are of the ltr8 family alone: it
 may depend on another ltr8 library, and on nothing outside the family. It has one, ltr8-unicode-units
-(`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`): a span's length in code points and a
-refused text's quotation are that library's, and this one holds no copy of them. Where the JDK answers one of those
+(`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`): a span's length in code points is that
+library's, and this one holds no copy of it. Where the JDK answers one of those
 questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; this library does not go round it.
 
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
@@ -71,7 +71,7 @@ interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest 
 README's allocation figures are measured there, each exactly. A call that does not throw is compared with the same
 objects built directly; a thrown refusal with its figure, from a stack made up to a fixed depth, since the runner's is
 not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's default differs. A refusal
-builds no message by `String.format`, and a constraint exception's message, which writes a value by the JDK's
+builds no message by `String.format`, and a constraint exception's message, which writes a limit by the JDK's
 `toString`, is made when it is asked for: each allocates differently on each JDK.
 
 The module is `io.ltr8.datetime`, exports the one package of that name and requires `io.ltr8.unicode.units`, not
@@ -215,11 +215,12 @@ Each is easy to break silently; the test that holds it is named.
 - A character of a text is read by `Input.charAt`, never by the sequence's own method, which is an interface call in a
   program that passes sequences of several types, and several times as slow for a `String` (`CharacterReadTest`, over the
   sources).
-- A refusal's message holds nothing of the text but its quotation by ltr8-unicode-units' `Quote.of`, 40 code points
-  at most, octets as the text UTF-8 decodes them to, and the character at the index a syntax refusal names: in quotes
-  where it is printable ASCII, and otherwise its code point by `CodePoints.name`, a pair whole. An octet past ASCII is
-  no code point and is named as the octet it is, `the octet FF`
-  (`RefusedTextQuotingTest`).
+- A refusal holds nothing of what it refused, and is safe to log: no message, accessor or cause holds a character of
+  the text, a field read from it, the value it is or a writer's value, and there is no cause and no suppressed
+  exception. A message states the reason and the index, or the option and its value, the caller's own
+  (`RefusalHoldsNothingOfTheTextTest`).
+- No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do;
+  `of` makes one of a function for each method (`PublicSurfaceTest`, `CallerFunctionsTest`).
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an

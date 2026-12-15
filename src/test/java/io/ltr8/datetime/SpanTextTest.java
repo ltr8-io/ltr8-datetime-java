@@ -1,7 +1,6 @@
 package io.ltr8.datetime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.ltr8.datetime.SpanTextException.Reason;
@@ -96,14 +95,13 @@ class SpanTextTest {
             }
         });
         assertEquals(reason, thrown.reason());
-        assertSame(value, thrown.value());
     }
 
     @Test
-    void theRefusalNamesTheValueAndWhatTheFormCannotSpell() {
-        assertEquals("P3D has no text of the form: it has days, where the form's period is a number of months",
+    void theRefusalNamesWhatTheFormCannotSpellAndNotTheValue() {
+        assertEquals("the value has no text of the form: it has days, where the form's period is a number of months",
                 assertThrows(SpanTextException.class, () -> Periods.text(Period.ofDays(3))).getMessage());
-        assertEquals("PT2562047H47M16.854775808S has no text of the form: its magnitude is past 2^63 - 1 "
+        assertEquals("the value has no text of the form: its magnitude is past 2^63 - 1 "
                 + "nanoseconds", assertThrows(SpanTextException.class,
                         () -> Durations.text(LONGEST.plusNanos(1))).getMessage());
         assertEquals("text", assertThrows(NullPointerException.class, () -> Durations.parse(null)).getMessage());

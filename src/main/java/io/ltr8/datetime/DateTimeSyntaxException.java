@@ -5,9 +5,8 @@ package io.ltr8.datetime;
  * {@link DateTimes} reads, or names one no {@code java.time} value holds. {@link #reason()} and {@link #index()} say
  * what was wrong and where, and are the same in every port of this library; {@link #detail()} and the message are
  * for reading, and may change.
- * The message quotes the text by ltr8-unicode-units' quotation, its first 40 code points, octets as the text UTF-8
- * decodes them to, and shows the character at the index, by its code point where it is not printable ASCII, or of
- * octets past ASCII as the octet it is. It holds nothing more of the text.
+ * The message is {@link #detail()}, which holds nothing of the text: neither a character of it nor a field it
+ * states, so that a refusal is safe to log. A caller that shows its text quotes it itself.
  *
  * <p><b>The order a text is judged in</b>, which decides the reason where text breaks two rules: first its form, from
  * the left, so that text out of form is refused for the first character out of place, or for ending early, or for
@@ -85,13 +84,11 @@ public final class DateTimeSyntaxException extends IllegalArgumentException {
 
     private final Reason reason;
     private final int index;
-    private final String detail;
 
-    DateTimeSyntaxException(Reason reason, int index, String detail, CharSequence text, int from, int to) {
-        super(Input.quote(text, from, to) + " " + detail);
+    DateTimeSyntaxException(Reason reason, int index, String detail) {
+        super(detail);
         this.reason = reason;
         this.index = index;
-        this.detail = detail;
     }
 
     /** Why the text was refused. */
@@ -105,11 +102,10 @@ public final class DateTimeSyntaxException extends IllegalArgumentException {
     }
 
     /**
-     * What is wrong, for a person, as a predicate on the text that does not quote it, so a caller can lead with its
-     * own subject: {@code "has day 30, outside 01 to 28 in 2023-02"}. Its words may change; it is not the contract
-     * and not a format to parse.
+     * What is wrong, for a person, and where: {@code "the month at index 5 is outside 01 to 12"}. It names no
+     * character and no field of the text. Its words may change; it is not the contract and not a format to parse.
      */
     public String detail() {
-        return detail;
+        return getMessage();
     }
 }

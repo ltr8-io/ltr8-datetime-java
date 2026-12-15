@@ -79,7 +79,6 @@ class ConfigurableParserTest {
     private static void assertDate(DateParser parser, String text, DateConstraintException.Constraint constraint) {
         DateConstraintException thrown = assertThrows(DateConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(date(text), thrown.date());
         assertEquals(Optional.of(constraint), parser.violation(date(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryParse(text).isEmpty());
@@ -121,8 +120,6 @@ class ConfigurableParserTest {
     private static void assertTime(TimeParser parser, String text, TimeConstraintException.Constraint constraint) {
         TimeConstraintException thrown = assertThrows(TimeConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(time(text), thrown.time());
-        assertEquals(time(text).getOffset(), thrown.time().getOffset());
         assertEquals(Optional.of(constraint), parser.violation(time(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryParse(text).isEmpty());
@@ -149,7 +146,6 @@ class ConfigurableParserTest {
             DateTimeConstraintException.Constraint constraint) {
         DateTimeConstraintException thrown = assertThrows(DateTimeConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(dateTime(text), thrown.dateTime());
         assertEquals(Optional.of(constraint), parser.violation(dateTime(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryParse(text).isEmpty());
@@ -213,13 +209,13 @@ class ConfigurableParserTest {
     }
 
     @Test
-    void theConstraintMessageNamesTheValueTheOptionAndItsLimit() {
-        assertEquals("2025-12-31 is before min 2026-01-01", assertThrows(DateConstraintException.class,
+    void theConstraintMessageNamesTheOptionAndItsLimitAndNotTheValue() {
+        assertEquals("the date is before min 2026-01-01", assertThrows(DateConstraintException.class,
                 () -> Dates.parser().min(date("2026-01-01")).build().parse("2025-12-31")).getMessage());
-        assertEquals("12:00:00.510Z is not a whole number of 10^-1 seconds, as fractionDigits 1 requires",
+        assertEquals("the time is not a whole number of 10^-1 seconds, as fractionDigits 1 requires",
                 assertThrows(TimeConstraintException.class, () -> Times.parser().fractionDigits(1).build()
                         .parse("12:00:00.51Z")).getMessage());
-        assertEquals("2026-01-01T00:00Z is not before exclusiveMax 2026-01-01T01:00+01:00", assertThrows(
+        assertEquals("the date-time is not before exclusiveMax 2026-01-01T01:00+01:00", assertThrows(
                 DateTimeConstraintException.class, () -> DateTimes.parser().exclusiveMax(
                         dateTime("2026-01-01T01:00:00+01:00")).build().parse("2026-01-01T00:00:00Z")).getMessage());
     }

@@ -32,7 +32,7 @@ final class SpanText {
     static String duration(Duration duration) {
         Objects.requireNonNull(duration, "duration");
         if (duration.compareTo(Durations.LONGEST) > 0 || duration.compareTo(Durations.LONGEST_NEGATED) < 0) {
-            throw new SpanTextException(Reason.MAGNITUDE, duration);
+            throw new SpanTextException(Reason.MAGNITUDE);
         }
         byte[] text = new byte[LONGEST_DURATION];
         int end = writeDuration(text, 0, duration.getSeconds(), duration.getNano());
@@ -42,11 +42,11 @@ final class SpanText {
     static String period(Period period) {
         Objects.requireNonNull(period, "period");
         if (period.getDays() != 0) {
-            throw new SpanTextException(Reason.DAYS, period);
+            throw new SpanTextException(Reason.DAYS);
         }
         long months = period.toTotalMonths();
         if (months < Integer.MIN_VALUE || months > Integer.MAX_VALUE) {
-            throw new SpanTextException(Reason.MONTHS_RANGE, period);
+            throw new SpanTextException(Reason.MONTHS_RANGE);
         }
         byte[] text = new byte[periodLength((int) months)];
         writePeriod(text, 0, (int) months);

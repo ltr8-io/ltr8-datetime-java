@@ -1,6 +1,7 @@
 package io.ltr8.datetime;
 
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
+import java.util.Objects;
 import io.ltr8.datetime.TimeConstraintException.Constraint;
 
 /**
@@ -10,7 +11,6 @@ import io.ltr8.datetime.TimeConstraintException.Constraint;
  *
  * @param <T> the value the parse returns
  */
-@FunctionalInterface
 public interface TimeRefusal<T> {
 
     /**
@@ -28,18 +28,37 @@ public interface TimeRefusal<T> {
      * judging order it breaks.
      *
      * @return the parse's result
-     * @throws TimeConstraintException unless overridden, as {@code parse} throws it
      */
-    default T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint constraint, int hour,
-            int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
-        return TimeRefusal.<T>throwing().constraint(text, from, to, parser, constraint, hour, minute, second, nano,
-                offsetSeconds, unknownOffset);
+    T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint constraint, int hour,
+            int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
+
+    /**
+     * The refusal that calls the function of each kind for a refusal of that kind, passing what the method it
+     * answers receives. No method of a refusal has a default, since every one may be called: a refusal built here
+     * throws only where the caller's own functions do.
+     */
+    static <T> TimeRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint) {
+        Objects.requireNonNull(syntax, "syntax");
+        Objects.requireNonNull(constraint, "constraint");
+        return new TimeRefusal<>() {
+            @Override
+            public T syntax(CharSequence text, int from, int to, Reason reason, int index) {
+                return syntax.syntax(text, from, to, reason, index);
+            }
+
+            @Override
+            public T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint option, int hour,
+                    int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+                return constraint.constraint(text, from, to, parser, option, hour, minute, second, nano,
+                        offsetSeconds, unknownOffset);
+            }
+        };
     }
 
     /**
      * The refusal {@link TimeParser#parse(CharSequence)} uses: it throws a {@link DateTimeSyntaxException} for text
      * that is not a time and a {@link TimeConstraintException} for one the options refuse, each with the reason,
-     * index, constraint, time and message {@code parse} gives, and returns nothing, so it serves a parse of any value.
+     * index, constraint and message {@code parse} gives, and returns nothing, so it serves a parse of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> TimeRefusal<T> throwing() {
@@ -52,5 +71,18 @@ public interface TimeRefusal<T> {
      */
     static String detail(CharSequence text, int from, int to, Reason reason, int index) {
         return DateTimeGrammar.detail(DateTimeGrammar::time, text, from, to, reason, index);
+    }
+
+    /** {@link TimeRefusal#syntax} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface SyntaxFunction<T> {
+        T syntax(CharSequence text, int from, int to, Reason reason, int index);
+    }
+
+    /** {@link TimeRefusal#constraint} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface ConstraintFunction<T> {
+        T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint constraint, int hour,
+                int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
     }
 }

@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
-import java.time.temporal.TemporalAccessor;
 import java.util.Objects;
 
 /**
@@ -32,7 +31,7 @@ final class DateTimeText {
 
     static String date(LocalDate date) {
         Objects.requireNonNull(date, "date");
-        checkYear(date.getYear(), date);
+        checkYear(date.getYear());
         byte[] text = new byte[DATE];
         writeDate(text, 0, date.getYear(), date.getMonthValue(), date.getDayOfMonth());
         return new String(text, StandardCharsets.ISO_8859_1);
@@ -40,7 +39,7 @@ final class DateTimeText {
 
     static String time(OffsetTime time) {
         Objects.requireNonNull(time, "time");
-        int offset = offsetSeconds(time.getOffset(), time);
+        int offset = offsetSeconds(time.getOffset());
         byte[] text = new byte[LONGEST_TIME];
         int end = writeTime(text, 0, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset, false);
         return new String(text, 0, end, StandardCharsets.ISO_8859_1);
@@ -48,8 +47,8 @@ final class DateTimeText {
 
     static String dateTime(OffsetDateTime dateTime) {
         Objects.requireNonNull(dateTime, "dateTime");
-        checkYear(dateTime.getYear(), dateTime);
-        int offset = offsetSeconds(dateTime.getOffset(), dateTime);
+        checkYear(dateTime.getYear());
+        int offset = offsetSeconds(dateTime.getOffset());
         byte[] text = new byte[DATE + 1 + LONGEST_TIME];
         int end = writeDateTime(text, 0, dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth(),
                 dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), dateTime.getNano(), offset, false);
@@ -78,17 +77,17 @@ final class DateTimeText {
                 unknownOffset);
     }
 
-    private static void checkYear(int year, TemporalAccessor value) {
+    private static void checkYear(int year) {
         if (year < 0 || year > LARGEST_YEAR) {
-            throw new DateTimeTextException(Reason.YEAR, value);
+            throw new DateTimeTextException(Reason.YEAR);
         }
     }
 
     /** {@code -00:00} is RFC 3339 §4.3's unknown offset, which a value never is: zero is written {@code Z}. */
-    private static int offsetSeconds(ZoneOffset offset, TemporalAccessor value) {
+    private static int offsetSeconds(ZoneOffset offset) {
         int seconds = offset.getTotalSeconds();
         if (seconds % 60 != 0) {
-            throw new DateTimeTextException(Reason.OFFSET_SECONDS, value);
+            throw new DateTimeTextException(Reason.OFFSET_SECONDS);
         }
         return seconds;
     }

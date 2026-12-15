@@ -28,9 +28,10 @@ class CallerFunctionsTest {
     @Test
     void aDateIsGivenItsFields() {
         assertEquals("2026-1-31", Dates.parse("2026-01-31", (y, m, d) -> y + "-" + m + "-" + d, DateRefusal.throwing()));
-        assertEquals("MONTH 5 has month 13, outside 01 to 12 in 2026-13-01",
-                Dates.parse("2026-13-01", (y, m, d) -> "", (text, from, to, reason, index) -> reason + " " + index
-                        + " " + DateRefusal.detail(text, from, to, reason, index) + " in " + text));
+        assertEquals("MONTH 5 the month at index 5 is outside 01 to 12 in 2026-13-01",
+                Dates.parse("2026-13-01", (y, m, d) -> "", DateRefusal.of((text, from, to, reason, index) -> reason
+                        + " " + index + " " + DateRefusal.detail(text, from, to, reason, index) + " in " + text,
+                        DateRefusal.<String>throwing()::constraint)));
     }
 
     @Test
@@ -80,20 +81,23 @@ class CallerFunctionsTest {
         DateConstraintException expected = assertThrows(DateConstraintException.class,
                 () -> bounded.parse("2025-12-31"));
         DateConstraintException given = assertThrows(DateConstraintException.class,
-                () -> bounded.parse("2025-12-31", (y, m, d) -> "", (text, from, to, reason, index) -> "syntax"));
+                () -> bounded.parse("2025-12-31", (y, m, d) -> "", DateRefusal.of(
+                        (text, from, to, reason, index) -> "syntax", DateRefusal.<String>throwing()::constraint)));
         assertEquals(expected.getMessage(), given.getMessage());
-        assertEquals(expected.date(), given.date());
+        assertEquals(expected.constraint(), given.constraint());
         PeriodParser stepped = Periods.parser().min(Period.ofYears(1)).build();
         assertEquals(assertThrows(PeriodConstraintException.class, () -> stepped.parse("P11M")).getMessage(),
                 assertThrows(PeriodConstraintException.class, () -> stepped.parse("P11M", months -> months,
-                        (text, from, to, reason, index) -> -1)).getMessage());
+                        PeriodRefusal.of((text, from, to, reason, index) -> -1, PeriodRefusal.<Integer>throwing()::length,
+                                PeriodRefusal.<Integer>throwing()::constraint))).getMessage());
     }
 
     @Test
     void aRefusalOfOctetsIsHandedTheirCharactersAndIndexesIntoTheArray() {
         byte[] octets = "at 10:15:61Z;".getBytes(StandardCharsets.US_ASCII);
-        String answer = Times.parse(octets, 3, 12, (h, m, s, n, o, u) -> "",
-                (text, from, to, reason, index) -> text.subSequence(from, to) + " " + reason + " " + index);
+        String answer = Times.parse(octets, 3, 12, (h, m, s, n, o, u) -> "", TimeRefusal.of(
+                (text, from, to, reason, index) -> text.subSequence(from, to) + " " + reason + " " + index,
+                TimeRefusal.<String>throwing()::constraint));
         assertEquals("10:15:61Z SECOND 9", answer);
         assertEquals(assertThrows(DateTimeSyntaxException.class, () -> Times.parse("at 10:15:61Z;", 3, 12))
                 .getMessage(), assertThrows(DateTimeSyntaxException.class, () -> Times.parse(octets, 3, 12))
@@ -103,7 +107,8 @@ class CallerFunctionsTest {
     @Test
     void aReaderIsTheParseWithItsFunctionsBound() {
         DateTimeReader<String> reader = DateTimeParser.ANY.reader((y, mo, d, h, mi, s, n, o, u) -> y + "/" + o,
-                (text, from, to, reason, index) -> reason.name());
+                DateTimeRefusal.of((text, from, to, reason, index) -> reason.name(),
+                        DateTimeRefusal.<String>throwing()::constraint));
         assertSame(DateTimeParser.ANY, reader.parser());
         assertEquals("2026/19800", reader.read("2026-01-31T10:15:30+05:30"));
         assertEquals("2026/0", reader.read("[2026-01-31T10:15:30Z]", 1, 21));
@@ -248,21 +253,13 @@ class CallerFunctionsTest {
         assertEquals(Durations.text(Durations.LONGEST), new String(destination, 0, end, StandardCharsets.US_ASCII));
     }
 
-    /** The refusal is told which limit, what it is and the range given; a lambda leaves a length to the library. */
+    /** The refusal is told which limit, what it is and the range given. */
     @Test
     void aSpansRefusalIsToldOfALength() {
-        DurationRefusal<String> told = new DurationRefusal<>() {
-            @Override
-            public String syntax(CharSequence text, int from, int to, Reason reason, int index) {
-                return text + " " + from + " " + to + " " + reason + " " + index;
-            }
-
-            @Override
-            public String length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
-                    int limit) {
-                return text + " " + from + " " + to + " " + constraint + " " + limit;
-            }
-        };
+        DurationRefusal<String> told = DurationRefusal.of(
+                (text, from, to, reason, index) -> text + " " + from + " " + to + " " + reason + " " + index,
+                (text, from, to, constraint, limit) -> text + " " + from + " " + to + " " + constraint + " " + limit,
+                DurationRefusal.<String>throwing()::constraint);
         DurationParser parser = Durations.parser().minLength(4).maxLength(5).build();
         String text = "<PT1H30M>";
         byte[] octets = text.getBytes(StandardCharsets.US_ASCII);
@@ -273,27 +270,75 @@ class CallerFunctionsTest {
         assertEquals(text + " 1 4 MIN_LENGTH 4", parser.parse(octets, 1, 4, (seconds, nano) -> "", told));
         String longer = "P" + "0".repeat(63) + "D";
         assertEquals(longer + " 0 65 MAX_LENGTH 64", Durations.parse(longer, (seconds, nano) -> "", told));
-        assertEquals(DurationConstraintException.Constraint.MAX_LENGTH, assertThrows(DurationConstraintException.class,
-                () -> Durations.parse(longer, (seconds, nano) -> "", (t, from, to, reason, index) -> "")).constraint());
-        PeriodRefusal<Integer> limit = new PeriodRefusal<>() {
-            @Override
-            public Integer syntax(CharSequence of, int from, int to, Reason reason, int index) {
-                throw new AssertionError(reason);
-            }
-
-            @Override
-            public Integer length(CharSequence of, int from, int to, PeriodConstraintException.Constraint constraint,
-                    int most) {
-                return most;
-            }
-        };
+        PeriodRefusal<Integer> limit = PeriodRefusal.of((of, from, to, reason, index) -> {
+            throw new AssertionError(reason);
+        }, (of, from, to, constraint, most) -> most, PeriodRefusal.<Integer>throwing()::constraint);
         assertEquals(64, Periods.parse(longer, months -> months, limit));
         PeriodParser between = Periods.parser().minLength(4).maxLength(5).build();
         assertEquals(5, between.parse(octets, 1, 8, months -> months, limit));
         assertEquals(4, between.parse(octets, 1, 4, months -> months, limit));
         assertEquals(5, between.parse(text, 1, 8, months -> months, limit));
         assertEquals(4, between.parse(text, 1, 4, months -> months, limit));
-        assertEquals(PeriodConstraintException.Constraint.MAX_LENGTH, assertThrows(PeriodConstraintException.class,
-                () -> Periods.parse(longer, months -> months, (t, from, to, reason, index) -> 0)).constraint());
+    }
+
+    /** Each kind reaches its own function, and none of the library's: no default throws in its place. */
+    @Test
+    void aRefusalMadeByOfAnswersEachKindByItsOwnFunction() {
+        DateRefusal<String> date = DateRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, parser, constraint, year, month, day) -> "constraint " + constraint + " " + year);
+        DateParser fromTwoThousand = Dates.parser().min(LocalDate.of(2000, 1, 1)).build();
+        assertEquals("syntax MONTH", Dates.parse("2026-13-01", (y, m, d) -> "", date));
+        assertEquals("constraint MIN 1999", fromTwoThousand.parse("1999-12-31", (y, m, d) -> "", date));
+        TimeRefusal<String> time = TimeRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, parser, constraint, h, m, s, n, o, u) -> "constraint " + constraint + " " + h);
+        assertEquals("syntax HOUR", Times.parse("24:00:00Z", (h, m, s, n, o, u) -> "", time));
+        assertEquals("constraint FRACTION_DIGITS 12", Times.parser().fractionDigits(0).build()
+                .parse("12:00:00.5Z", (h, m, s, n, o, u) -> "", time));
+        DateTimeRefusal<String> dateTime = DateTimeRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, parser, constraint, y, mo, d, h, mi, s, n, o, u) -> "constraint " + constraint);
+        assertEquals("syntax END", DateTimes.parse("2026-01-01", (y, mo, d, h, mi, s, n, o, u) -> "", dateTime));
+        assertEquals("constraint MAX", DateTimes.parser().max(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
+                ZoneOffset.UTC)).build().parse("2026-01-01T00:00:00Z", (y, mo, d, h, mi, s, n, o, u) -> "", dateTime));
+        DurationRefusal<String> duration = DurationRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, constraint, limit) -> "length " + constraint + " " + limit,
+                (text, from, to, parser, constraint, seconds, nano) -> "constraint " + constraint + " " + seconds);
+        DurationParser quarters = Durations.parser().multipleOf(Duration.ofMinutes(15)).build();
+        assertEquals("syntax COMPONENT", quarters.parse("P1M", (seconds, nano) -> "", duration));
+        assertEquals("length MAX_LENGTH 64", quarters.parse("PT" + "0".repeat(1_000) + "1H", (seconds, nano) -> "",
+                duration));
+        assertEquals("constraint MULTIPLE_OF 600", quarters.parse("PT10M", (seconds, nano) -> "", duration));
+        PeriodRefusal<String> period = PeriodRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, constraint, limit) -> "length " + constraint + " " + limit,
+                (text, from, to, parser, constraint, months) -> "constraint " + constraint + " " + months);
+        PeriodParser years = Periods.parser().multipleOf(Period.ofYears(1)).minLength(3).build();
+        assertEquals("syntax COMPONENT", years.parse("P1D", months -> "", period));
+        assertEquals("length MIN_LENGTH 3", years.parse("P1", months -> "", period));
+        assertEquals("length MAX_LENGTH 64", years.reader(months -> "", period).read("P" + "0".repeat(1_000) + "1Y"));
+        assertEquals("constraint MULTIPLE_OF 18", years.parse("P1Y6M", months -> "", period));
+        assertThrows(NullPointerException.class, () -> DateRefusal.of(null, DateRefusal.throwing()::constraint));
+        assertThrows(NullPointerException.class, () -> PeriodRefusal.of((text, from, to, reason, index) -> "",
+                (text, from, to, constraint, limit) -> "", null));
+    }
+
+    /** A refusal of lambdas that never throw never throws, for a text past every parser's limit on its length. */
+    @Test
+    void aRefusalMadeByOfNeverThrowsForALongText() {
+        String longest = "PT" + "0".repeat(100_000) + "1H";
+        byte[] octets = longest.getBytes(StandardCharsets.US_ASCII);
+        DurationRefusal<Duration> none = DurationRefusal.of((text, from, to, reason, index) -> null,
+                (text, from, to, constraint, limit) -> null, (text, from, to, parser, constraint, s, n) -> null);
+        PeriodRefusal<Period> nothing = PeriodRefusal.of((text, from, to, reason, index) -> null,
+                (text, from, to, constraint, limit) -> null, (text, from, to, parser, constraint, months) -> null);
+        for (DurationParser parser : List.of(DurationParser.ANY, Durations.parser().maxLength(512).build())) {
+            assertEquals(null, parser.parse(longest, Duration::ofSeconds, none));
+            assertEquals(null, parser.parse(octets, 0, octets.length, Duration::ofSeconds, none));
+            assertEquals(null, parser.reader(Duration::ofSeconds, none).read(longest));
+        }
+        for (PeriodParser parser : List.of(PeriodParser.ANY, Periods.parser().maxLength(512).build())) {
+            assertEquals(null, parser.parse(longest, Periods::of, nothing));
+            assertEquals(null, parser.parse(octets, 0, octets.length, Periods::of, nothing));
+        }
+        assertEquals(null, Durations.parse(longest, Duration::ofSeconds, none));
+        assertEquals(null, Periods.parse(longest, Periods::of, nothing));
     }
 }
