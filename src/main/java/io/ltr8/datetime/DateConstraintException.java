@@ -12,7 +12,10 @@ public final class DateConstraintException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** The option that refused the date, in the order a parser judges them. */
+    /**
+     * The option that refused the date, in the order a parser judges them. A minor version may add
+     * a constraint; a caller that matches every constraint keeps a default arm.
+     */
     public enum Constraint {
 
         /** The date is before {@code min}. */

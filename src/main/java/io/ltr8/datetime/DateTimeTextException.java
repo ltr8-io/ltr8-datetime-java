@@ -12,7 +12,10 @@ public final class DateTimeTextException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** What the form cannot spell, in the order a value is judged. */
+    /**
+     * What the form cannot spell, in the order a value is judged. A minor version may add a reason;
+     * a caller that matches every reason keeps a default arm.
+     */
     public enum Reason {
 
         /** A year outside {@code 0000} to {@code 9999}, RFC 3339's four digits. */

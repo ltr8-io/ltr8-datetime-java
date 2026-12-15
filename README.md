@@ -35,6 +35,7 @@ than by `java.time`'s parsers, which take ISO 8601's wider forms, a signed or fi
 which is required; a date-time is the two joined by `T` or `t`, never a space. A field out of its range, month 13 or
 the 30th of February, is refused with the rest, by a `DateTimeSyntaxException` that names a reason and the index of
 the first character out of place.
+A minor version may add a reason; a caller that matches every reason keeps a default arm.
 
 What lies outside the library's range is refused, never approximated, each with a reason of its own:
 
@@ -84,6 +85,7 @@ refused with none read, and no other has more to read than the limit, so the cos
 is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `is longer than
 maxLength, 64 UTF-8 bytes`.
+A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 
 **To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
 catch the one exception or the other, or give a read a `DurationRefusal` or a `PeriodRefusal` ([below](#use)): it is called
