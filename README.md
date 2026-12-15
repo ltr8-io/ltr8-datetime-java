@@ -266,8 +266,9 @@ on every run; compiled code only allocates less, because C2's escape analysis re
 of the text measured. Each is the same on JDK 21 and JDK 27, whose default is compact object headers: the
 measurement turns them off, so that one layout is measured.
 
-The one figure that differs is the JDK's own work: the `ZoneOffset` of `+05:31`, which JDK 26 makes in 224 bytes. The
-test compares it with the `ZoneOffset` the JDK that runs the test makes.
+The two `+05:31` rows are the exception. Their figure is the JDK's own work, the `ZoneOffset` the value keeps, and
+it differs by JDK: 128 bytes on JDK 21 to 25, 224 on JDK 26. The test holds each exactly against the `ZoneOffset`
+the JDK that runs the test makes.
 
 `DateTimeParseAllocationTest` and `SpanParseAllocationTest` hold every figure, asserting each exactly: a call that
 does not throw against the same objects built directly on the JDK that runs the test, and a thrown refusal against
