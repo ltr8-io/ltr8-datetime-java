@@ -18,7 +18,10 @@ public final class SpanSyntaxException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** What was wrong with the text, with the index each reports, in the order they are judged. */
+    /**
+     * What was wrong with the text, with the index each reports, in the order they are judged. A
+     * minor version may add a reason; a caller that matches every reason keeps a default arm.
+     */
     public enum Reason {
 
         /**

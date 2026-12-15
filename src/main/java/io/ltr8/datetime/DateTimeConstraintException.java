@@ -13,7 +13,11 @@ public final class DateTimeConstraintException extends IllegalArgumentException 
 
     private static final long serialVersionUID = 1L;
 
-    /** The option that refused the date-time, in the order a parser judges them. The bounds compare the instant. */
+    /**
+     * The option that refused the date-time, in the order a parser judges them. The bounds compare
+     * the instant. A minor version may add a constraint; a caller that matches every constraint
+     * keeps a default arm.
+     */
     public enum Constraint {
 
         /** The date-time is not a whole number of 10<sup>-N</sup> seconds, {@code N} being {@code fractionDigits}. */

@@ -19,7 +19,10 @@ public final class DateTimeSyntaxException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** What was wrong with the text, with the index each reports, in the order they are judged. */
+    /**
+     * What was wrong with the text, with the index each reports, in the order they are judged. A
+     * minor version may add a reason; a caller that matches every reason keeps a default arm.
+     */
     public enum Reason {
 
         /** A character where a digit belongs that is not {@code 0} to {@code 9}; the index is that character. */

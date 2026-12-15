@@ -12,7 +12,10 @@ public final class SpanTextException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;
 
-    /** What the form cannot spell, in the order a value is judged. */
+    /**
+     * What the form cannot spell, in the order a value is judged. A minor version may add a reason;
+     * a caller that matches every reason keeps a default arm.
+     */
     public enum Reason {
 
         /** A duration whose magnitude is past 2<sup>63</sup> - 1 nanoseconds, which no text reads to. */

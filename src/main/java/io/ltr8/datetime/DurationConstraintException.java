@@ -17,6 +17,8 @@ public final class DurationConstraintException extends IllegalArgumentException 
     /**
      * The option that refused the text or the duration, in the order a parser judges them. The bounds compare signed
      * values.
+     * A minor version may add a constraint; a caller that matches every constraint keeps a default
+     * arm.
      */
     public enum Constraint {
 
