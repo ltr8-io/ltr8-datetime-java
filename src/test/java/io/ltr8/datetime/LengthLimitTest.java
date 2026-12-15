@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.ltr8.unicode.units.Quote;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -41,14 +42,14 @@ class LengthLimitTest {
         }
     }
 
-    /** The rule with no shortcut: each code point's bytes, a lone surrogate being a code point of three. */
-    private static int bytes(String text) {
-        return text.codePoints().map(c -> c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x1_0000 ? 3 : 4).sum();
+    /** The rule with no shortcut: a pair one code point, and a lone surrogate one. */
+    private static int points(String text) {
+        return (int) text.codePoints().count();
     }
 
     /** Spans and not, of every width of character, under lengths about their own, as text and as octets. */
     @Test
-    void everyTextIsHeldToItsUtf8Bytes() {
+    void everyTextIsHeldToItsCodePoints() {
         String[] pieces = {"1", "0", "D", "T1H", "Y", "2M", " ", "é", "߿", "ࠀ", "€", "￿", "😀", "\uD83D",
             "\uDE00"};
         Random random = new Random(14);
@@ -58,15 +59,15 @@ class LengthLimitTest {
                 written.append(pieces[random.nextInt(i % 4 == 0 ? pieces.length : 6)]);
             }
             String text = written.toString();
-            int bytes = bytes(text);
-            int max = Math.max(1, bytes + random.nextInt(-3, 4));
-            int min = Math.clamp(bytes + random.nextInt(-3, 4), 0, max);
-            String refused = bytes < min ? "MIN_LENGTH" : bytes > max ? "MAX_LENGTH" : null;
+            int points = points(text);
+            int max = Math.max(1, points + random.nextInt(-3, 4));
+            int min = Math.clamp(points + random.nextInt(-3, 4), 0, max);
+            String refused = points < min ? "MIN_LENGTH" : points > max ? "MAX_LENGTH" : null;
             DurationParser durations = Durations.parser().minLength(min).maxLength(max).build();
             PeriodParser periods = Periods.parser().minLength(min).maxLength(max).build();
             String duration = refused != null ? refused : answer(0, () -> LONG_DURATIONS.parse(text));
             String period = refused != null ? refused : answer(0, () -> LONG_PERIODS.parse(text));
-            String of = Quoting.quote(text, 0, text.length()) + ", " + bytes + " bytes, min " + min + ", max " + max;
+            String of = Quote.of(text) + ", " + points + " code points, min " + min + ", max " + max;
             assertEquals(duration, answer(0, () -> durations.parse(text)), of);
             assertEquals(period, answer(0, () -> periods.parse(text)), of);
             assertEquals(duration.startsWith("read"), durations.isValid(text), of);
@@ -79,24 +80,25 @@ class LengthLimitTest {
             assertEquals(period, answer(1, () -> periods.parse(buffer, 1, 1 + text.length())), of);
             if (text.codePoints().noneMatch(c -> c >= 0xD800 && c < 0xE000)) {
                 byte[] octets = ("€" + text + "€").getBytes(StandardCharsets.UTF_8);
-                assertEquals(refused != null ? refused : answer(3, () -> LONG_DURATIONS.parse(octets, 3, 3 + bytes)),
-                        answer(3, () -> durations.parse(octets, 3, 3 + bytes)), of);
-                assertEquals(refused != null ? refused : answer(3, () -> LONG_PERIODS.parse(octets, 3, 3 + bytes)),
-                        answer(3, () -> periods.parse(octets, 3, 3 + bytes)), of);
-                assertEquals(duration.startsWith("read"), durations.isValid(octets, 3, 3 + bytes), of);
-                assertEquals(period.startsWith("read"), periods.isValid(octets, 3, 3 + bytes), of);
+                int end = 3 + text.getBytes(StandardCharsets.UTF_8).length;
+                assertEquals(refused != null ? refused : answer(3, () -> LONG_DURATIONS.parse(octets, 3, end)),
+                        answer(3, () -> durations.parse(octets, 3, end)), of);
+                assertEquals(refused != null ? refused : answer(3, () -> LONG_PERIODS.parse(octets, 3, end)),
+                        answer(3, () -> periods.parse(octets, 3, end)), of);
+                assertEquals(duration.startsWith("read"), durations.isValid(octets, 3, end), of);
+                assertEquals(period.startsWith("read"), periods.isValid(octets, 3, end), of);
             }
         }
     }
 
-    /** A {@code P} and one character repeated, to {@code length}, that counts how many were read. */
+    /** A {@code P} and {@code repeated} over and over, to {@code length}, that counts how many were read. */
     private static final class Watched implements CharSequence {
 
         private final int length;
-        private final char repeated;
+        private final String repeated;
         private long read;
 
-        Watched(int length, char repeated) {
+        Watched(int length, String repeated) {
             this.length = length;
             this.repeated = repeated;
         }
@@ -109,7 +111,7 @@ class LengthLimitTest {
         @Override
         public char charAt(int index) {
             read++;
-            return index == 0 ? 'P' : repeated;
+            return index == 0 ? 'P' : repeated.charAt((index - 1) % repeated.length());
         }
 
         @Override
@@ -118,10 +120,11 @@ class LengthLimitTest {
         }
     }
 
+    /** Two units are at least one code point, so a text of more than twice the limit is past it, read or not. */
     @Test
-    void noCharacterIsReadOfATextOfMoreThanTheLimit() {
-        for (int length : new int[] {65, 1 << 20, Integer.MAX_VALUE}) {
-            for (char repeated : new char[] {'0', ' ', '\uD800'}) {
+    void noCharacterIsReadOfATextOfMoreThanTwiceTheLimitInUnits() {
+        for (int length : new int[] {129, 1 << 20, Integer.MAX_VALUE}) {
+            for (String repeated : new String[] {"0", " ", "\uD800", "\uD83D\uDE00"}) {
                 Watched text = new Watched(length, repeated);
                 assertFalse(Durations.isValid(text));
                 assertFalse(Periods.isValid(text));
@@ -132,42 +135,77 @@ class LengthLimitTest {
         }
     }
 
-    /** Each is read as often as one a character shorter is, but for that character, and the one past a third once more. */
+    /** A unit is at most one code point, so a text of up to the limit in units is not counted: the scan alone reads. */
     @Test
-    void aTextOfUpToAThirdOfItsLimitIsNotCounted() {
-        long[] read = new long[3];
-        for (int i = 0; i < 3; i++) {
-            Watched text = new Watched(20 + i, '0');
+    void aTextOfUpToItsLimitInUnitsIsNotCounted() {
+        long[] read = new long[4];
+        for (int i = 0; i < 4; i++) {
+            Watched text = new Watched(62 + i, "0");
             assertFalse(Periods.isValid(text));
             read[i] = text.read;
         }
         assertEquals(read[0] + 1, read[1]);
-        assertEquals(read[1] + 2, read[2]);
+        assertEquals(read[1] + 1, read[2]);
+        // One unit past it, no pair is found before the last unit, and the text is refused unscanned.
+        assertEquals(64, read[3]);
     }
 
-    /** 43 characters of 127 bytes: 33 of them tell that they are past 106. */
+    /**
+     * Between the limit and twice it, a text is read only until what is left can change nothing. Of 100 units at a
+     * limit of 64, 36 pairs would bring it to the limit: after 29 units of no pair, the 71 left hold too few, and the
+     * text is refused; of pairs, the bound reads the 73 units that hold the 36, and the text is then scanned.
+     */
     @Test
-    void aTextIsCountedNoFurtherThanTheLimit() {
-        Watched text = new Watched(43, '€');
-        assertFalse(Durations.parser().maxLength(106).build().isValid(text));
-        assertEquals(33, text.read);
+    void aTextIsCountedNoFurtherThanTells() {
+        DurationParser durations = Durations.parser().maxLength(64).build();
+        for (String repeated : new String[] {"0", "\u20AC"}) {
+            Watched text = new Watched(100, repeated);
+            assertEquals("MAX_LENGTH", answer(0, () -> durations.parse(text)));
+            text.read = 0;
+            assertFalse(durations.isValid(text));
+            assertEquals(29, text.read);
+        }
+        Watched pairs = new Watched(100, "\uD83D\uDE00");
+        assertFalse(durations.isValid(pairs));
+        Watched scanned = new Watched(64, "\uD83D\uDE00");
+        assertFalse(durations.isValid(scanned));
+        assertEquals(73 + scanned.read, pairs.read);
+    }
+
+    /**
+     * Octets count one a character of their UTF-8 and one a maximal subpart of an ill-formed sequence: {@code E2 82},
+     * a character cut short, is one, and {@code ED A0 80}, the octets of an encoded surrogate, three.
+     */
+    @Test
+    void octetsCountOneACharacterAndOneAMaximalSubpart() {
+        byte[] octets = {'P', '1', (byte) 0xC3, (byte) 0xA9, (byte) 0xE2, (byte) 0x82, (byte) 0xED, (byte) 0xA0,
+            (byte) 0x80};
+        for (int each = 1; each <= 9; each++) {
+            int length = each;
+            String expected = length < 7 ? "MAX_LENGTH" : "DESIGNATOR 2";
+            assertEquals(expected, answer(0, () -> Periods.parser().maxLength(length).build().parse(octets, 0, 9)));
+            assertEquals(expected, answer(0, () -> Durations.parser().maxLength(length).build().parse(octets, 0, 9)));
+            String least = length > 7 ? "MIN_LENGTH" : "DESIGNATOR 2";
+            assertEquals(least, answer(0, () -> Periods.parser().minLength(length).maxLength(9).build()
+                    .parse(octets, 0, 9)));
+        }
     }
 
     @Test
     void aRefusalStatesTheLimitInForceAndQuotesTheRange() {
         DurationParser durations = Durations.parser().minLength(5).maxLength(6).build();
-        assertEquals("\"PT1H30M\" is longer than maxLength, 6 UTF-8 bytes", assertThrows(
+        assertEquals("\"PT1H30M\" is longer than maxLength, 6 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M")).getMessage());
-        assertEquals("\"PT1H\" is shorter than minLength, 5 UTF-8 bytes", assertThrows(
+        assertEquals("\"PT1H\" is shorter than minLength, 5 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M", 0, 4)).getMessage());
         PeriodParser periods = Periods.parser().minLength(5).maxLength(6).build();
-        assertEquals("\"P100Y6M\" is longer than maxLength, 6 UTF-8 bytes", assertThrows(
+        assertEquals("\"P100Y6M\" is longer than maxLength, 6 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse("P100Y6M")).getMessage());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
-        assertEquals("\"P1Y\" is shorter than minLength, 5 UTF-8 bytes", assertThrows(
+        assertEquals("\"P1Y\" is shorter than minLength, 5 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse(octets, 1, 4)).getMessage());
         String longer = "P" + "0".repeat(63) + "M";
-        String message = "\"P" + "0".repeat(39) + "...\" is longer than maxLength, 64 UTF-8 bytes";
+        String message = "\"P" + "0".repeat(39) + "...\" is longer than maxLength, 64 code points";
         assertEquals(message, assertThrows(DurationConstraintException.class, () -> Durations.parse(longer))
                 .getMessage());
         assertEquals(message, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longer)).getMessage());
@@ -238,7 +276,7 @@ class LengthLimitTest {
             assertEquals(i == 1, Periods.parser().maxLength(most).build().isValid(atMost));
             refused(0, most + 1);
         }
-        assertTrue(readme.contains("of more than " + rows.get(0)[2].strip() + " UTF-8 bytes is refused for its"));
+        assertTrue(readme.contains("of more than " + rows.get(0)[2].strip() + " code points is refused for its"));
     }
 
     private static int number(String cell) {

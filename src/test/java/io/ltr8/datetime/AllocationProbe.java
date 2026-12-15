@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.Optional;
-import java.util.function.Supplier;
+import java.util.function.LongSupplier;
 
 /**
  * The bytes a call allocates on the calling thread, from HotSpot's per-thread counter, which counts every byte the
@@ -61,20 +61,28 @@ final class AllocationProbe {
         return bean.getCurrentThreadAllocatedBytes() - before;
     }
 
-    /** The frames a throwable's stack trace names, which is what the trace's size follows. */
-    private static int traced(Runnable throwing) {
-        throwing.run();
-        return ((Throwable) sink).getStackTrace().length;
+    /** The frames on the calling thread's stack: a thrown refusal's stack trace grows with it. */
+    private static int stackDepth() {
+        return StackWalker.getInstance().walk(frames -> (int) frames.count());
     }
 
-    private static <T> T deeper(int frames, Supplier<T> made) {
-        return frames == 0 ? made.get() : deeper(frames - 1, made);
+    /**
+     * The frames below a thrown refusal's call: the test runner's own stack is under them, and differs with its
+     * version and the JDK's, so the frames are made up to this many and the stack trace is the same size on every
+     * runner.
+     */
+    static final int CALLER_DEPTH = 100;
+
+    private static long fromDepth(int depth, LongSupplier measure) {
+        int below = stackDepth();
+        assertTrue(below < depth, "the runner's stack is " + below + " frames deep, past " + depth);
+        return below + 1 == depth ? measure.getAsLong() : fromDepth(depth, measure);
     }
 
     /**
      * The claims of one test, each measured, printed and asserted as it is made. What is claimed beyond a value is
      * itself measured, as the same objects built directly, and compared exactly, so that a claim holds whatever the
-     * JDK's object layout. Only a thrown refusal has a ceiling: {@link #throwsAtMost}.
+     * JDK's object layout.
      */
     static final class Ledger {
 
@@ -112,66 +120,26 @@ final class AllocationProbe {
         }
 
         /**
-         * A throwing form's refusal, at most {@code ceiling}: the exception, its message and its stack trace, the
-         * last growing with the caller's stack. The bytes are the JDK's own, so the ceiling is the README's figure
-         * with a quarter again of headroom.
+         * A throwing form's refusal, {@code expected} bytes: the exception, its message and its stack trace, the
+         * last growing with the caller's stack, which is {@link AllocationProbe#CALLER_DEPTH} frames deep.
          */
-        void throwsAtMost(String entry, Class<? extends RuntimeException> refusal, Runnable call, long ceiling) {
-            long total = thrown(entry, refusal, call);
-            assertTrue(total <= ceiling, entry + " allocated " + total + " bytes, over the " + ceiling + " claimed");
-        }
-
-        /**
-         * A throwing form's refusal that allocates exactly what {@code same} does, which makes the like of the
-         * exception from the JDK's parts. {@code same} is run from as many frames as the refusal's trace names, the
-         * trace being most of either.
-         */
-        void throwsExactly(String entry, Class<? extends RuntimeException> refusal, Runnable call,
-                Supplier<? extends RuntimeException> same) {
-            int frames = traced(caught(call)) - traced(() -> sink = deeper(0, same));
-            Runnable asDeep = () -> sink = deeper(frames, same);
-            assertEquals(traced(caught(call)), traced(asDeep), entry + " is compared at another depth");
-            long expected = bytesPerCall(asDeep);
-            long total = thrown(entry, refusal, call);
-            assertEquals(expected, total, entry + " allocated " + total + " bytes");
-        }
-
-        /** The row reports the depth of the frame that calls the entry point, taken from the first call's trace. */
-        private static long thrown(String entry, Class<? extends RuntimeException> refusal, Runnable call) {
+        void throwsExactly(String entry, Class<? extends RuntimeException> refusal, Runnable call, long expected) {
             assertThrows(refusal, call::run, entry);
             int[] callerDepth = new int[1];
-            long total = bytesPerCall(() -> {
-                try {
-                    call.run();
-                } catch (RuntimeException e) {
-                    if (callerDepth[0] == 0) {
-                        callerDepth[0] = callerDepth(e.getStackTrace());
-                    }
-                    sink = e;
+            Runnable caught = () -> {
+                if (callerDepth[0] == 0) {
+                    callerDepth[0] = stackDepth() + 1;
                 }
-            });
-            System.out.printf("%-72s %6d %6s %6d%n", entry + " [caller " + callerDepth[0] + " frames deep]", total,
-                    "-", total);
-            return total;
-        }
-
-        /** The caller is the last frame of the trace above this class's own. */
-        private static int callerDepth(StackTraceElement[] trace) {
-            int ours = 0;
-            while (!trace[ours].getClassName().equals(Ledger.class.getName())) {
-                ours++;
-            }
-            return trace.length - ours + 1;
-        }
-
-        private static Runnable caught(Runnable call) {
-            return () -> {
                 try {
                     call.run();
                 } catch (RuntimeException e) {
                     sink = e;
                 }
             };
+            long total = fromDepth(CALLER_DEPTH, () -> bytesPerCall(caught));
+            System.out.printf("%-72s %6d %6s %6d%n", entry + " [caller " + callerDepth[0] + " frames deep]", total,
+                    "-", total);
+            assertEquals(expected, total, entry + " allocated " + total + " bytes");
         }
 
         private long beyond(String entry, Runnable call, Runnable value) {

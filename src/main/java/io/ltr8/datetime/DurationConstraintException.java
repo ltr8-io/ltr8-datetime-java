@@ -1,5 +1,6 @@
 package io.ltr8.datetime;
 
+import java.io.Serializable;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -22,10 +23,10 @@ public final class DurationConstraintException extends IllegalArgumentException 
      */
     public enum Constraint {
 
-        /** The text has fewer UTF-8 bytes than {@code minLength}. It may be no duration. */
+        /** The text has fewer code points than {@code minLength}. It may be no duration. */
         MIN_LENGTH,
 
-        /** The text has more UTF-8 bytes than {@code maxLength}. It may be no duration. */
+        /** The text has more code points than {@code maxLength}. It may be no duration. */
         MAX_LENGTH,
 
         /** The duration is not a whole number of 10<sup>-N</sup> seconds, {@code N} being {@code fractionDigits}. */
@@ -49,11 +50,12 @@ public final class DurationConstraintException extends IllegalArgumentException 
 
     private final Constraint constraint;
     private final Duration duration;
+    private final Serializable limit;
 
-    DurationConstraintException(Constraint constraint, Duration duration, Object limit) {
-        super(Options.refusal(constraint.name(), duration, limit));
+    DurationConstraintException(Constraint constraint, Duration duration, Serializable limit) {
         this.constraint = constraint;
         this.duration = duration;
+        this.limit = limit;
     }
 
     /** {@code constraint} is {@code MIN_LENGTH} or {@code MAX_LENGTH}, which refuses the text and knows no duration. */
@@ -61,6 +63,12 @@ public final class DurationConstraintException extends IllegalArgumentException 
         super(Options.lengthRefusal(constraint == Constraint.MIN_LENGTH, limit, text, from, to));
         this.constraint = constraint;
         this.duration = null;
+        this.limit = null;
+    }
+
+    @Override
+    public String getMessage() {
+        return duration == null ? super.getMessage() : Options.refusal(constraint.name(), duration, limit);
     }
 
     /** The option that refused the text or the duration. */

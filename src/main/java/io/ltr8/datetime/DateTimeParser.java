@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.DateTimeConstraintException.Constraint;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
+import java.io.Serializable;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -276,7 +277,7 @@ public final class DateTimeParser {
         return (days - DAYS_0000_TO_1970) * SECONDS_PER_DAY + hour * 3600 + minute * 60 + second - offsetSeconds;
     }
 
-    Object limit(Constraint constraint) {
+    Serializable limit(Constraint constraint) {
         return switch (constraint) {
             case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;

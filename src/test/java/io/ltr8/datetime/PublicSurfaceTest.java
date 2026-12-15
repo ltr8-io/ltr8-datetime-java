@@ -243,7 +243,7 @@ class PublicSurfaceTest {
     }
 
     @Test
-    void theModuleExportsTheOnePackageAndRequiresOnlyTheBase() throws Exception {
+    void theModuleExportsTheOnePackageAndRequiresTheBaseAndUnicodeUnitsAlone() throws Exception {
         ModuleDescriptor module;
         try (InputStream in = Files.newInputStream(root().resolve("module-info.class"))) {
             module = ModuleDescriptor.read(in);
@@ -251,8 +251,11 @@ class PublicSurfaceTest {
         assertEquals("io.ltr8.datetime", module.name());
         assertEquals(Set.of("io.ltr8.datetime"),
                 module.exports().stream().map(ModuleDescriptor.Exports::source).collect(Collectors.toSet()));
-        assertEquals(Set.of("java.base"),
+        assertEquals(Set.of("java.base", "io.ltr8.unicode.units"),
                 module.requires().stream().map(ModuleDescriptor.Requires::name).collect(Collectors.toSet()));
+        // No type of ltr8-unicode-units is in this surface, so a caller is not handed the module.
+        assertTrue(module.requires().stream().noneMatch(r -> r.modifiers().contains(ModuleDescriptor.Requires.Modifier
+                .TRANSITIVE)));
     }
 
     private static Path root() throws Exception {
@@ -274,10 +277,21 @@ class PublicSurfaceTest {
         return true;
     }
 
+    /** An override, as a constraint exception's {@code getMessage}, is a member of the superclass and adds none. */
+    private static boolean overrides(Class<?> type, Method method) {
+        try {
+            return type.getSuperclass() != null
+                    && type.getSuperclass().getMethod(method.getName(), method.getParameterTypes()) != null;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
     private static Set<String> publicMembers(Class<?> type) {
         Set<String> members = new TreeSet<>();
         for (Method method : type.getDeclaredMethods()) {
-            if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic() && !method.isBridge()) {
+            if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic() && !method.isBridge()
+                    && !overrides(type, method)) {
                 StringJoiner parameters = new StringJoiner(",", method.getName() + "(", ")");
                 for (Class<?> parameter : method.getParameterTypes()) {
                     parameters.add(parameter.getSimpleName());

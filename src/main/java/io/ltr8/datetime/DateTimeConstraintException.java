@@ -1,5 +1,6 @@
 package io.ltr8.datetime;
 
+import java.io.Serializable;
 import java.time.OffsetDateTime;
 
 /**
@@ -38,11 +39,17 @@ public final class DateTimeConstraintException extends IllegalArgumentException 
 
     private final Constraint constraint;
     private final OffsetDateTime dateTime;
+    private final Serializable limit;
 
-    DateTimeConstraintException(Constraint constraint, OffsetDateTime dateTime, Object limit) {
-        super(Options.refusal(constraint.name(), dateTime, limit));
+    DateTimeConstraintException(Constraint constraint, OffsetDateTime dateTime, Serializable limit) {
         this.constraint = constraint;
         this.dateTime = dateTime;
+        this.limit = limit;
+    }
+
+    @Override
+    public String getMessage() {
+        return Options.refusal(constraint.name(), dateTime, limit);
     }
 
     /** The option that refused the date-time. */

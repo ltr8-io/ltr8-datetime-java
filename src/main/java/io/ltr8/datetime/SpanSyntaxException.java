@@ -4,6 +4,9 @@ package io.ltr8.datetime;
  * Thrown when text is not a duration or a period of the form {@link Durations} or {@link Periods} reads, or names one
  * outside the span's range. {@link #reason()} and {@link #index()} say what was wrong and where, and are the same in
  * every port of this library; {@link #detail()} and the message are for reading, and may change.
+ * The message quotes the text by ltr8-unicode-units' quotation, its first 40 code points, octets as the text UTF-8
+ * decodes them to, and shows the character at the index, by its code point where it is not printable ASCII, or of
+ * octets past ASCII as the octet it is. It holds nothing more of the text.
  *
  * <p><b>The order a text is judged in</b>, which decides the reason where text breaks two rules: first its form, from
  * the left, so that text out of form is refused for the first character out of place, or for ending early, or for
@@ -92,7 +95,7 @@ public final class SpanSyntaxException extends IllegalArgumentException {
     private final String detail;
 
     SpanSyntaxException(Reason reason, int index, String detail, CharSequence text, int from, int to) {
-        super(Quoting.quote(text, from, to) + " " + detail);
+        super(Input.quote(text, from, to) + " " + detail);
         this.reason = reason;
         this.index = index;
         this.detail = detail;

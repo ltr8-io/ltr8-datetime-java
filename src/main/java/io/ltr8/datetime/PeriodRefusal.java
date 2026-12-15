@@ -27,7 +27,7 @@ public interface PeriodRefusal<T> {
      * {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH}. It is judged before anything else of the text,
      * which may be no period.
      *
-     * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in UTF-8 bytes
+     * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code points
      * @return the parse's result
      * @throws PeriodConstraintException unless overridden, as {@code parse} throws it
      */

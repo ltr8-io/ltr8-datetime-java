@@ -2,6 +2,8 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.DurationConstraintException.Constraint;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
+import io.ltr8.unicode.units.CodePoints;
+import java.io.Serializable;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -11,8 +13,11 @@ import java.util.OptionalInt;
  * Reads a duration as {@link Durations#parse} does and judges it against the options: from {@link Durations#parser()}.
  * Immutable, and safe to share between threads.
  *
- * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in UTF-8 bytes: a text of more
- * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A duration is judged against
+ * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in code points: a text of more
+ * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A surrogate pair is one code point and
+ * so is a lone surrogate; of octets, each character of their UTF-8 is one, and so is each maximal subpart of an
+ * ill-formed sequence, the U+FFFD a decoder substitutes for it. A limit of {@code n} reads at most {@code 2n} UTF-16
+ * units or {@code 4n} octets of a text, and none of one of at most {@code n} units or octets. A duration is judged against
  * {@code fractionDigits}, then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or
  * {@code exclusiveMax}, then {@code multipleOf}. The bounds compare the signed value, as {@link Duration#compareTo}
  * does, so {@code -PT1H} is less than {@code PT0S}; {@code multipleOf} judges the magnitude, so {@code -PT30M} is a
@@ -30,7 +35,7 @@ import java.util.OptionalInt;
  */
 public final class DurationParser {
 
-    /** The parser of every duration of up to 64 UTF-8 bytes: no option set. */
+    /** The parser of every duration of up to 64 code points: no option set. */
     public static final DurationParser ANY = Durations.parser().build();
 
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
@@ -201,12 +206,12 @@ public final class DurationParser {
         return Optional.ofNullable(judge(duration.toNanos()));
     }
 
-    /** The least length of a text, in UTF-8 bytes; 0 unless it is set. */
+    /** The least length of a text, in code points; 0 unless it is set. */
     public int minLength() {
         return minLength;
     }
 
-    /** The greatest length of a text, in UTF-8 bytes; 64 unless it is set. */
+    /** The greatest length of a text, in code points; 64 unless it is set. */
     public int maxLength() {
         return maxLength;
     }
@@ -237,10 +242,10 @@ public final class DurationParser {
 
     <T> T read(CharSequence text, int from, int to, DurationValue<T> value, DurationRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
-        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+        if (CodePoints.isShorterThan(text, from, to, minLength)) {
             return refusal.length(text, from, to, Constraint.MIN_LENGTH, minLength);
         }
-        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+        if (CodePoints.isLongerThan(text, from, to, maxLength)) {
             return refusal.length(text, from, to, Constraint.MAX_LENGTH, maxLength);
         }
         return judged(text, from, to, value, refusal);
@@ -248,10 +253,10 @@ public final class DurationParser {
 
     <T> T read(byte[] text, int from, int to, DurationValue<T> value, DurationRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length);
-        if (to - from < minLength) {
+        if (CodePoints.isShorterThan(text, from, to, minLength)) {
             return refuseLength(refusal, text, from, to, Constraint.MIN_LENGTH, minLength);
         }
-        if (to - from > maxLength) {
+        if (CodePoints.isLongerThan(text, from, to, maxLength)) {
             return refuseLength(refusal, text, from, to, Constraint.MAX_LENGTH, maxLength);
         }
         return judged(text, from, to, value, refusal);
@@ -305,7 +310,7 @@ public final class DurationParser {
         return Math.abs(nanos) % step != 0 ? Constraint.MULTIPLE_OF : null;
     }
 
-    Object limit(Constraint constraint) {
+    Serializable limit(Constraint constraint) {
         return switch (constraint) {
             case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;
@@ -355,13 +360,13 @@ public final class DurationParser {
         Builder() {
         }
 
-        /** The greatest length of a text, in UTF-8 bytes: 64 unless it is given, and 1 to 512. */
+        /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
         public Builder maxLength(int maxLength) {
             this.maxLength = maxLength;
             return this;
         }
 
-        /** The least length of a text, in UTF-8 bytes: 0 unless it is given, which is none. */
+        /** The least length of a text, in code points: 0 unless it is given, which is none. */
         public Builder minLength(int minLength) {
             this.minLength = minLength;
             return this;

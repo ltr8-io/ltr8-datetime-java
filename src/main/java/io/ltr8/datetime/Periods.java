@@ -21,7 +21,7 @@ import java.util.Optional;
  * {@code -2147483648} to {@code 2147483647}, which every common host holds, and a text naming more is refused
  * ({@link SpanSyntaxException.Reason#MONTHS_RANGE}).
  *
- * <p><b>A text has at most 64 UTF-8 bytes</b>, and a longer one is refused whatever it spells, by a
+ * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
  * {@link PeriodConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512 at
  * most. A period is written whatever its length.
  *
@@ -44,7 +44,7 @@ public final class Periods {
      * @param text the text to read; not null
      * @return the period the text names, in years and months
      * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
-     * @throws PeriodConstraintException if the text is longer than 64 UTF-8 bytes
+     * @throws PeriodConstraintException if the text is longer than 64 code points
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(CharSequence text) {
@@ -56,7 +56,7 @@ public final class Periods {
      * a whole text. A refusal's {@link SpanSyntaxException#index()} is into {@code text}, not into the range.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
-     * @throws PeriodConstraintException if the text is longer than 64 UTF-8 bytes
+     * @throws PeriodConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -120,7 +120,7 @@ public final class Periods {
      * {@link PeriodParser#parse(byte[], int, int)} of {@link PeriodParser#ANY}.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
-     * @throws PeriodConstraintException if the text is longer than 64 UTF-8 bytes
+     * @throws PeriodConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */

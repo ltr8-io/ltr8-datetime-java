@@ -23,7 +23,9 @@ Nothing is released yet.
 ## Requirements
 
 - Java 21 or later: the jar is compiled with `--release 21`.
-- No dependencies.
+- One runtime dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units)
+  (`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`), which counts a span's code points and quotes a
+  refused text, and none outside the ltr8 libraries.
 
 The coordinates are `io.ltr8:ltr8-datetime`, and the JPMS module is `io.ltr8.datetime`, exporting `io.ltr8.datetime`.
 
@@ -63,8 +65,16 @@ number of seconds:
 `Durations` and `Periods` state each form exactly against RFC 3339 and XML Schema. A span's refusal is a
 `SpanSyntaxException`, with a reason and an index.
 
-A duration or a period of more than 64 UTF-8 bytes is refused for its length, unless the caller sets another limit:
+A duration or a period of more than 64 code points is refused for its length, unless the caller sets another limit:
 [below](#the-limit-on-a-spans-length).
+
+A refusal's message quotes the text as every ltr8 library quotes text it refused, by ltr8-unicode-units' quotation:
+in double quotes, its first 40 code points, each control, separator and invisible character escaped, and `...` where
+more follow. Octets are quoted as the text UTF-8 decodes them to. A syntax refusal's message also shows the
+character at its index: in quotes where it is printable ASCII, as `"2026-01-3x" has 'x' at index 9, where a digit
+belongs`, and otherwise by its code point, `U+00FF`. Of octets, one past ASCII is no code point, and is named as the
+octet it is, as `"2026-01-01�" has the octet FF at index 10, after its form is complete`. The message holds
+nothing more of the text.
 
 ## The limit on a span's length
 
@@ -72,19 +82,23 @@ A span may be written with any number of leading zeros, so every read of one hol
 
 | What is read | Default `maxLength` | At most | What is counted |
 |---|---|---|---|
-| a duration, by every read of `Durations`, `DurationParser` and `DurationReader` | 64 | 512 | UTF-8 bytes of the text |
-| a period, by every read of `Periods`, `PeriodParser` and `PeriodReader` | 64 | 512 | UTF-8 bytes of the text |
+| a duration, by every read of `Durations`, `DurationParser` and `DurationReader` | 64 | 512 | code points of the text |
+| a period, by every read of `Periods`, `PeriodParser` and `PeriodReader` | 64 | 512 | code points of the text |
 
 The limit is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
-zero included, or of the range where one is read. Every span is ASCII, a byte a character. A character beyond ASCII, of
-which no span has any, counts its two to four bytes, and a lone surrogate, which UTF-8 does not encode, three. A read of
-octets counts them. A date, a time and a date-time take no such option: their forms end at 10, 24 and 35 characters.
+zero included, or of the range where one is read. Every span is ASCII, a character a code point. A character beyond
+ASCII, of which no span has any, is one, a surrogate pair one and a lone surrogate one. Octets count one a character of
+their UTF-8 and one a maximal subpart of an ill-formed sequence, the U+FFFD a decoder puts in its place: `E2 82`, a
+character cut short, is one. A date, a time and a date-time take no such option: their forms end at 10, 24 and 35
+characters.
 
-A text past its limit is refused for that, whatever else is wrong with it. One of more characters than the limit is
-refused with none read, and no other has more to read than the limit, so the cost does not grow with the text. The refusal
+A text past its limit is refused for that, whatever else is wrong with it. A limit of `n` code points admits at most `2n`
+UTF-16 units or `4n` octets. A text of more than those is refused with none read, one of at most `n` is not counted, and
+one between is read only until what is left can change nothing: at most `2n` units or `4n` octets, so the cost does not
+grow with the text. The refusal
 is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `is longer than
-maxLength, 64 UTF-8 bytes`.
+maxLength, 64 code points`.
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 
 **To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
@@ -100,8 +114,8 @@ longer.parse("PT" + "0".repeat(80) + "90M");                             // 90 m
 
 The options are `maxLength`, from 1 to the greatest limit of the table, and `minLength`, which is 0 unless it is set. Any
 other `maxLength`, a negative `minLength`, or one greater than `maxLength` is refused by `build()` with an
-`IllegalArgumentException`. There is no way to say no limit: a text longer than 512 bytes takes a parser of the caller's
-own. **A value is written whatever its length**, and no value a caller holds is refused by `violation` for one.
+`IllegalArgumentException`. There is no way to say no limit: a text longer than 512 code points takes a parser of the
+caller's own. **A value is written whatever its length**, and no value a caller holds is refused by `violation` for one.
 
 ## What it writes, and what it refuses
 
@@ -187,7 +201,8 @@ and `P1Y6M`, each refused with one character out of place or one field out of ra
 successful call allocates and drops: its bytes less those of the value built directly. A `tryParse`'s `Optional`
 (16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is everything it allocates.
 A thrown refusal is the exception, its message and its stack trace, most of it the stack trace, which grows with the
-caller's stack: these were measured with the parse called from a frame 98 deep, as the trace counts frames.
+caller's stack: these were measured with the parse called from a frame 104 deep, as the trace counts frames. A
+constraint exception's message is made when it is asked for, so its refusal is the exception and its stack trace.
 
 The text is read by index and never copied short of a refusal, so a whole text, a range `[from, to)`, a
 `CharSequence` that is not a `String` and a range of a `byte[]` cost the same; each is measured, and each gives the
@@ -198,47 +213,46 @@ figure in its row.
 | `Dates.parse`, `DateParser.ANY.parse` | `LocalDate` (24) | 0 | 3,280 | |
 | `Dates.tryParse` and `ANY`'s | `Optional<LocalDate>` | 16: the `Optional` | | 0 |
 | `Dates.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a bounded `DateParser`, `.parse` | `LocalDate` (24) | 0 | 3,200, outside its bounds | |
+| a bounded `DateParser`, `.parse` | `LocalDate` (24) | 0 | 2,824, outside its bounds | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | `Times.parse`, `TimeParser.ANY.parse` | `OffsetTime` (48) | 0 | 3,208 | |
 | `Times.tryParse` and `ANY`'s | `Optional<OffsetTime>` | 16 | | 0 |
 | `Times.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a bounded `TimeParser`, `.parse` | `OffsetTime` (48) | 0 | 3,224 | |
+| a bounded `TimeParser`, `.parse` | `OffsetTime` (48) | 0 | 2,848 | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | `DateTimes.parse`, `DateTimeParser.ANY.parse` | `OffsetDateTime` (96) | 0 | 3,224 | |
 | `DateTimes.tryParse` and `ANY`'s | `Optional<OffsetDateTime>` | 16 | | 0 |
 | `DateTimes.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a bounded `DateTimeParser`, `.parse` | `OffsetDateTime` (96) | 0 | 3,360 | |
+| a bounded `DateTimeParser`, `.parse` | `OffsetDateTime` (96) | 0 | 2,896 | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | `Durations.parse`, `DurationParser.ANY.parse` | `Duration` (24) | 0 | 3,208 | |
 | `Durations.tryParse` and `ANY`'s | `Optional<Duration>` | 16 | | 0 |
 | `Durations.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a configured `DurationParser`, `.parse` | `Duration` (24) | 0 | 3,232, off its step | |
+| a configured `DurationParser`, `.parse` | `Duration` (24) | 0 | 2,824, off its step | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | `Periods.parse`, `PeriodParser.ANY.parse` | `Period` (24) | 0 | 3,328 | |
 | `Periods.tryParse` and `ANY`'s | `Optional<Period>` | 16 | | 0 |
 | `Periods.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a configured `PeriodParser`, `.parse` | `Period` (24) | 0 | 3,200, off its step | |
+| a configured `PeriodParser`, `.parse` | `Period` (24) | 0 | 2,824, off its step | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | any format, `parse` with a caller's functions, or a reader's `read` | what they return | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
 | a duration or a period past the limit on its length, by any of these | | | 3,104 | 0, and 16 for a caller's refusal of a `byte[]` |
 | `writeText` of any format | the index after it | 0 | | |
 
-**A time or a date-time allocates more for some offsets.** The JDK keeps the `ZoneOffset` of a multiple of 15 minutes,
-as the table's `+05:30` is, and makes any other on each call. An offset beyond `±18:00`, which `ZoneOffset` cannot hold,
-is read to a value at UTC in the time written, which is dropped for the same value moved back by the offset. Here the
-value is counted with its offset already made:
+**A time or a date-time allocates more for some offsets.** An offset of a whole number of quarter hours, as the
+table's `+05:30` is, is made once and kept; any other is made on each call. An offset beyond `±18:00`, which
+`ZoneOffset` cannot hold, is read to a value at UTC in the time written, which is dropped for the same value moved
+back by the offset. Here the value is counted with its offset already made:
 
-| Text | Beyond the value, JDK 25.0.2 | Java 21 (21.0.12) |
-|---|---|---|
-| `10:15:30Z` | 0 | 0 |
-| `10:15:30+05:30` | 0 | 16: the key the offset is looked up by |
-| `10:15:30+05:31` | 128: the `ZoneOffset` and its id, which the value keeps, and what the JDK drops in making them | 128 |
-| `2026-01-31T10:15:30+05:31` | 128, the same | 128 |
-| `21:30:00+20:00` | 48: the first `OffsetTime` | 48 |
-| `2026-01-01T21:30:00+20:00` | 72: the first `OffsetDateTime`, its `LocalDate` shared with the second | 72 |
-| `2026-01-31T10:15:30+20:00` | 96: the first `OffsetDateTime`, the date at UTC being another | 96 |
+| Text | Beyond the value |
+|---|---|
+| `10:15:30Z`, `10:15:30+05:30` | 0 |
+| `10:15:30+05:31` | 128: the `ZoneOffset` and its id, which the value keeps, and what the JDK drops in making them |
+| `2026-01-31T10:15:30+05:31` | 128, the same |
+| `21:30:00+20:00` | 48: the first `OffsetTime` |
+| `2026-01-01T21:30:00+20:00` | 72: the first `OffsetDateTime`, its `LocalDate` shared with the second |
+| `2026-01-31T10:15:30+20:00` | 96: the first `OffsetDateTime`, the date at UTC being another |
 
 `isValid` and a caller's functions make no offset and no value, and allocate nothing for any of these.
 
@@ -250,17 +264,16 @@ Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
 on every run; compiled code only allocates less, because C2's escape analysis removes an object, such as the
 `Optional` a `tryParse` returns, at some call sites and not at others. So each figure is the most that call allocates,
-of the text measured.
+of the text measured. Each is the same on JDK 21 and JDK 27, whose default is compact object headers: the
+measurement turns them off, so that one layout is measured.
 
-Another JDK allocates differently where a figure is the JDK's own objects: the size of each object, an offset it looks
-up or makes, the `String` `text` returns, and a refusal's message and stack trace. Java 21 refuses the time outside its
-bounds in 3,536 bytes and the date-time outside its bounds in 4,288, where the table has 3,224 and 3,360.
+The two `+05:31` rows are the exception. Their figure is the JDK's own work, the `ZoneOffset` the value keeps, and
+it differs by JDK: 128 bytes on JDK 21 to 25, 224 on JDK 26. The test holds each exactly against the `ZoneOffset`
+the JDK that runs the test makes.
 
-`DateTimeParseAllocationTest` and `SpanParseAllocationTest` hold these claims on Java 21 and on the newest Java. A
-call that does not throw is compared exactly with the same objects built directly on the JDK that runs the test. A
-thrown refusal is held to a ceiling, a quarter above its figure in the table, which is a bound and not a measurement.
-The one exception is the date-time outside its bounds, which is compared exactly with an exception of the same shape.
-`./gradlew parseAllocation` runs them, and `test` runs them.
+`DateTimeParseAllocationTest` and `SpanParseAllocationTest` hold every figure, asserting each exactly: a call that
+does not throw against the same objects built directly on the JDK that runs the test, and a thrown refusal against
+its figure in the table. `./gradlew parseAllocation` runs them, and `test` runs them.
 
 ## Speed
 

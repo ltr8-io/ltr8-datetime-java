@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.PeriodConstraintException.Constraint;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
+import io.ltr8.unicode.units.CodePoints;
 import java.time.Period;
 import java.util.Comparator;
 import java.util.Objects;
@@ -11,10 +12,13 @@ import java.util.Optional;
  * Reads a period as {@link Periods#parse} does and judges it against the options: from {@link Periods#parser()}.
  * Immutable, and safe to share between threads.
  *
- * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in UTF-8 bytes: a text of more
- * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A period is judged against its lower
- * bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}, then
- * {@code multipleOf}. <b>Each compares the number of months</b>, {@link Period#toTotalMonths()}: {@code P1Y} and
+ * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in code points: a text of more
+ * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A surrogate pair is one code point and
+ * so is a lone surrogate; of octets, each character of their UTF-8 is one, and so is each maximal subpart of an
+ * ill-formed sequence, the U+FFFD a decoder substitutes for it. A limit of {@code n} reads at most {@code 2n} UTF-16
+ * units or {@code 4n} octets of a text, and none of one of at most {@code n} units or octets. A period is judged
+ * against its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax},
+ * then {@code multipleOf}. <b>Each compares the number of months</b>, {@link Period#toTotalMonths()}: {@code P1Y} and
  * {@code P12M} are one bound. {@link Period} has no order of its own, its days having no fixed number of months, so a
  * period with days is refused as an option and as a period judged, as {@link Periods#text} refuses it; a period read
  * has none. {@code multipleOf} judges the magnitude, so {@code -P6M} is a multiple of {@code P3M}.
@@ -33,7 +37,7 @@ public final class PeriodParser {
 
     private static final Comparator<Period> MONTHS = Comparator.comparingLong(Period::toTotalMonths);
 
-    /** The parser of every period of up to 64 UTF-8 bytes: no option set. */
+    /** The parser of every period of up to 64 code points: no option set. */
     public static final PeriodParser ANY = Periods.parser().build();
 
     private static final PeriodValue<Period> NEW = Periods::of;
@@ -197,12 +201,12 @@ public final class PeriodParser {
         return Optional.ofNullable(judge(period.toTotalMonths()));
     }
 
-    /** The least length of a text, in UTF-8 bytes; 0 unless it is set. */
+    /** The least length of a text, in code points; 0 unless it is set. */
     public int minLength() {
         return minLength;
     }
 
-    /** The greatest length of a text, in UTF-8 bytes; 64 unless it is set. */
+    /** The greatest length of a text, in code points; 64 unless it is set. */
     public int maxLength() {
         return maxLength;
     }
@@ -229,10 +233,10 @@ public final class PeriodParser {
 
     <T> T read(CharSequence text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
-        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+        if (CodePoints.isShorterThan(text, from, to, minLength)) {
             return refusal.length(text, from, to, Constraint.MIN_LENGTH, minLength);
         }
-        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+        if (CodePoints.isLongerThan(text, from, to, maxLength)) {
             return refusal.length(text, from, to, Constraint.MAX_LENGTH, maxLength);
         }
         return judged(text, from, to, value, refusal);
@@ -240,10 +244,10 @@ public final class PeriodParser {
 
     <T> T read(byte[] text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length);
-        if (to - from < minLength) {
+        if (CodePoints.isShorterThan(text, from, to, minLength)) {
             return refuseLength(refusal, text, from, to, Constraint.MIN_LENGTH, minLength);
         }
-        if (to - from > maxLength) {
+        if (CodePoints.isLongerThan(text, from, to, maxLength)) {
             return refuseLength(refusal, text, from, to, Constraint.MAX_LENGTH, maxLength);
         }
         return judged(text, from, to, value, refusal);
@@ -339,13 +343,13 @@ public final class PeriodParser {
         Builder() {
         }
 
-        /** The greatest length of a text, in UTF-8 bytes: 64 unless it is given, and 1 to 512. */
+        /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
         public Builder maxLength(int maxLength) {
             this.maxLength = maxLength;
             return this;
         }
 
-        /** The least length of a text, in UTF-8 bytes: 0 unless it is given, which is none. */
+        /** The least length of a text, in code points: 0 unless it is given, which is none. */
         public Builder minLength(int minLength) {
             this.minLength = minLength;
             return this;

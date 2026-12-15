@@ -277,7 +277,7 @@ final class SpanGrammar {
         long scanned = duration ? duration(text, from, to) : period(text, from, to);
         String expected = scanned < 0 ? EXPECTED[(int) (~scanned >>> 5 & 0xF)] : null;
         String at = reason == Reason.END || reason == Reason.EMPTY ? null
-                : "has " + shown(Input.charAt(text, index)) + " at index " + index;
+                : "has " + Input.shownAt(text, index, to) + " at index " + index;
         return switch (reason) {
             case DIGIT, DESIGNATOR -> at + ", where " + expected + " belongs";
             case END -> "ends at index " + index + ", where " + expected + " belongs";
@@ -293,9 +293,5 @@ final class SpanGrammar {
             case MAGNITUDE -> "has a magnitude past 9223372036.854775807 seconds, 2^63 - 1 nanoseconds";
             case MONTHS_RANGE -> "has a number of months outside -2147483648 to 2147483647";
         };
-    }
-
-    private static String shown(char c) {
-        return c > 0x20 && c < 0x7F ? "'" + c + "'" : String.format("U+%04X", (int) c);
     }
 }

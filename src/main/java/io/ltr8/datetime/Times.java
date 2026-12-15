@@ -40,13 +40,33 @@ public final class Times {
 
     /** The most {@link ZoneOffset} holds; beyond it, to RFC 3339's 23:59, a value is made at UTC. */
     private static final int MOST_OFFSET_SECONDS = 18 * 3600;
+    private static final int QUARTER_HOUR = 15 * 60;
+
+    /**
+     * The offsets of a whole number of quarter hours, each held once it is first read. {@link ZoneOffset} keeps
+     * these too, but Java 21 boxes the key it finds one by, 16 bytes on each read. A race stores the one offset the
+     * JDK keeps, whose fields are final, so the array needs no lock.
+     */
+    private static final ZoneOffset[] QUARTER_HOURS = new ZoneOffset[2 * MOST_OFFSET_SECONDS / QUARTER_HOUR + 1];
 
     private Times() {
     }
 
     /** The offset of {@code offsetSeconds}, or UTC where it is beyond what {@link ZoneOffset} holds. */
     static ZoneOffset offset(int offsetSeconds) {
-        return beyond(offsetSeconds) ? ZoneOffset.UTC : ZoneOffset.ofTotalSeconds(offsetSeconds);
+        if (beyond(offsetSeconds)) {
+            return ZoneOffset.UTC;
+        }
+        if (offsetSeconds % QUARTER_HOUR != 0) {
+            return ZoneOffset.ofTotalSeconds(offsetSeconds);
+        }
+        int quarter = offsetSeconds / QUARTER_HOUR + MOST_OFFSET_SECONDS / QUARTER_HOUR;
+        ZoneOffset offset = QUARTER_HOURS[quarter];
+        if (offset == null) {
+            offset = ZoneOffset.ofTotalSeconds(offsetSeconds);
+            QUARTER_HOURS[quarter] = offset;
+        }
+        return offset;
     }
 
     /** Whether {@link #offset} is not the offset of {@code offsetSeconds}, but UTC. */

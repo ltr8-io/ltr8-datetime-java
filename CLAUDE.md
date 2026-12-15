@@ -2,7 +2,10 @@
 
 A Java library, `io.ltr8.datetime`, for the dates and times of RFC 3339, and for the durations and periods cut from its
 Appendix A as XML Schema 1.1 Part 2 cuts ISO 8601's duration. Its runtime dependencies are of the ltr8 family alone: it
-may depend on another ltr8 library, and on nothing outside the family. It has none.
+may depend on another ltr8 library, and on nothing outside the family. It has one, ltr8-unicode-units
+(`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`): a span's length in code points and a
+refused text's quotation are that library's, and this one holds no copy of them. Where the JDK answers one of those
+questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; this library does not go round it.
 
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
 `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`, through `Dates`, `Times`, `DateTimes`,
@@ -65,10 +68,14 @@ strict JSON reader in the test sources, since the JDK has none and JUnit stays t
 
 `DateTimeParseAllocationTest` and `SpanParseAllocationTest` run on their own task, `parseAllocation`, in the
 interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests keep the JIT. The
-README's allocation figures are measured there. The tests compare a call with the same objects built directly, so they
-hold exactly on Java 21 and on the newest Java; a thrown refusal, most of it the JDK's stack trace, has a ceiling.
+README's allocation figures are measured there, each exactly. A call that does not throw is compared with the same
+objects built directly; a thrown refusal with its figure, from a stack made up to a fixed depth, since the runner's is
+not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's default differs. A refusal
+builds no message by `String.format`, and a constraint exception's message, which writes a value by the JDK's
+`toString`, is made when it is asked for: each allocates differently on each JDK.
 
-The module is `io.ltr8.datetime`, exports the one package of that name and requires nothing (`PublicSurfaceTest`).
+The module is `io.ltr8.datetime`, exports the one package of that name and requires `io.ltr8.unicode.units`, not
+transitively (`PublicSurfaceTest`).
 
 ## A change
 
@@ -144,7 +151,7 @@ part; the upload is `curl`.
 
 ## Conventions
 
-- Java 21, and a runtime dependency only of the ltr8 family, of which there is none yet; JUnit (Jupiter) for tests only.
+- Java 21, and a runtime dependency only of the ltr8 family, ltr8-unicode-units alone; JUnit (Jupiter) for tests only.
 - **A comment says why, never what.** The code says what it does and a test's name says what must hold. A comment
   earns its place with the invariant a reader would break or the reason the obvious alternative is wrong. Present
   tense, current contract: no dates, no "used to", no "no longer". An edit deletes the comments it makes untrue.
@@ -180,12 +187,15 @@ Each is easy to break silently; the test that holds it is named.
   caller's value function is given the offset as written, and whether it was `-00:00` (`CallerFunctionsTest`,
   `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
   allows it and nothing wider.
-- A span's text has its length judged before anything else of it, and the length is the bytes of its UTF-8, a lone
-  surrogate three. `Utf8Length` answers it as two questions, whether the text is shorter and whether it is longer,
-  neither made from the other, and each reads no more of the text than tells: none of one of up to a third of its
-  limit, and none of one of more characters than its limit (`Utf8LengthTest`;
-  `LengthLimitTest.everyTextIsHeldToItsUtf8Bytes`, `aTextOfUpToAThirdOfItsLimitIsNotCounted`,
-  `noCharacterIsReadOfATextOfMoreThanTheLimit`). The README's table states the default and the greatest limit
+- A span's text has its length judged before anything else of it, and the length is its code points, a pair one and
+  a lone surrogate one; of octets, one a character of their UTF-8 and one a maximal subpart of an ill-formed sequence.
+  The limits are the library's own, so they count code points, as the hub rules. ltr8-unicode-units'
+  `CodePoints.isShorterThan` and `CodePoints.isLongerThan` answer it as two questions, neither made from the other,
+  and each reads no more of the text than tells: none of one of up to its limit in units, none of one of more than
+  twice its limit in UTF-16 units or four times it in octets, and between, only until what is left can change nothing
+  (`LengthLimitTest.everyTextIsHeldToItsCodePoints`, `octetsCountOneACharacterAndOneAMaximalSubpart`,
+  `aTextOfUpToItsLimitInUnitsIsNotCounted`, `noCharacterIsReadOfATextOfMoreThanTwiceTheLimitInUnits`,
+  `aTextIsCountedNoFurtherThanTells`). The README's table states the default and the greatest limit
   (`LengthLimitTest.theReadmeStatesTheLimits`). A date, a time and a date-time have no such option.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
@@ -205,13 +215,16 @@ Each is easy to break silently; the test that holds it is named.
 - A character of a text is read by `Input.charAt`, never by the sequence's own method, which is an interface call in a
   program that passes sequences of several types, and several times as slow for a `String` (`CharacterReadTest`, over the
   sources).
-- A refused text is quoted in a message with each control, format, line separator, paragraph separator and surrogate
-  character escaped, to a bound that counts code points and cuts no pair (`RefusedTextQuotingTest`). A space separator,
-  U+00A0 among them, is written as it is.
+- A refusal's message holds nothing of the text but its quotation by ltr8-unicode-units' `Quote.of`, 40 code points
+  at most, octets as the text UTF-8 decodes them to, and the character at the index a syntax refusal names: in quotes
+  where it is printable ASCII, and otherwise its code point by `CodePoints.name`, a pair whole. An octet past ASCII is
+  no code point and is named as the octet it is, `the octet FF`
+  (`RefusedTextQuotingTest`).
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an
-  offset's: what the JDK allocates to look up or make the value's `ZoneOffset`, and, for an offset beyond `±18:00`,
-  one value more, at UTC, which is dropped. A refusal that does not throw allocates nothing, but for the view a
-  refusal of octets is handed; and a caller's functions that capture nothing make a parse that allocates nothing,
-  whatever the offset (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).
+  offset's: what the JDK allocates to make the value's `ZoneOffset`, which an offset of whole quarter hours costs
+  once, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal that does not throw
+  allocates nothing, but for the view a refusal of octets is handed; and a caller's functions that capture nothing
+  make a parse that allocates nothing, whatever the offset (`DateTimeParseAllocationTest`,
+  `SpanParseAllocationTest`).

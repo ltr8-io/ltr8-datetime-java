@@ -3,5 +3,7 @@
  * values -- see {@link io.ltr8.datetime}.
  */
 module io.ltr8.datetime {
+    requires io.ltr8.unicode.units;
+
     exports io.ltr8.datetime;
 }

@@ -30,7 +30,7 @@ import java.util.Optional;
  * finer than a nanosecond is refused whatever its digits ({@link SpanSyntaxException.Reason#FRACTION_LENGTH}), not
  * rounded.
  *
- * <p><b>A text has at most 64 UTF-8 bytes</b>, and a longer one is refused whatever it spells, by a
+ * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
  * {@link DurationConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512 at
  * most. A duration is written whatever its length.
  *
@@ -55,7 +55,7 @@ public final class Durations {
      * @param text the text to read; not null
      * @return the duration the text names
      * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
-     * @throws DurationConstraintException if the text is longer than 64 UTF-8 bytes
+     * @throws DurationConstraintException if the text is longer than 64 code points
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(CharSequence text) {
@@ -67,7 +67,7 @@ public final class Durations {
      * reads a whole text. A refusal's {@link SpanSyntaxException#index()} is into {@code text}, not into the range.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
-     * @throws DurationConstraintException if the text is longer than 64 UTF-8 bytes
+     * @throws DurationConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -132,7 +132,7 @@ public final class Durations {
      * {@link DurationParser#parse(byte[], int, int)} of {@link DurationParser#ANY}.
      *
      * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
-     * @throws DurationConstraintException if the text is longer than 64 UTF-8 bytes
+     * @throws DurationConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
