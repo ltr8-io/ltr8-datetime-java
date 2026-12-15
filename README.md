@@ -23,7 +23,10 @@ Nothing is released yet.
 ## Requirements
 
 - Java 21 or later: the jar is compiled with `--release 21`.
-- No dependencies.
+- One dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) (`io.ltr8:ltr8-unicode-units`,
+  module `io.ltr8.unicode.units`), which counts a span's UTF-8 and quotes a refused text, and none outside the ltr8
+  libraries. It is not yet released, so neither is this library: until it is, the build compiles it from its source
+  (see [Building](#building)).
 
 The coordinates are `io.ltr8:ltr8-datetime`, and the JPMS module is `io.ltr8.datetime`, exporting `io.ltr8.datetime`.
 
@@ -64,6 +67,14 @@ number of seconds:
 
 A duration or a period of more than 64 UTF-8 bytes is refused for its length, unless the caller sets another limit:
 [below](#the-limit-on-a-spans-length).
+
+A refusal's message quotes the text as every ltr8 library quotes text it refused, by ltr8-unicode-units' quotation:
+in double quotes, its first 40 code points, each control, separator and invisible character escaped, and `...` where
+more follow. Octets are quoted as the text UTF-8 decodes them to. A syntax refusal's message also shows the
+character at its index: in quotes where it is printable ASCII, as `"2026-01-3x" has 'x' at index 9, where a digit
+belongs`, and otherwise by its code point, `U+00FF`. Of octets, one past ASCII is no code point, and is named as the
+octet it is, as `"2026-01-01�" has the octet FF at index 10, after its form is complete`. The message holds
+nothing more of the text.
 
 ## The limit on a span's length
 
@@ -292,10 +303,17 @@ Most of a date-time's `parse` is making the `OffsetDateTime`: the text is read i
 ## Building
 
 ```
+scripts/fetch-units.sh           # fetches ltr8-unicode-units, which the build compiles from its source
 scripts/fetch-suite.sh           # the hub's conformance suite, at the commit SUITE_PIN names, into .suite/
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
 ./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-datetime:1.0.0-SNAPSHOT in ~/.m2
 ```
+
+ltr8-unicode-units is not yet released, so the build takes it from its source: `scripts/fetch-units.sh` copies
+[ltr8-unicode-units-java](https://github.com/ltr8-io/ltr8-unicode-units-java) at the commit the file `UNITS_PIN`
+names into `.units/`, from a clone beside this repository, `../ltr8-unicode-units-java`, when it holds that commit,
+and otherwise from GitHub, and Gradle builds it as part of this build. Without it, or at another commit, the build
+stops and says to run the script.
 
 The build compiles for Java 21 on whichever JDK runs it, 21 or later, and the tests run on that JDK. To test on
 another, run the build with `JAVA_HOME` set to it. The tests include the hub's conformance suite, read from `.suite/`,

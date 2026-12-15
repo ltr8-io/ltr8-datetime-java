@@ -13,8 +13,10 @@ import org.junit.jupiter.api.Test;
  * The fast reading of a date, a time and a date-time agrees with the scan of one character at a time that judges
  * every refusal, and octets agree with characters: over valid texts, every single-character change of them, texts cut
  * short and lengthened, random texts near the form, and ranges inside larger buffers. Octets are held against the
- * characters they hold as Latin-1, each at its own index, to the same answer, the same exception and the same message;
- * and against the characters they encode as UTF-8, to the same verdict, reason and index within the range.
+ * characters they hold as Latin-1, each at its own index, to the same scan; and against the characters they encode as
+ * UTF-8, to the same verdict, reason and index within the range, and, where the text before the range is ASCII, to
+ * the same answer, the same exception and the same message, which quotes octets as the text UTF-8 decodes them to and
+ * names a character past ASCII by its first octet where the text names its code point.
  */
 class ExactFormOracleTest {
 
@@ -24,6 +26,12 @@ class ExactFormOracleTest {
     /** Text before the range and after it: characters that would continue the form, and ones not ASCII. */
     private static final List<List<String>> PADDING = List.of(List.of("", ""), List.of("1", "1"),
             List.of("T", ":00"), List.of("é", "é"), List.of("\"at\":\"", "\"}"));
+
+    /** A character past ASCII, which octets name as their first octet. */
+    private static final String CODE_POINT = "has U\\+(00[89A-F][0-9A-F]|0[1-9A-F][0-9A-F]{2}|[1-9A-F][0-9A-F]{3}"
+            + "|[0-9A-F]{5,6}) at";
+    private static final String OCTET = "has the octet [89A-F][0-9A-F] at";
+    private static final String PAST_ASCII = "has a character past ASCII at";
 
     private enum Form {
         DATE(DateTimeGrammar::date, DateTimeGrammar::scanDate, Dates::parse, Dates::parse),
@@ -180,14 +188,17 @@ class ExactFormOracleTest {
             if (latin1(padded)) {
                 byte[] octets = padded.getBytes(StandardCharsets.ISO_8859_1);
                 assertEquals(scanned, form.fast.scan(octets, from, to), () -> form + " " + padded);
-                assertEquals(outcome(() -> form.characters.parse(padded, from, to)),
-                        outcome(() -> form.octets.parse(octets, from, to)), () -> form + " " + padded);
             }
             byte[] utf8 = padded.getBytes(StandardCharsets.UTF_8);
             int octetFrom = padding.get(0).getBytes(StandardCharsets.UTF_8).length;
             int octetTo = octetFrom + text.getBytes(StandardCharsets.UTF_8).length;
             assertEquals(relative(form, scanned, from), relative(form, form.fast.scan(utf8, octetFrom, octetTo),
                     octetFrom), () -> form + " " + padded);
+            if (octetFrom == from && StandardCharsets.UTF_8.newEncoder().canEncode(padded)) {
+                assertEquals(outcome(() -> form.characters.parse(padded, from, to)).replaceAll(CODE_POINT, PAST_ASCII),
+                        outcome(() -> form.octets.parse(utf8, octetFrom, octetTo)).replaceAll(OCTET, PAST_ASCII),
+                        () -> form + " " + padded);
+            }
         }
     }
 

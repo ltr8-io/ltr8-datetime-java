@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.ltr8.unicode.units.Quote;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -66,7 +67,7 @@ class LengthLimitTest {
             PeriodParser periods = Periods.parser().minLength(min).maxLength(max).build();
             String duration = refused != null ? refused : answer(0, () -> LONG_DURATIONS.parse(text));
             String period = refused != null ? refused : answer(0, () -> LONG_PERIODS.parse(text));
-            String of = Quoting.quote(text, 0, text.length()) + ", " + bytes + " bytes, min " + min + ", max " + max;
+            String of = Quote.of(text) + ", " + bytes + " bytes, min " + min + ", max " + max;
             assertEquals(duration, answer(0, () -> durations.parse(text)), of);
             assertEquals(period, answer(0, () -> periods.parse(text)), of);
             assertEquals(duration.startsWith("read"), durations.isValid(text), of);

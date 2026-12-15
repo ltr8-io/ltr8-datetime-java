@@ -356,10 +356,10 @@ final class DateTimeGrammar {
         long scanned = scan.scan(text, from, to);
         String expected = scanned < 0 ? EXPECTED[(int) (~scanned >>> 5 & 0x7)] : null;
         return switch (reason) {
-            case DIGIT, SEPARATOR, OFFSET -> "has " + shown(Input.charAt(text, index)) + " at index " + index + ", where "
+            case DIGIT, SEPARATOR, OFFSET -> "has " + Input.shownAt(text, index, to) + " at index " + index + ", where "
                     + expected + " belongs";
             case END -> "ends at index " + index + ", where " + expected + " belongs";
-            case TRAILING -> "has " + shown(Input.charAt(text, index)) + " at index " + index
+            case TRAILING -> "has " + Input.shownAt(text, index, to) + " at index " + index
                     + ", after its form is complete";
             case FRACTION_LENGTH -> "has " + digitsFrom(text, index - NANO_DIGITS) + " fractional-second digits, more "
                     + "than the nine of a nanosecond, the finest resolution java.time holds";
@@ -398,9 +398,5 @@ final class DateTimeGrammar {
             i++;
         }
         return i - at;
-    }
-
-    private static String shown(char c) {
-        return c > 0x20 && c < 0x7F ? "'" + c + "'" : String.format("U+%04X", (int) c);
     }
 }

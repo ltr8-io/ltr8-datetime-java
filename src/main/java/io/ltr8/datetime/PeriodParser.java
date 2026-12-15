@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.PeriodConstraintException.Constraint;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
+import io.ltr8.unicode.units.Utf8;
 import java.time.Period;
 import java.util.Comparator;
 import java.util.Objects;
@@ -229,10 +230,10 @@ public final class PeriodParser {
 
     <T> T read(CharSequence text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
-        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+        if (Utf8.isShorterThan(text, from, to, minLength)) {
             return refusal.length(text, from, to, Constraint.MIN_LENGTH, minLength);
         }
-        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+        if (Utf8.isLongerThan(text, from, to, maxLength)) {
             return refusal.length(text, from, to, Constraint.MAX_LENGTH, maxLength);
         }
         return judged(text, from, to, value, refusal);

@@ -29,7 +29,7 @@ final class Options {
 
     /** The message of a constraint exception for a text's length, too short or too long. */
     static String lengthRefusal(boolean tooShort, int limit, CharSequence text, int from, int to) {
-        return Quoting.quote(text, from, to) + (tooShort ? " is shorter than minLength, " : " is longer than maxLength, ")
+        return Input.quote(text, from, to) + (tooShort ? " is shorter than minLength, " : " is longer than maxLength, ")
                 + limit + " UTF-8 bytes";
     }
 

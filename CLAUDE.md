@@ -2,7 +2,10 @@
 
 A Java library, `io.ltr8.datetime`, for the dates and times of RFC 3339, and for the durations and periods cut from its
 Appendix A as XML Schema 1.1 Part 2 cuts ISO 8601's duration. Its runtime dependencies are of the ltr8 family alone: it
-may depend on another ltr8 library, and on nothing outside the family. It has none.
+may depend on another ltr8 library, and on nothing outside the family. It has one, ltr8-unicode-units
+(`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), not yet released: a span's length in UTF-8 and a
+refused text's quotation are that library's, and this one holds no copy of them. Where the JDK answers one of those
+questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; this library does not go round it.
 
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
 `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`, through `Dates`, `Times`, `DateTimes`,
@@ -41,6 +44,7 @@ an issue or pull request such a message names is that repository's (`litterat/lt
 ## Build
 
 ```
+scripts/fetch-units.sh           # ltr8-unicode-units at the commit UNITS_PIN names, into .units/
 scripts/fetch-suite.sh           # the conformance suite at the hub commit SUITE_PIN names, into .suite/
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.datetime.<a test class>"   # but for the two ParseAllocationTest classes
@@ -55,6 +59,15 @@ and on the latest by running the build under each (`JAVA_HOME`).
 JDKs on the development machine are installed with SDKMAN, one directory a version under
 `~/.sdkman/candidates/java/` (list it for what is there): `JAVA_HOME=~/.sdkman/candidates/java/<version> ./gradlew build`.
 
+ltr8-unicode-units is built from its source until it is released. `scripts/fetch-units.sh` copies
+ltr8-io/ltr8-unicode-units-java at the commit `UNITS_PIN` names into `.units/`, from the sibling
+`../ltr8-unicode-units-java` when that holds the commit and otherwise from GitHub, and `settings.gradle.kts` includes
+`.units/` as a build, so that `io.ltr8:ltr8-unicode-units:1.0.0-SNAPSHOT` resolves to it. The settings refuse a
+`.units/` that is missing or at another commit, before any task runs. CI runs the script before the build. `.units/`
+is ignored by git and is in no jar. Moving `UNITS_PIN` is a change of its own, with the tests run at the new commit.
+The script, and the settings' lines that include `.units/`, are the same in every ltr8 library that depends on
+ltr8-unicode-units this way: nothing in them names this library.
+
 The tests include the project's conformance suite, which `HubVectorsTest` reads from `.suite/cases/` through
 `HubSuite`: the hub's `conformance/cases/` at the commit `SUITE_PIN` names, whose `README.md` is the contract the
 reader is written to. `scripts/fetch-suite.sh` fetches it, from the sibling `../ltr8-datetime` when that holds the
@@ -68,7 +81,8 @@ interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest 
 README's allocation figures are measured there. The tests compare a call with the same objects built directly, so they
 hold exactly on Java 21 and on the newest Java; a thrown refusal, most of it the JDK's stack trace, has a ceiling.
 
-The module is `io.ltr8.datetime`, exports the one package of that name and requires nothing (`PublicSurfaceTest`).
+The module is `io.ltr8.datetime`, exports the one package of that name and requires `io.ltr8.unicode.units`, not
+transitively (`PublicSurfaceTest`).
 
 ## A change
 
@@ -126,7 +140,10 @@ Run these and report the results; fix what fails.
 
 ## Releasing
 
-A release waits for the owner's word for that version, and it is the one thing here that does. It goes to Maven
+A release waits for the owner's word for that version, and it is the one thing here that does. It waits for
+ltr8-unicode-units' release too: a POM that names a snapshot is no release, so nothing is published to Maven Central
+until ltr8-unicode-units is, and the release's pull request then takes out `UNITS_PIN`, `scripts/fetch-units.sh`,
+the settings' `includeBuild` and CI's fetch, and names the version released. It goes to Maven
 Central as one signed archive, and once published it is permanent. The version released is the project's: every port
 releases it, each by its own steps, under the rules of the hub's `docs/releasing.md`. Only Gradle's own plugins take
 part; the upload is `curl`.
@@ -144,7 +161,7 @@ part; the upload is `curl`.
 
 ## Conventions
 
-- Java 21, and a runtime dependency only of the ltr8 family, of which there is none yet; JUnit (Jupiter) for tests only.
+- Java 21, and a runtime dependency only of the ltr8 family, ltr8-unicode-units alone; JUnit (Jupiter) for tests only.
 - **A comment says why, never what.** The code says what it does and a test's name says what must hold. A comment
   earns its place with the invariant a reader would break or the reason the obvious alternative is wrong. Present
   tense, current contract: no dates, no "used to", no "no longer". An edit deletes the comments it makes untrue.
@@ -181,10 +198,10 @@ Each is easy to break silently; the test that holds it is named.
   `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
   allows it and nothing wider.
 - A span's text has its length judged before anything else of it, and the length is the bytes of its UTF-8, a lone
-  surrogate three. `Utf8Length` answers it as two questions, whether the text is shorter and whether it is longer,
-  neither made from the other, and each reads no more of the text than tells: none of one of up to a third of its
-  limit, and none of one of more characters than its limit (`Utf8LengthTest`;
-  `LengthLimitTest.everyTextIsHeldToItsUtf8Bytes`, `aTextOfUpToAThirdOfItsLimitIsNotCounted`,
+  surrogate three; of octets, their number. ltr8-unicode-units' `Utf8.isShorterThan` and `Utf8.isLongerThan` answer
+  it as two questions, neither made from the other, and each reads no more of the text than tells: none of one of up
+  to a third of its limit, and none of one of more characters than its limit
+  (`LengthLimitTest.everyTextIsHeldToItsUtf8Bytes`, `aTextOfUpToAThirdOfItsLimitIsNotCounted`,
   `noCharacterIsReadOfATextOfMoreThanTheLimit`). The README's table states the default and the greatest limit
   (`LengthLimitTest.theReadmeStatesTheLimits`). A date, a time and a date-time have no such option.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
@@ -205,9 +222,11 @@ Each is easy to break silently; the test that holds it is named.
 - A character of a text is read by `Input.charAt`, never by the sequence's own method, which is an interface call in a
   program that passes sequences of several types, and several times as slow for a `String` (`CharacterReadTest`, over the
   sources).
-- A refused text is quoted in a message with each control, format, line separator, paragraph separator and surrogate
-  character escaped, to a bound that counts code points and cuts no pair (`RefusedTextQuotingTest`). A space separator,
-  U+00A0 among them, is written as it is.
+- A refusal's message holds nothing of the text but its quotation by ltr8-unicode-units' `Quote.of`, 40 code points
+  at most, octets as the text UTF-8 decodes them to, and the character at the index a syntax refusal names: in quotes
+  where it is printable ASCII, and otherwise its code point by `CodePoints.name`, a pair whole. An octet past ASCII is
+  no code point and is named as the octet it is, `the octet FF`
+  (`RefusedTextQuotingTest`).
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an
