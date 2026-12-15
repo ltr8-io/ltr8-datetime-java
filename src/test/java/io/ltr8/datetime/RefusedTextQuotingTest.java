@@ -81,8 +81,8 @@ class RefusedTextQuotingTest {
         assertEquals("\"2026-\uFFFD1\" has the octet E2 at index 5, where a digit belongs",
                 refusal(() -> Dates.parse(cut, 0, cut.length)));
         byte[] longer = "P1\u00E9".getBytes(StandardCharsets.UTF_8);
-        assertEquals("\"P1\u00E9\" is longer than maxLength, 3 UTF-8 bytes",
-                refusal(() -> Periods.parser().maxLength(3).build().parse(longer, 0, longer.length)));
+        assertEquals("\"P1\u00E9\" is longer than maxLength, 2 code points",
+                refusal(() -> Periods.parser().maxLength(2).build().parse(longer, 0, longer.length)));
     }
 
     private static byte[] octets(String ascii, int last) {
@@ -131,7 +131,7 @@ class RefusedTextQuotingTest {
         String quoted = "\"PT" + "0".repeat(38) + "...\"";
         assertEquals(quoted + " has '*' at index 46, where 'H', 'M', 'S' or '.' belongs", messages.get(0));
         assertEquals(messages.get(0), messages.get(4));
-        assertEquals(quoted + " is longer than maxLength, 48 UTF-8 bytes", messages.get(10));
+        assertEquals(quoted + " is longer than maxLength, 48 code points", messages.get(10));
     }
 
     private static List<String> messages(String text) {

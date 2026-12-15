@@ -20,10 +20,10 @@ public final class PeriodConstraintException extends IllegalArgumentException {
      */
     public enum Constraint {
 
-        /** The text has fewer UTF-8 bytes than {@code minLength}. It may be no period. */
+        /** The text has fewer code points than {@code minLength}. It may be no period. */
         MIN_LENGTH,
 
-        /** The text has more UTF-8 bytes than {@code maxLength}. It may be no period. */
+        /** The text has more code points than {@code maxLength}. It may be no period. */
         MAX_LENGTH,
 
         /** The period is fewer months than {@code min}. */

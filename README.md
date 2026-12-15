@@ -24,7 +24,7 @@ Nothing is released yet.
 
 - Java 21 or later: the jar is compiled with `--release 21`.
 - One dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) (`io.ltr8:ltr8-unicode-units`,
-  module `io.ltr8.unicode.units`), which counts a span's UTF-8 and quotes a refused text, and none outside the ltr8
+  module `io.ltr8.unicode.units`), which counts a span's code points and quotes a refused text, and none outside the ltr8
   libraries. It is not yet released, so neither is this library: until it is, the build compiles it from its source
   (see [Building](#building)).
 
@@ -65,7 +65,7 @@ number of seconds:
 `Durations` and `Periods` state each form exactly against RFC 3339 and XML Schema. A span's refusal is a
 `SpanSyntaxException`, with a reason and an index.
 
-A duration or a period of more than 64 UTF-8 bytes is refused for its length, unless the caller sets another limit:
+A duration or a period of more than 64 code points is refused for its length, unless the caller sets another limit:
 [below](#the-limit-on-a-spans-length).
 
 A refusal's message quotes the text as every ltr8 library quotes text it refused, by ltr8-unicode-units' quotation:
@@ -82,19 +82,23 @@ A span may be written with any number of leading zeros, so every read of one hol
 
 | What is read | Default `maxLength` | At most | What is counted |
 |---|---|---|---|
-| a duration, by every read of `Durations`, `DurationParser` and `DurationReader` | 64 | 512 | UTF-8 bytes of the text |
-| a period, by every read of `Periods`, `PeriodParser` and `PeriodReader` | 64 | 512 | UTF-8 bytes of the text |
+| a duration, by every read of `Durations`, `DurationParser` and `DurationReader` | 64 | 512 | code points of the text |
+| a period, by every read of `Periods`, `PeriodParser` and `PeriodReader` | 64 | 512 | code points of the text |
 
 The limit is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
-zero included, or of the range where one is read. Every span is ASCII, a byte a character. A character beyond ASCII, of
-which no span has any, counts its two to four bytes, and a lone surrogate, which UTF-8 does not encode, three. A read of
-octets counts them. A date, a time and a date-time take no such option: their forms end at 10, 24 and 35 characters.
+zero included, or of the range where one is read. Every span is ASCII, a character a code point. A character beyond
+ASCII, of which no span has any, is one, a surrogate pair one and a lone surrogate one. Octets count one a character of
+their UTF-8 and one a maximal subpart of an ill-formed sequence, the U+FFFD a decoder puts in its place: `E2 82`, a
+character cut short, is one. A date, a time and a date-time take no such option: their forms end at 10, 24 and 35
+characters.
 
-A text past its limit is refused for that, whatever else is wrong with it. One of more characters than the limit is
-refused with none read, and no other has more to read than the limit, so the cost does not grow with the text. The refusal
+A text past its limit is refused for that, whatever else is wrong with it. A limit of `n` code points admits at most `2n`
+UTF-16 units or `4n` octets. A text of more than those is refused with none read, one of at most `n` is not counted, and
+one between is read only until what is left can change nothing: at most `2n` units or `4n` octets, so the cost does not
+grow with the text. The refusal
 is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `is longer than
-maxLength, 64 UTF-8 bytes`.
+maxLength, 64 code points`.
 
 **To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
 catch the one exception or the other, or give a read a `DurationRefusal` or a `PeriodRefusal` ([below](#use)): it is called
@@ -109,8 +113,8 @@ longer.parse("PT" + "0".repeat(80) + "90M");                             // 90 m
 
 The options are `maxLength`, from 1 to the greatest limit of the table, and `minLength`, which is 0 unless it is set. Any
 other `maxLength`, a negative `minLength`, or one greater than `maxLength` is refused by `build()` with an
-`IllegalArgumentException`. There is no way to say no limit: a text longer than 512 bytes takes a parser of the caller's
-own. **A value is written whatever its length**, and no value a caller holds is refused by `violation` for one.
+`IllegalArgumentException`. There is no way to say no limit: a text longer than 512 code points takes a parser of the
+caller's own. **A value is written whatever its length**, and no value a caller holds is refused by `violation` for one.
 
 ## What it writes, and what it refuses
 

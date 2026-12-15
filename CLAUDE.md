@@ -3,7 +3,7 @@
 A Java library, `io.ltr8.datetime`, for the dates and times of RFC 3339, and for the durations and periods cut from its
 Appendix A as XML Schema 1.1 Part 2 cuts ISO 8601's duration. Its runtime dependencies are of the ltr8 family alone: it
 may depend on another ltr8 library, and on nothing outside the family. It has one, ltr8-unicode-units
-(`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), not yet released: a span's length in UTF-8 and a
+(`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), not yet released: a span's length in code points and a
 refused text's quotation are that library's, and this one holds no copy of them. Where the JDK answers one of those
 questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; this library does not go round it.
 
@@ -197,12 +197,15 @@ Each is easy to break silently; the test that holds it is named.
   caller's value function is given the offset as written, and whether it was `-00:00` (`CallerFunctionsTest`,
   `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
   allows it and nothing wider.
-- A span's text has its length judged before anything else of it, and the length is the bytes of its UTF-8, a lone
-  surrogate three; of octets, their number. ltr8-unicode-units' `Utf8.isShorterThan` and `Utf8.isLongerThan` answer
-  it as two questions, neither made from the other, and each reads no more of the text than tells: none of one of up
-  to a third of its limit, and none of one of more characters than its limit
-  (`LengthLimitTest.everyTextIsHeldToItsUtf8Bytes`, `aTextOfUpToAThirdOfItsLimitIsNotCounted`,
-  `noCharacterIsReadOfATextOfMoreThanTheLimit`). The README's table states the default and the greatest limit
+- A span's text has its length judged before anything else of it, and the length is its code points, a pair one and
+  a lone surrogate one; of octets, one a character of their UTF-8 and one a maximal subpart of an ill-formed sequence.
+  The limits are the library's own, so they count code points, as the hub rules. ltr8-unicode-units'
+  `CodePoints.isShorterThan` and `CodePoints.isLongerThan` answer it as two questions, neither made from the other,
+  and each reads no more of the text than tells: none of one of up to its limit in units, none of one of more than
+  twice its limit in UTF-16 units or four times it in octets, and between, only until what is left can change nothing
+  (`LengthLimitTest.everyTextIsHeldToItsCodePoints`, `octetsCountOneACharacterAndOneAMaximalSubpart`,
+  `aTextOfUpToItsLimitInUnitsIsNotCounted`, `noCharacterIsReadOfATextOfMoreThanTwiceTheLimitInUnits`,
+  `aTextIsCountedNoFurtherThanTells`). The README's table states the default and the greatest limit
   (`LengthLimitTest.theReadmeStatesTheLimits`). A date, a time and a date-time have no such option.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,

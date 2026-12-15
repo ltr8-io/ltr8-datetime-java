@@ -20,10 +20,10 @@ public final class DurationConstraintException extends IllegalArgumentException 
      */
     public enum Constraint {
 
-        /** The text has fewer UTF-8 bytes than {@code minLength}. It may be no duration. */
+        /** The text has fewer code points than {@code minLength}. It may be no duration. */
         MIN_LENGTH,
 
-        /** The text has more UTF-8 bytes than {@code maxLength}. It may be no duration. */
+        /** The text has more code points than {@code maxLength}. It may be no duration. */
         MAX_LENGTH,
 
         /** The duration is not a whole number of 10<sup>-N</sup> seconds, {@code N} being {@code fractionDigits}. */
