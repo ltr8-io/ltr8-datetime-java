@@ -17,6 +17,8 @@ public final class PeriodConstraintException extends IllegalArgumentException {
     /**
      * The option that refused the text or the period, in the order a parser judges them. Each compares a number of
      * months.
+     * A minor version may add a constraint; a caller that matches every constraint keeps a default
+     * arm.
      */
     public enum Constraint {
 

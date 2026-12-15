@@ -17,6 +17,8 @@ public final class TimeConstraintException extends IllegalArgumentException {
     /**
      * The option that refused the time, in the order a parser judges them. The bounds compare the time of day in
      * UTC, as {@link TimeParser} states.
+     * A minor version may add a constraint; a caller that matches every constraint keeps a default
+     * arm.
      */
     public enum Constraint {
 
