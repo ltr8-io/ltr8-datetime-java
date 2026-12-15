@@ -23,7 +23,7 @@ class CharSequenceInputTest {
 
         Outcome shifted(int by) {
             return reason == null ? this : new Outcome(null, reason, index + by,
-                    detail.replace(" index " + index + ",", " index " + (index + by) + ","));
+                    detail.replaceFirst(" index " + index + "\\b", " index " + (index + by)));
         }
     }
 

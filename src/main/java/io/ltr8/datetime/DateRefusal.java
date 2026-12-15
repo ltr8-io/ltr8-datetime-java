@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.DateConstraintException.Constraint;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
+import java.util.Objects;
 
 /**
  * Answers a parse's refusal of a date, given as arguments and not as an exception: what a parse calls in place of
@@ -10,14 +11,10 @@ import io.ltr8.datetime.DateTimeSyntaxException.Reason;
  *
  * <p>Each method receives the sequence and the range the parse was given, so that a function capturing nothing
  * serves every call and nothing is allocated for a refusal it handles. The sequence must not be retained past the
- * call. {@link #throwing()} is the refusal {@code parse} uses.
- *
- * <p>A parser with no option set refuses no date, so its refusal can be a lambda of {@link #syntax} alone,
- * {@link #constraint} keeping its default.
+ * call. {@link #throwing()} is the refusal {@code parse} uses, and {@link #of} makes one of a function of each kind.
  *
  * @param <T> the value the parse returns
  */
-@FunctionalInterface
 public interface DateRefusal<T> {
 
     /**
@@ -36,17 +33,36 @@ public interface DateRefusal<T> {
      * the first option in judging order it breaks.
      *
      * @return the parse's result
-     * @throws DateConstraintException unless overridden, as {@code parse} throws it
      */
-    default T constraint(CharSequence text, int from, int to, DateParser parser, Constraint constraint, int year,
-            int month, int day) {
-        return DateRefusal.<T>throwing().constraint(text, from, to, parser, constraint, year, month, day);
+    T constraint(CharSequence text, int from, int to, DateParser parser, Constraint constraint, int year,
+            int month, int day);
+
+    /**
+     * The refusal that calls the function of each kind for a refusal of that kind, passing what the method it
+     * answers receives. No method of a refusal has a default, since every one may be called: a refusal built here
+     * throws only where the caller's own functions do.
+     */
+    static <T> DateRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint) {
+        Objects.requireNonNull(syntax, "syntax");
+        Objects.requireNonNull(constraint, "constraint");
+        return new DateRefusal<>() {
+            @Override
+            public T syntax(CharSequence text, int from, int to, Reason reason, int index) {
+                return syntax.syntax(text, from, to, reason, index);
+            }
+
+            @Override
+            public T constraint(CharSequence text, int from, int to, DateParser parser, Constraint option, int year,
+                    int month, int day) {
+                return constraint.constraint(text, from, to, parser, option, year, month, day);
+            }
+        };
     }
 
     /**
      * The refusal {@link DateParser#parse(CharSequence)} uses: it throws a {@link DateTimeSyntaxException} for text
      * that is not a date and a {@link DateConstraintException} for one the options refuse, each with the reason,
-     * index, constraint, date and message {@code parse} gives, and returns nothing, so it serves a parse of any value.
+     * index, constraint and message {@code parse} gives, and returns nothing, so it serves a parse of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> DateRefusal<T> throwing() {
@@ -55,10 +71,23 @@ public interface DateRefusal<T> {
 
     /**
      * What is wrong with text over {@code [from, to)} of {@code text} that a parse refused for {@code reason} at
-     * {@code index}, as {@link DateTimeSyntaxException#detail()} words it: a predicate on the text that does not
-     * quote it, {@code "has day 30, outside 01 to 28 in 2023-02"}.
+     * {@code index}, as {@link DateTimeSyntaxException#detail()} words it, naming no character and no field of the
+     * text.
      */
     static String detail(CharSequence text, int from, int to, Reason reason, int index) {
         return DateTimeGrammar.detail(DateTimeGrammar::date, text, from, to, reason, index);
+    }
+
+    /** {@link DateRefusal#syntax} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface SyntaxFunction<T> {
+        T syntax(CharSequence text, int from, int to, Reason reason, int index);
+    }
+
+    /** {@link DateRefusal#constraint} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface ConstraintFunction<T> {
+        T constraint(CharSequence text, int from, int to, DateParser parser, Constraint constraint, int year,
+                int month, int day);
     }
 }

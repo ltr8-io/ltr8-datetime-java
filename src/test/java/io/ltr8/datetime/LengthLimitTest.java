@@ -34,10 +34,8 @@ class LengthLimitTest {
         } catch (SpanSyntaxException e) {
             return e.reason() + " " + (e.index() - from);
         } catch (DurationConstraintException e) {
-            assertEquals(Optional.empty(), e.duration());
             return e.constraint().name();
         } catch (PeriodConstraintException e) {
-            assertEquals(Optional.empty(), e.period());
             return e.constraint().name();
         }
     }
@@ -192,20 +190,20 @@ class LengthLimitTest {
     }
 
     @Test
-    void aRefusalStatesTheLimitInForceAndQuotesTheRange() {
+    void aRefusalStatesTheLimitInForceAndNothingOfTheText() {
         DurationParser durations = Durations.parser().minLength(5).maxLength(6).build();
-        assertEquals("\"PT1H30M\" is longer than maxLength, 6 code points", assertThrows(
+        assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M")).getMessage());
-        assertEquals("\"PT1H\" is shorter than minLength, 5 code points", assertThrows(
+        assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M", 0, 4)).getMessage());
         PeriodParser periods = Periods.parser().minLength(5).maxLength(6).build();
-        assertEquals("\"P100Y6M\" is longer than maxLength, 6 code points", assertThrows(
+        assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse("P100Y6M")).getMessage());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
-        assertEquals("\"P1Y\" is shorter than minLength, 5 code points", assertThrows(
+        assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse(octets, 1, 4)).getMessage());
         String longer = "P" + "0".repeat(63) + "M";
-        String message = "\"P" + "0".repeat(39) + "...\" is longer than maxLength, 64 code points";
+        String message = "the text is longer than maxLength, 64 code points";
         assertEquals(message, assertThrows(DurationConstraintException.class, () -> Durations.parse(longer))
                 .getMessage());
         assertEquals(message, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longer)).getMessage());

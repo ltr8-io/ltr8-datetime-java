@@ -271,27 +271,27 @@ final class SpanGrammar {
     /**
      * {@link SpanSyntaxException#detail()} of a refusal over {@code [from, to)} of a duration, or of a period where
      * {@code duration} is false: what belonged at its index is found by scanning the text again, so that a refusal
-     * carries no more than its reason and index.
+     * carries no more than its reason and index. It names no character and no number of the text.
      */
     static String detail(boolean duration, CharSequence text, int from, int to, Reason reason, int index) {
         long scanned = duration ? duration(text, from, to) : period(text, from, to);
         String expected = scanned < 0 ? EXPECTED[(int) (~scanned >>> 5 & 0xF)] : null;
-        String at = reason == Reason.END || reason == Reason.EMPTY ? null
-                : "has " + Input.shownAt(text, index, to) + " at index " + index;
         return switch (reason) {
-            case DIGIT, DESIGNATOR -> at + ", where " + expected + " belongs";
-            case END -> "ends at index " + index + ", where " + expected + " belongs";
-            case TRAILING -> at + ", after its form is complete";
-            case COMPONENT -> at + (duration
-                    ? ", a component a duration does not hold: a year and a month have no fixed number of seconds"
-                    : ", a component a period does not hold: a week, a day and a time part are no number of months");
-            case ORDER -> at + ", out of order: " + (duration ? "a duration's designators are W or D, then T, then H,"
-                    + " M and S" : "a period's designators are Y, then M") + ", each at most once";
-            case EMPTY -> "has no component";
-            case FRACTION_LENGTH -> "has " + (digitsEnd(text, index, to) - index + NANO_DIGITS)
-                    + " fractional-second digits, more than the nine of a nanosecond";
-            case MAGNITUDE -> "has a magnitude past 9223372036.854775807 seconds, 2^63 - 1 nanoseconds";
-            case MONTHS_RANGE -> "has a number of months outside -2147483648 to 2147483647";
+            case DIGIT, DESIGNATOR -> "expected " + expected + " at index " + index;
+            case END -> "expected " + expected + " at index " + index + ", where the text ends";
+            case TRAILING -> "expected the end of the text at index " + index + ", where its form is complete";
+            case COMPONENT -> "the component at index " + index + (duration
+                    ? " is one a duration does not hold: a year and a month have no fixed number of seconds"
+                    : " is one a period does not hold: a week, a day and a time part are no number of months");
+            case ORDER -> "the designator at index " + index + " is out of order: " + (duration
+                    ? "a duration's designators are W or D, then T, then H, M and S"
+                    : "a period's designators are Y, then M") + ", each at most once";
+            case EMPTY -> "expected a component at index " + index + ", where the text ends";
+            case FRACTION_LENGTH -> "the fraction has a tenth digit at index " + index + ", finer than a nanosecond";
+            case MAGNITUDE -> "the component at index " + index + " takes the magnitude past 9223372036.854775807 "
+                    + "seconds, 2^63 - 1 nanoseconds";
+            case MONTHS_RANGE -> "the component at index " + index + " takes the number of months outside "
+                    + "-2147483648 to 2147483647";
         };
     }
 }

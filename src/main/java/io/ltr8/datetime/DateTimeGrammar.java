@@ -350,29 +350,25 @@ final class DateTimeGrammar {
     /**
      * {@link DateTimeSyntaxException#detail()} of a refusal over {@code [from, to)}: what belonged at its index is
      * found by scanning the text again with {@code scan}, so that a refusal carries no more than its reason and
-     * index.
+     * index. It names no character and no field of the text, which may be personal data.
      */
     static String detail(Scan scan, CharSequence text, int from, int to, Reason reason, int index) {
         long scanned = scan.scan(text, from, to);
         String expected = scanned < 0 ? EXPECTED[(int) (~scanned >>> 5 & 0x7)] : null;
         return switch (reason) {
-            case DIGIT, SEPARATOR, OFFSET -> "has " + Input.shownAt(text, index, to) + " at index " + index + ", where "
-                    + expected + " belongs";
-            case END -> "ends at index " + index + ", where " + expected + " belongs";
-            case TRAILING -> "has " + Input.shownAt(text, index, to) + " at index " + index
-                    + ", after its form is complete";
-            case FRACTION_LENGTH -> "has " + digitsFrom(text, index - NANO_DIGITS) + " fractional-second digits, more "
-                    + "than the nine of a nanosecond, the finest resolution java.time holds";
-            case MONTH -> "has month " + field(text, index, 2) + ", outside 01 to 12";
-            case DAY -> "has day " + field(text, index, 2) + ", outside 01 to "
-                    + lengthOfMonth(number(text, index - 8, 4), number(text, index - 3, 2)) + " in "
-                    + field(text, index - 8, 7);
-            case HOUR -> "has hour " + field(text, index, 2) + ", outside 00 to 23";
-            case MINUTE -> "has minute " + field(text, index, 2) + ", outside 00 to 59";
-            case SECOND -> "has second " + field(text, index, 2) + ", outside 00 to 59";
-            case LEAP_SECOND -> "has second 60, a leap second, which no java.time value holds";
-            case OFFSET_HOUR -> "has offset hour " + field(text, index, 2) + ", outside 00 to 23";
-            case OFFSET_MINUTE -> "has offset minute " + field(text, index, 2) + ", outside 00 to 59";
+            case DIGIT, SEPARATOR, OFFSET -> "expected " + expected + " at index " + index;
+            case END -> "expected " + expected + " at index " + index + ", where the text ends";
+            case TRAILING -> "expected the end of the text at index " + index + ", where its form is complete";
+            case FRACTION_LENGTH -> "the fraction has a tenth digit at index " + index + ", finer than a nanosecond, "
+                    + "the finest resolution java.time holds";
+            case MONTH -> "the month at index " + index + " is outside 01 to 12";
+            case DAY -> "the day at index " + index + " is outside its month";
+            case HOUR -> "the hour at index " + index + " is past 23";
+            case MINUTE -> "the minute at index " + index + " is past 59";
+            case SECOND -> "the second at index " + index + " is past 60";
+            case LEAP_SECOND -> "the second at index " + index + " is a leap second, which no java.time value holds";
+            case OFFSET_HOUR -> "the offset's hour at index " + index + " is past 23";
+            case OFFSET_MINUTE -> "the offset's minute at index " + index + " is past 59";
         };
     }
 
@@ -380,23 +376,5 @@ final class DateTimeGrammar {
     @FunctionalInterface
     interface Scan {
         long scan(Object text, int from, int to);
-    }
-
-    /** Read by index rather than {@code subSequence}, which the sequence given may not answer cheaply. */
-    private static String field(CharSequence text, int at, int length) {
-        StringBuilder out = new StringBuilder(length);
-        for (int i = at; i < at + length; i++) {
-            out.append(Input.charAt(text, i));
-        }
-        return out.toString();
-    }
-
-    /** The run ends within the text: a fraction is judged only once the offset after it is. */
-    private static int digitsFrom(CharSequence text, int at) {
-        int i = at;
-        while (isDigit(Input.charAt(text, i))) {
-            i++;
-        }
-        return i - at;
     }
 }

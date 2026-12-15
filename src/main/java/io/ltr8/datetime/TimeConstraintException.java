@@ -1,14 +1,12 @@
 package io.ltr8.datetime;
 
 import java.io.Serializable;
-import java.time.OffsetTime;
 
 /**
  * Thrown by {@link TimeParser#parse} when the text is a time and the parser's options refuse it: a different type
  * from {@link DateTimeSyntaxException} so that text not of the form and a time outside the options are told apart.
- * {@link #constraint()} names the option and {@link #time()} is the time refused, as {@code parse} would return it:
- * its offset as written to {@code -18:00} and {@code +18:00}, and beyond that the same time of day at UTC. The message
- * is for reading, and may change.
+ * {@link #constraint()} names the option. The message states the option and its value, the parser's own, and nothing
+ * of the time refused, so that a refusal is safe to log; it is for reading, and may change.
  */
 public final class TimeConstraintException extends IllegalArgumentException {
 
@@ -39,26 +37,20 @@ public final class TimeConstraintException extends IllegalArgumentException {
     }
 
     private final Constraint constraint;
-    private final OffsetTime time;
     private final Serializable limit;
 
-    TimeConstraintException(Constraint constraint, OffsetTime time, Serializable limit) {
+    TimeConstraintException(Constraint constraint, Serializable limit) {
         this.constraint = constraint;
-        this.time = time;
         this.limit = limit;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal(constraint.name(), time, limit);
+        return Options.refusal("time", constraint.name(), limit);
     }
 
     /** The option that refused the time. */
     public Constraint constraint() {
         return constraint;
-    }
-
-    public OffsetTime time() {
-        return time;
     }
 }

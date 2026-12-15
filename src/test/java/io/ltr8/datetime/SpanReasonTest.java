@@ -136,30 +136,30 @@ class SpanReasonTest {
 
     @ParameterizedTest
     @MethodSource("refusals")
-    void theMessageQuotesTheTextAndLeadsWithIt(Span span, String text, Reason reason, int index) {
+    void theMessageIsTheDetailAndNamesTheIndex(Span span, String text, Reason reason, int index) {
         SpanSyntaxException thrown = assertThrows(SpanSyntaxException.class, () -> span.parse(text, 0,
                 text.length()));
-        assertTrue(thrown.getMessage().endsWith("\" " + thrown.detail()), thrown::getMessage);
-        assertTrue(thrown.detail().startsWith("has ") || thrown.detail().startsWith("ends "), thrown::detail);
+        assertEquals(thrown.detail(), thrown.getMessage());
+        assertTrue(thrown.detail().contains(" index " + index), thrown::detail);
     }
 
     @Test
-    void theDetailNamesWhatIsWrong() {
-        assertEquals("has 'M' at index 2, a component a duration does not hold: a year and a month have no fixed "
+    void theDetailNamesWhatIsWrongAndNothingOfTheText() {
+        assertEquals("the component at index 2 is one a duration does not hold: a year and a month have no fixed "
                 + "number of seconds", detail(Span.DURATION, "P1M"));
-        assertEquals("has 'D' at index 2, a component a period does not hold: a week, a day and a time part are no "
+        assertEquals("the component at index 2 is one a period does not hold: a week, a day and a time part are no "
                 + "number of months", detail(Span.PERIOD, "P3D"));
-        assertEquals("has 'H' at index 5, out of order: a duration's designators are W or D, then T, then H, M and "
-                + "S, each at most once", detail(Span.DURATION, "PT1M1H"));
-        assertEquals("has 10 fractional-second digits, more than the nine of a nanosecond",
+        assertEquals("the designator at index 5 is out of order: a duration's designators are W or D, then T, then "
+                + "H, M and S, each at most once", detail(Span.DURATION, "PT1M1H"));
+        assertEquals("the fraction has a tenth digit at index 13, finer than a nanosecond",
                 detail(Span.DURATION, "PT0.0000000000S"));
-        assertEquals("ends at index 3, where 'H', 'M', 'S' or '.' belongs", detail(Span.DURATION, "PT1"));
-        assertEquals("ends at index 4, where a digit belongs", detail(Span.DURATION, "P1DT"));
-        assertEquals("has no component", detail(Span.PERIOD, "P"));
-        assertEquals("\"P2147483648M\" has a number of months outside -2147483648 to 2147483647",
+        assertEquals("expected 'H', 'M', 'S' or '.' at index 3, where the text ends", detail(Span.DURATION, "PT1"));
+        assertEquals("expected a digit at index 4, where the text ends", detail(Span.DURATION, "P1DT"));
+        assertEquals("expected a component at index 1, where the text ends", detail(Span.PERIOD, "P"));
+        assertEquals("the component at index 1 takes the number of months outside -2147483648 to 2147483647",
                 assertThrows(SpanSyntaxException.class, () -> Periods.parse("P2147483648M")).getMessage());
-        assertEquals("\"P400000D\" has a magnitude past 9223372036.854775807 seconds, 2^63 - 1 nanoseconds",
-                assertThrows(SpanSyntaxException.class, () -> Durations.parse("P400000D")).getMessage());
+        assertEquals("the component at index 1 takes the magnitude past 9223372036.854775807 seconds, 2^63 - 1 "
+                + "nanoseconds", assertThrows(SpanSyntaxException.class, () -> Durations.parse("P400000D")).getMessage());
     }
 
     private static String detail(Span span, String text) {

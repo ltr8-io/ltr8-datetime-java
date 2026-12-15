@@ -1,9 +1,6 @@
 package io.ltr8.datetime;
 
-import io.ltr8.unicode.units.CodePoints;
-import io.ltr8.unicode.units.Quote;
 import java.nio.charset.StandardCharsets;
-import java.util.HexFormat;
 import java.util.Objects;
 
 /**
@@ -33,27 +30,6 @@ final class Input {
      */
     static CharSequence sequence(Object text) {
         return text instanceof byte[] octets ? new Octets(octets) : (CharSequence) text;
-    }
-
-    /**
-     * The quotation of {@code [from, to)} of a text a parse refused; of the octets a refusal is handed, of the text
-     * UTF-8 decodes them to, each maximal subpart of an ill-formed sequence one U+FFFD.
-     */
-    static String quote(CharSequence text, int from, int to) {
-        return text instanceof Octets view ? Quote.of(view.octets, from, to) : Quote.of(text, from, to);
-    }
-
-    /**
-     * The character at {@code index}, read no further than {@code to}, as a message shows it: itself in quotes where
-     * it is printable ASCII, and otherwise its code point, a pair whole. Octets are scanned as the characters of their
-     * values, and one past ASCII is no code point, so it is named as the octet it is.
-     */
-    static String shownAt(CharSequence text, int index, int to) {
-        if (text instanceof Octets view && view.octets[index] < 0) {
-            return "the octet " + HexFormat.of().withUpperCase().toHexDigits(view.octets[index]);
-        }
-        int codePoint = CodePoints.at(text, index, to);
-        return codePoint > 0x20 && codePoint < 0x7F ? "'" + (char) codePoint + "'" : CodePoints.name(codePoint);
     }
 
     /** What {@code toString} and {@code subSequence} return is a copy. */

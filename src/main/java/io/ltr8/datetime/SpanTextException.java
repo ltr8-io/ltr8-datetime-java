@@ -1,12 +1,10 @@
 package io.ltr8.datetime;
 
-import java.time.temporal.TemporalAmount;
-
 /**
  * Thrown by {@link Durations#text} and {@link Periods#text} when the form has no text for the value: the value is a
  * {@code java.time} one, which holds more than the form spells, and it is refused rather than written as text
- * {@code parse} would refuse or read to another value. {@link #reason()} says what the form cannot spell and
- * {@link #value()} is the value refused; the message is for reading, and may change.
+ * {@code parse} would refuse or read to another value. {@link #reason()} says what the form cannot spell. The
+ * message says it too, and holds nothing of the value; it is for reading, and may change.
  */
 public final class SpanTextException extends IllegalArgumentException {
 
@@ -29,24 +27,17 @@ public final class SpanTextException extends IllegalArgumentException {
     }
 
     private final Reason reason;
-    private final transient TemporalAmount value;
 
-    SpanTextException(Reason reason, TemporalAmount value) {
-        super(value + " has no text of the form: " + switch (reason) {
+    SpanTextException(Reason reason) {
+        super("the value has no text of the form: " + switch (reason) {
             case MAGNITUDE -> "its magnitude is past 2^63 - 1 nanoseconds";
             case DAYS -> "it has days, where the form's period is a number of months";
             case MONTHS_RANGE -> "its months are outside -2147483648 to 2147483647";
         });
         this.reason = reason;
-        this.value = value;
     }
 
     public Reason reason() {
         return reason;
-    }
-
-    /** A {@link java.time.Duration} or a {@link java.time.Period}. */
-    public TemporalAmount value() {
-        return value;
     }
 }

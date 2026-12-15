@@ -24,8 +24,8 @@ Nothing is released yet.
 
 - Java 21 or later: the jar is compiled with `--release 21`.
 - One runtime dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units)
-  (`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`), which counts a span's code points and quotes a
-  refused text, and none outside the ltr8 libraries.
+  (`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`), which counts a span's code points, and none
+  outside the ltr8 libraries.
 
 The coordinates are `io.ltr8:ltr8-datetime`, and the JPMS module is `io.ltr8.datetime`, exporting `io.ltr8.datetime`.
 
@@ -68,13 +68,12 @@ number of seconds:
 A duration or a period of more than 64 code points is refused for its length, unless the caller sets another limit:
 [below](#the-limit-on-a-spans-length).
 
-A refusal's message quotes the text as every ltr8 library quotes text it refused, by ltr8-unicode-units' quotation:
-in double quotes, its first 40 code points, each control, separator and invisible character escaped, and `...` where
-more follow. Octets are quoted as the text UTF-8 decodes them to. A syntax refusal's message also shows the
-character at its index: in quotes where it is printable ASCII, as `"2026-01-3x" has 'x' at index 9, where a digit
-belongs`, and otherwise by its code point, `U+00FF`. Of octets, one past ASCII is no code point, and is named as the
-octet it is, as `"2026-01-01�" has the octet FF at index 10, after its form is complete`. The message holds
-nothing more of the text.
+**A refusal holds nothing of the text, and is safe to log**: no character of it, and no field or value read from it.
+A syntax refusal's message states what was wrong and the index, counted in the caller's own text, as `expected a
+digit at index 9` or `the month at index 5 is outside 01 to 12`. A constraint refusal's states the option and its
+value, the parser's own, as `the date is before min 2026-01-01`, and a writer's what the form cannot spell, not the
+value. A refusal has no cause. A caller that wants to show its text quotes it itself, with ltr8-unicode-units'
+`io.ltr8.unicode.units.Quote`.
 
 ## The limit on a span's length
 
@@ -97,8 +96,8 @@ UTF-16 units or `4n` octets. A text of more than those is refused with none read
 one between is read only until what is left can change nothing: at most `2n` units or `4n` octets, so the cost does not
 grow with the text. The refusal
 is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
-`MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `is longer than
-maxLength, 64 code points`.
+`MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `the text is
+longer than maxLength, 64 code points`.
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 
 **To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
@@ -144,8 +143,7 @@ String written = Periods.text(Period.ofMonths(18));                       // "P1
 
 A configured parser admits only the values within its bounds, on its grid or step, and refuses the rest with the
 format's constraint exception, `DateConstraintException` to `PeriodConstraintException`, whose `constraint()` names
-the option. Its value, `date()` to `period()`, is the one refused: a duration and a period are an `Optional`, empty
-where the text was refused for its length and not read:
+the option:
 
 ```java
 DurationParser slot = Durations.parser().min(Duration.ZERO).max(Duration.ofHours(8))
@@ -164,16 +162,17 @@ bound above the upper or equal to it where either is exclusive, a step not above
 `min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which refuses every period.
 
 A caller that builds its own value, or answers a refusal without an exception, passes two functions: the value
-function receives the fields as primitives, and the refusal function the reason and index, or the option broken and
-the fields. A duration's and a period's are told of a length at `length`, with the option and its limit, and like
-`constraint` it throws what `parse` throws unless it is overridden, so a refusal may be one lambda. Every one of those
-parsers has a limit, so a caller that must not be thrown at overrides `length`, whatever its options. A reader binds
-the two once. Text held as ASCII or UTF-8 octets is read in place from a `byte[]`, and the fields are written back
-into one:
+function receives the fields as primitives, and the refusal the reason and index, or the option broken and the fields.
+A refusal has a method for each kind, `syntax` and `constraint`, and a duration's and a period's a third, `length`,
+told the option and its limit; none has a default, since every one may be called, a span's `length` by every parser.
+`DateRefusal.of(syntax, constraint)` and its siblings make one of a lambda for each, and a kind the caller does not
+answer itself is passed on to `throwing()`'s, as `DateRefusal.<Day>throwing()::constraint`. A reader binds the two
+once. Text held as ASCII or UTF-8 octets is read in place from a `byte[]`, and the fields are written back into one:
 
 ```java
 record Day(int year, int month, int day) {}
-DateReader<Day> days = DateParser.ANY.reader(Day::new, (text, from, to, reason, index) -> null);
+DateReader<Day> days = DateParser.ANY.reader(Day::new, DateRefusal.of((text, from, to, reason, index) -> null,
+        DateRefusal.<Day>throwing()::constraint));
 Day day = days.read(octets, from, to);                                   // null where not a date
 long nanos = Durations.parse("PT1.5S", (seconds, nano) -> seconds * 1_000_000_000L + nano,
         DurationRefusal.throwing());                                     // the exception parse throws
@@ -202,7 +201,8 @@ successful call allocates and drops: its bytes less those of the value built dir
 (16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is everything it allocates.
 A thrown refusal is the exception, its message and its stack trace, most of it the stack trace, which grows with the
 caller's stack: these were measured with the parse called from a frame 104 deep, as the trace counts frames. A
-constraint exception's message is made when it is asked for, so its refusal is the exception and its stack trace.
+constraint exception's message is made when it is asked for, so its refusal is the exception and its stack trace,
+the same 2,800 bytes for every format.
 
 The text is read by index and never copied short of a refusal, so a whole text, a range `[from, to)`, a
 `CharSequence` that is not a `String` and a range of a `byte[]` cost the same; each is measured, and each gives the
@@ -210,34 +210,34 @@ figure in its row.
 
 | Entry point | Returns | Beyond the value, on success | Refusal, throwing | Refusal, not throwing |
 |---|---|---|---|---|
-| `Dates.parse`, `DateParser.ANY.parse` | `LocalDate` (24) | 0 | 3,280 | |
+| `Dates.parse`, `DateParser.ANY.parse` | `LocalDate` (24) | 0 | 2,880 | |
 | `Dates.tryParse` and `ANY`'s | `Optional<LocalDate>` | 16: the `Optional` | | 0 |
 | `Dates.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a bounded `DateParser`, `.parse` | `LocalDate` (24) | 0 | 2,824, outside its bounds | |
+| a bounded `DateParser`, `.parse` | `LocalDate` (24) | 0 | 2,800, outside its bounds | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
-| `Times.parse`, `TimeParser.ANY.parse` | `OffsetTime` (48) | 0 | 3,208 | |
+| `Times.parse`, `TimeParser.ANY.parse` | `OffsetTime` (48) | 0 | 2,888 | |
 | `Times.tryParse` and `ANY`'s | `Optional<OffsetTime>` | 16 | | 0 |
 | `Times.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a bounded `TimeParser`, `.parse` | `OffsetTime` (48) | 0 | 2,848 | |
+| a bounded `TimeParser`, `.parse` | `OffsetTime` (48) | 0 | 2,800 | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
-| `DateTimes.parse`, `DateTimeParser.ANY.parse` | `OffsetDateTime` (96) | 0 | 3,224 | |
+| `DateTimes.parse`, `DateTimeParser.ANY.parse` | `OffsetDateTime` (96) | 0 | 2,872 | |
 | `DateTimes.tryParse` and `ANY`'s | `Optional<OffsetDateTime>` | 16 | | 0 |
 | `DateTimes.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a bounded `DateTimeParser`, `.parse` | `OffsetDateTime` (96) | 0 | 2,896 | |
+| a bounded `DateTimeParser`, `.parse` | `OffsetDateTime` (96) | 0 | 2,800 | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
-| `Durations.parse`, `DurationParser.ANY.parse` | `Duration` (24) | 0 | 3,208 | |
+| `Durations.parse`, `DurationParser.ANY.parse` | `Duration` (24) | 0 | 2,864 | |
 | `Durations.tryParse` and `ANY`'s | `Optional<Duration>` | 16 | | 0 |
 | `Durations.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a configured `DurationParser`, `.parse` | `Duration` (24) | 0 | 2,824, off its step | |
+| a configured `DurationParser`, `.parse` | `Duration` (24) | 0 | 2,800, off its step | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
-| `Periods.parse`, `PeriodParser.ANY.parse` | `Period` (24) | 0 | 3,328 | |
+| `Periods.parse`, `PeriodParser.ANY.parse` | `Period` (24) | 0 | 2,952 | |
 | `Periods.tryParse` and `ANY`'s | `Optional<Period>` | 16 | | 0 |
 | `Periods.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
-| a configured `PeriodParser`, `.parse` | `Period` (24) | 0 | 2,824, off its step | |
+| a configured `PeriodParser`, `.parse` | `Period` (24) | 0 | 2,800, off its step | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
 | any format, `parse` with a caller's functions, or a reader's `read` | what they return | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
-| a duration or a period past the limit on its length, by any of these | | | 3,104 | 0, and 16 for a caller's refusal of a `byte[]` |
+| a duration or a period past the limit on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
 | `writeText` of any format | the index after it | 0 | | |
 
 **A time or a date-time allocates more for some offsets.** An offset of a whole number of quarter hours, as the
