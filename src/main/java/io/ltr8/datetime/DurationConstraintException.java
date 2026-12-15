@@ -1,5 +1,6 @@
 package io.ltr8.datetime;
 
+import java.io.Serializable;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -47,11 +48,12 @@ public final class DurationConstraintException extends IllegalArgumentException 
 
     private final Constraint constraint;
     private final Duration duration;
+    private final Serializable limit;
 
-    DurationConstraintException(Constraint constraint, Duration duration, Object limit) {
-        super(Options.refusal(constraint.name(), duration, limit));
+    DurationConstraintException(Constraint constraint, Duration duration, Serializable limit) {
         this.constraint = constraint;
         this.duration = duration;
+        this.limit = limit;
     }
 
     /** {@code constraint} is {@code MIN_LENGTH} or {@code MAX_LENGTH}, which refuses the text and knows no duration. */
@@ -59,6 +61,12 @@ public final class DurationConstraintException extends IllegalArgumentException 
         super(Options.lengthRefusal(constraint == Constraint.MIN_LENGTH, limit, text, from, to));
         this.constraint = constraint;
         this.duration = null;
+        this.limit = null;
+    }
+
+    @Override
+    public String getMessage() {
+        return duration == null ? super.getMessage() : Options.refusal(constraint.name(), duration, limit);
     }
 
     /** The option that refused the text or the duration. */

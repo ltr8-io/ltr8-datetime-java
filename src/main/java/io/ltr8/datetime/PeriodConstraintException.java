@@ -44,11 +44,12 @@ public final class PeriodConstraintException extends IllegalArgumentException {
 
     private final Constraint constraint;
     private final Period period;
+    private final Period limit;
 
     PeriodConstraintException(Constraint constraint, Period period, Period limit) {
-        super(Options.refusal(constraint.name(), period, limit));
         this.constraint = constraint;
         this.period = period;
+        this.limit = limit;
     }
 
     /** {@code constraint} is {@code MIN_LENGTH} or {@code MAX_LENGTH}, which refuses the text and knows no period. */
@@ -56,6 +57,12 @@ public final class PeriodConstraintException extends IllegalArgumentException {
         super(Options.lengthRefusal(constraint == Constraint.MIN_LENGTH, limit, text, from, to));
         this.constraint = constraint;
         this.period = null;
+        this.limit = null;
+    }
+
+    @Override
+    public String getMessage() {
+        return period == null ? super.getMessage() : Options.refusal(constraint.name(), period, limit);
     }
 
     /** The option that refused the text or the period. */

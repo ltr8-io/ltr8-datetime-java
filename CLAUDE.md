@@ -78,8 +78,11 @@ strict JSON reader in the test sources, since the JDK has none and JUnit stays t
 
 `DateTimeParseAllocationTest` and `SpanParseAllocationTest` run on their own task, `parseAllocation`, in the
 interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests keep the JIT. The
-README's allocation figures are measured there. The tests compare a call with the same objects built directly, so they
-hold exactly on Java 21 and on the newest Java; a thrown refusal, most of it the JDK's stack trace, has a ceiling.
+README's allocation figures are measured there, each exactly. A call that does not throw is compared with the same
+objects built directly; a thrown refusal with its figure, from a stack made up to a fixed depth, since the runner's is
+not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's default differs. A refusal
+builds no message by `String.format`, and a constraint exception's message, which writes a value by the JDK's
+`toString`, is made when it is asked for: each allocates differently on each JDK.
 
 The module is `io.ltr8.datetime`, exports the one package of that name and requires `io.ltr8.unicode.units`, not
 transitively (`PublicSurfaceTest`).
@@ -233,7 +236,8 @@ Each is easy to break silently; the test that holds it is named.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an
-  offset's: what the JDK allocates to look up or make the value's `ZoneOffset`, and, for an offset beyond `±18:00`,
-  one value more, at UTC, which is dropped. A refusal that does not throw allocates nothing, but for the view a
-  refusal of octets is handed; and a caller's functions that capture nothing make a parse that allocates nothing,
-  whatever the offset (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).
+  offset's: what the JDK allocates to make the value's `ZoneOffset`, which an offset of whole quarter hours costs
+  once, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal that does not throw
+  allocates nothing, but for the view a refusal of octets is handed; and a caller's functions that capture nothing
+  make a parse that allocates nothing, whatever the offset (`DateTimeParseAllocationTest`,
+  `SpanParseAllocationTest`).

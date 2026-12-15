@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 import io.ltr8.datetime.TimeConstraintException.Constraint;
+import java.io.Serializable;
 import java.time.OffsetTime;
 import java.util.Comparator;
 import java.util.Objects;
@@ -260,7 +261,7 @@ public final class TimeParser {
         return utc >= exclusiveMaxUtc ? Constraint.EXCLUSIVE_MAX : null;
     }
 
-    Object limit(Constraint constraint) {
+    Serializable limit(Constraint constraint) {
         return switch (constraint) {
             case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;

@@ -3,6 +3,7 @@ package io.ltr8.datetime;
 import io.ltr8.datetime.DurationConstraintException.Constraint;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 import io.ltr8.unicode.units.CodePoints;
+import java.io.Serializable;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -309,7 +310,7 @@ public final class DurationParser {
         return Math.abs(nanos) % step != 0 ? Constraint.MULTIPLE_OF : null;
     }
 
-    Object limit(Constraint constraint) {
+    Serializable limit(Constraint constraint) {
         return switch (constraint) {
             case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;

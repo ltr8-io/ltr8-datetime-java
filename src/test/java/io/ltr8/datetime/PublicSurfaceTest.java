@@ -277,10 +277,21 @@ class PublicSurfaceTest {
         return true;
     }
 
+    /** An override, as a constraint exception's {@code getMessage}, is a member of the superclass and adds none. */
+    private static boolean overrides(Class<?> type, Method method) {
+        try {
+            return type.getSuperclass() != null
+                    && type.getSuperclass().getMethod(method.getName(), method.getParameterTypes()) != null;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
     private static Set<String> publicMembers(Class<?> type) {
         Set<String> members = new TreeSet<>();
         for (Method method : type.getDeclaredMethods()) {
-            if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic() && !method.isBridge()) {
+            if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic() && !method.isBridge()
+                    && !overrides(type, method)) {
                 StringJoiner parameters = new StringJoiner(",", method.getName() + "(", ")");
                 for (Class<?> parameter : method.getParameterTypes()) {
                     parameters.add(parameter.getSimpleName());

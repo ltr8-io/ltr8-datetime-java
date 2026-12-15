@@ -63,7 +63,11 @@ final class Options {
         }
     }
 
-    /** The message of a constraint exception, by the name its {@code Constraint} has in each of the five. */
+    /**
+     * The message of a constraint exception, by the name its {@code Constraint} has in each of the five, made when it
+     * is asked for and not when the exception is thrown: a value's {@code toString} is the JDK's, and what it
+     * allocates differs from one JDK to the next.
+     */
     static String refusal(String constraint, Object value, Object limit) {
         return value + switch (constraint) {
             case "FRACTION_DIGITS" -> " is not a whole number of 10^-" + limit + " seconds, as fractionDigits " + limit

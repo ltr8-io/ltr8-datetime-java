@@ -30,11 +30,17 @@ public final class DateConstraintException extends IllegalArgumentException {
 
     private final Constraint constraint;
     private final LocalDate date;
+    private final LocalDate limit;
 
     DateConstraintException(Constraint constraint, LocalDate date, LocalDate limit) {
-        super(Options.refusal(constraint.name(), date, limit));
         this.constraint = constraint;
         this.date = date;
+        this.limit = limit;
+    }
+
+    @Override
+    public String getMessage() {
+        return Options.refusal(constraint.name(), date, limit);
     }
 
     /** The option that refused the date. */
