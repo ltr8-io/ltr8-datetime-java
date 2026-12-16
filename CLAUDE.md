@@ -75,7 +75,8 @@ strict JSON reader in the test sources, since the JDK has none and JUnit stays t
 
 `DateTimeParseAllocationTest` and `SpanParseAllocationTest` run on their own task, `parseAllocation`, in the
 interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests keep the JIT. The
-README's allocation figures are measured there, each exactly. A call that does not throw is compared with the same
+README's allocation figures are measured there, each held as a ceiling and zero held to zero: a figure guards against
+a regression, and a JDK that allocates less has made none. A call that does not throw is compared with the same
 objects built directly; a thrown refusal with its figure, from a stack made up to a fixed depth, since the runner's is
 not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's default differs. A refusal
 builds no message by `String.format`, and a constraint exception's message, which writes a bound by the JDK's

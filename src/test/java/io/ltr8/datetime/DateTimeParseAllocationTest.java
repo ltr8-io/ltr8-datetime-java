@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 /**
  * What a parse of a date, a time or a date-time allocates: on success, beyond the value it returns; on a refusal, by
  * the throwing form and by the forms that do not throw; and what {@code text} allocates beyond the string it returns.
- * The README states these figures, and this test holds each exactly.
+ * The README states these figures, and this test holds each as a ceiling.
  *
  * <p>The text is read in place, so a {@code String}, another {@link CharSequence}, a range of a larger buffer and a
  * range of octets cost the same, and each is measured. A parser built reading a caller's functions that capture
@@ -218,13 +218,13 @@ class DateTimeParseAllocationTest {
         ledger.noneBeyond("Dates.parse ranged", () -> sink = Dates.parse(DATE_IN_BUFFER, DATE_FROM, DATE_TO), value);
         ledger.noneBeyond("Dates.parse StringBuilder", () -> sink = Dates.parse(DATE_BUILDER), value);
         ledger.noneBeyond("Dates.parse byte[]", () -> sink = Dates.parse(DATE_OCTETS, DATE_FROM, DATE_TO), value);
-        ledger.beyondIs("Dates.tryParse", () -> sink = Dates.tryParse(DATE), value, OPTIONAL);
-        ledger.beyondIs("Dates.tryParse ranged", () -> sink = Dates.tryParse(DATE_IN_BUFFER, DATE_FROM, DATE_TO),
+        ledger.beyondAtMost("Dates.tryParse", () -> sink = Dates.tryParse(DATE), value, OPTIONAL);
+        ledger.beyondAtMost("Dates.tryParse ranged", () -> sink = Dates.tryParse(DATE_IN_BUFFER, DATE_FROM, DATE_TO),
                 value, OPTIONAL);
         ledger.none("Dates.isValid", () -> sink = Dates.isValid(DATE));
         ledger.none("Dates.isValid ranged", () -> sink = Dates.isValid(DATE_IN_BUFFER, DATE_FROM, DATE_TO));
         ledger.none("Dates.isValid byte[]", () -> sink = Dates.isValid(DATE_OCTETS, DATE_FROM, DATE_TO));
-        ledger.throwsExactly("Dates.parse refused \"" + DATE_REFUSED + "\"", DateTimeSyntaxException.class,
+        ledger.throwsAtMost("Dates.parse refused \"" + DATE_REFUSED + "\"", DateTimeSyntaxException.class,
                 () -> sink = Dates.parse(DATE_REFUSED), 2880);
         ledger.none("Dates.tryParse refused", () -> sink = Dates.tryParse(DATE_REFUSED));
         ledger.none("Dates.isValid refused", () -> sink = Dates.isValid(DATE_REFUSED));
@@ -234,9 +234,9 @@ class DateTimeParseAllocationTest {
         ledger.none("the same, StringBuilder", () -> sink = DATE_READING.parse(DATE_BUILDER));
         ledger.none("the same, byte[]", () -> sink = DATE_READING.parse(DATE_OCTETS, DATE_FROM, DATE_TO));
         ledger.none("the same, refused", () -> sink = DATE_READING.parse(DATE_REFUSED));
-        ledger.exactly("the same, byte[] refused: the octets' view", () -> sink = DATE_READING.parse(
+        ledger.atMost("the same, byte[] refused: the octets' view", () -> sink = DATE_READING.parse(
                 DATE_REFUSED_OCTETS, 0, DATE_REFUSED_OCTETS.length), () -> sink = Input.sequence(DATE_REFUSED_OCTETS));
-        ledger.exactly("the same, tryParse: the Optional", () -> sink = DATE_READING.tryParse(DATE), OPTIONAL);
+        ledger.atMost("the same, tryParse: the Optional", () -> sink = DATE_READING.tryParse(DATE), OPTIONAL);
         ledger.none("the same, tryParse refused", () -> sink = DATE_READING.tryParse(DATE_REFUSED));
         ledger.none("a validating Boolean parser", () -> sink = DATE_VALIDATING.parse(DATE));
         ledger.none("the same, ranged", () -> sink = DATE_VALIDATING.parse(DATE_IN_BUFFER, DATE_FROM, DATE_TO));
@@ -245,17 +245,17 @@ class DateTimeParseAllocationTest {
         ledger.noneBeyond("DateParser.ANY.parse", () -> sink = DateParser.ANY.parse(DATE), value);
         ledger.noneBeyond("DateParser.ANY.parse ranged", () -> sink = DateParser.ANY.parse(DATE_IN_BUFFER, DATE_FROM,
                 DATE_TO), value);
-        ledger.beyondIs("DateParser.ANY.tryParse", () -> sink = DateParser.ANY.tryParse(DATE), value, OPTIONAL);
+        ledger.beyondAtMost("DateParser.ANY.tryParse", () -> sink = DateParser.ANY.tryParse(DATE), value, OPTIONAL);
         ledger.none("DateParser.ANY.isValid", () -> sink = DateParser.ANY.isValid(DATE));
-        ledger.throwsExactly("DateParser.ANY.parse refused", DateTimeSyntaxException.class,
+        ledger.throwsAtMost("DateParser.ANY.parse refused", DateTimeSyntaxException.class,
                 () -> sink = DateParser.ANY.parse(DATE_REFUSED), 2880);
         ledger.none("DateParser.ANY.tryParse refused", () -> sink = DateParser.ANY.tryParse(DATE_REFUSED));
         ledger.none("DateParser.ANY.isValid refused", () -> sink = DateParser.ANY.isValid(DATE_REFUSED));
 
         ledger.noneBeyond("bounded parser .parse", () -> sink = DATE_CONFIGURED.parse(DATE), value);
-        ledger.beyondIs("bounded parser .tryParse", () -> sink = DATE_CONFIGURED.tryParse(DATE), value, OPTIONAL);
+        ledger.beyondAtMost("bounded parser .tryParse", () -> sink = DATE_CONFIGURED.tryParse(DATE), value, OPTIONAL);
         ledger.none("bounded parser .isValid", () -> sink = DATE_CONFIGURED.isValid(DATE));
-        ledger.throwsExactly("bounded parser .parse refused \"" + DATE_OUTSIDE + "\"", DateConstraintException.class,
+        ledger.throwsAtMost("bounded parser .parse refused \"" + DATE_OUTSIDE + "\"", DateConstraintException.class,
                 () -> sink = DATE_CONFIGURED.parse(DATE_OUTSIDE), 2800);
         ledger.none("bounded parser .tryParse refused", () -> sink = DATE_CONFIGURED.tryParse(DATE_OUTSIDE));
         ledger.none("bounded parser .isValid refused", () -> sink = DATE_CONFIGURED.isValid(DATE_OUTSIDE));
@@ -264,7 +264,7 @@ class DateTimeParseAllocationTest {
         ledger.none("a bounded validating Boolean parser, refused", () -> sink = DATE_CONFIGURED_VALIDATING.parse(
                 DATE_OUTSIDE));
 
-        ledger.beyondIs("Dates.text", () -> sink = Dates.text(DATE_VALUE),
+        ledger.beyondAtMost("Dates.text", () -> sink = Dates.text(DATE_VALUE),
                 () -> sink = new String(DATE_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[10]);
         ledger.none("Dates.writeText", () -> sink = Dates.writeText(2026, 1, 31, DESTINATION, 0));
     }
@@ -277,17 +277,17 @@ class DateTimeParseAllocationTest {
         ledger.noneBeyond("Times.parse ranged", () -> sink = Times.parse(TIME_IN_BUFFER, TIME_FROM, TIME_TO), value);
         ledger.noneBeyond("Times.parse StringBuilder", () -> sink = Times.parse(TIME_BUILDER), value);
         ledger.noneBeyond("Times.parse byte[]", () -> sink = Times.parse(TIME_OCTETS, TIME_FROM, TIME_TO), value);
-        ledger.beyondIs("Times.tryParse", () -> sink = Times.tryParse(TIME), value, OPTIONAL);
-        ledger.beyondIs("Times.tryParse ranged", () -> sink = Times.tryParse(TIME_IN_BUFFER, TIME_FROM, TIME_TO),
+        ledger.beyondAtMost("Times.tryParse", () -> sink = Times.tryParse(TIME), value, OPTIONAL);
+        ledger.beyondAtMost("Times.tryParse ranged", () -> sink = Times.tryParse(TIME_IN_BUFFER, TIME_FROM, TIME_TO),
                 value, OPTIONAL);
         ledger.none("Times.isValid", () -> sink = Times.isValid(TIME));
         ledger.none("Times.isValid ranged", () -> sink = Times.isValid(TIME_IN_BUFFER, TIME_FROM, TIME_TO));
         ledger.none("Times.isValid byte[]", () -> sink = Times.isValid(TIME_OCTETS, TIME_FROM, TIME_TO));
-        ledger.throwsExactly("Times.parse refused \"" + TIME_REFUSED + "\"", DateTimeSyntaxException.class,
+        ledger.throwsAtMost("Times.parse refused \"" + TIME_REFUSED + "\"", DateTimeSyntaxException.class,
                 () -> sink = Times.parse(TIME_REFUSED), 2888);
         ledger.none("Times.tryParse refused", () -> sink = Times.tryParse(TIME_REFUSED));
         ledger.none("Times.isValid refused", () -> sink = Times.isValid(TIME_REFUSED));
-        ledger.throwsExactly("Times.parse refused for a limit \"" + TIME_PAST + "\"", DateTimeLimitException.class,
+        ledger.throwsAtMost("Times.parse refused for a limit \"" + TIME_PAST + "\"", DateTimeLimitException.class,
                 () -> sink = Times.parse(TIME_PAST), 2968);
         ledger.none("Times.tryParse refused for a limit", () -> sink = Times.tryParse(TIME_PAST));
         ledger.none("Times.isValid refused for a limit", () -> sink = Times.isValid(TIME_PAST));
@@ -301,9 +301,9 @@ class DateTimeParseAllocationTest {
         ledger.none("the same, StringBuilder", () -> sink = TIME_READING.parse(TIME_BUILDER));
         ledger.none("the same, byte[]", () -> sink = TIME_READING.parse(TIME_OCTETS, TIME_FROM, TIME_TO));
         ledger.none("the same, refused", () -> sink = TIME_READING.parse(TIME_REFUSED));
-        ledger.exactly("the same, byte[] refused: the octets' view", () -> sink = TIME_READING.parse(
+        ledger.atMost("the same, byte[] refused: the octets' view", () -> sink = TIME_READING.parse(
                 TIME_REFUSED_OCTETS, 0, TIME_REFUSED_OCTETS.length), () -> sink = Input.sequence(TIME_REFUSED_OCTETS));
-        ledger.exactly("the same, tryParse: the Optional", () -> sink = TIME_READING.tryParse(TIME), OPTIONAL);
+        ledger.atMost("the same, tryParse: the Optional", () -> sink = TIME_READING.tryParse(TIME), OPTIONAL);
         ledger.none("the same, tryParse refused", () -> sink = TIME_READING.tryParse(TIME_REFUSED));
         ledger.none("a validating Boolean parser", () -> sink = TIME_VALIDATING.parse(TIME));
         ledger.none("the same, ranged", () -> sink = TIME_VALIDATING.parse(TIME_IN_BUFFER, TIME_FROM, TIME_TO));
@@ -312,17 +312,17 @@ class DateTimeParseAllocationTest {
         ledger.noneBeyond("TimeParser.ANY.parse", () -> sink = TimeParser.ANY.parse(TIME), value);
         ledger.noneBeyond("TimeParser.ANY.parse ranged", () -> sink = TimeParser.ANY.parse(TIME_IN_BUFFER, TIME_FROM,
                 TIME_TO), value);
-        ledger.beyondIs("TimeParser.ANY.tryParse", () -> sink = TimeParser.ANY.tryParse(TIME), value, OPTIONAL);
+        ledger.beyondAtMost("TimeParser.ANY.tryParse", () -> sink = TimeParser.ANY.tryParse(TIME), value, OPTIONAL);
         ledger.none("TimeParser.ANY.isValid", () -> sink = TimeParser.ANY.isValid(TIME));
-        ledger.throwsExactly("TimeParser.ANY.parse refused", DateTimeSyntaxException.class,
+        ledger.throwsAtMost("TimeParser.ANY.parse refused", DateTimeSyntaxException.class,
                 () -> sink = TimeParser.ANY.parse(TIME_REFUSED), 2888);
         ledger.none("TimeParser.ANY.tryParse refused", () -> sink = TimeParser.ANY.tryParse(TIME_REFUSED));
         ledger.none("TimeParser.ANY.isValid refused", () -> sink = TimeParser.ANY.isValid(TIME_REFUSED));
 
         ledger.noneBeyond("bounded parser .parse", () -> sink = TIME_CONFIGURED.parse(TIME), value);
-        ledger.beyondIs("bounded parser .tryParse", () -> sink = TIME_CONFIGURED.tryParse(TIME), value, OPTIONAL);
+        ledger.beyondAtMost("bounded parser .tryParse", () -> sink = TIME_CONFIGURED.tryParse(TIME), value, OPTIONAL);
         ledger.none("bounded parser .isValid", () -> sink = TIME_CONFIGURED.isValid(TIME));
-        ledger.throwsExactly("bounded parser .parse refused \"" + TIME_OUTSIDE + "\"", TimeConstraintException.class,
+        ledger.throwsAtMost("bounded parser .parse refused \"" + TIME_OUTSIDE + "\"", TimeConstraintException.class,
                 () -> sink = TIME_CONFIGURED.parse(TIME_OUTSIDE), 2800);
         ledger.none("bounded parser .tryParse refused", () -> sink = TIME_CONFIGURED.tryParse(TIME_OUTSIDE));
         ledger.none("bounded parser .isValid refused", () -> sink = TIME_CONFIGURED.isValid(TIME_OUTSIDE));
@@ -331,7 +331,7 @@ class DateTimeParseAllocationTest {
         ledger.none("a bounded validating Boolean parser, refused", () -> sink = TIME_CONFIGURED_VALIDATING.parse(
                 TIME_OUTSIDE));
 
-        ledger.beyondIs("Times.text", () -> sink = Times.text(TIME_VALUE),
+        ledger.beyondAtMost("Times.text", () -> sink = Times.text(TIME_VALUE),
                 () -> sink = new String(TIME_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[24]);
         ledger.none("Times.writeText", () -> sink = Times.writeText(10, 15, 30, 250_000_000, 19_800, false,
                 DESTINATION, 0));
@@ -347,19 +347,19 @@ class DateTimeParseAllocationTest {
         ledger.noneBeyond("DateTimes.parse StringBuilder", () -> sink = DateTimes.parse(DATE_TIME_BUILDER), value);
         ledger.noneBeyond("DateTimes.parse byte[]", () -> sink = DateTimes.parse(DATE_TIME_OCTETS, DATE_TIME_FROM,
                 DATE_TIME_TO), value);
-        ledger.beyondIs("DateTimes.tryParse", () -> sink = DateTimes.tryParse(DATE_TIME), value, OPTIONAL);
-        ledger.beyondIs("DateTimes.tryParse ranged", () -> sink = DateTimes.tryParse(DATE_TIME_IN_BUFFER,
+        ledger.beyondAtMost("DateTimes.tryParse", () -> sink = DateTimes.tryParse(DATE_TIME), value, OPTIONAL);
+        ledger.beyondAtMost("DateTimes.tryParse ranged", () -> sink = DateTimes.tryParse(DATE_TIME_IN_BUFFER,
                 DATE_TIME_FROM, DATE_TIME_TO), value, OPTIONAL);
         ledger.none("DateTimes.isValid", () -> sink = DateTimes.isValid(DATE_TIME));
         ledger.none("DateTimes.isValid ranged", () -> sink = DateTimes.isValid(DATE_TIME_IN_BUFFER, DATE_TIME_FROM,
                 DATE_TIME_TO));
         ledger.none("DateTimes.isValid byte[]", () -> sink = DateTimes.isValid(DATE_TIME_OCTETS, DATE_TIME_FROM,
                 DATE_TIME_TO));
-        ledger.throwsExactly("DateTimes.parse refused \"" + DATE_TIME_REFUSED + "\"", DateTimeSyntaxException.class,
+        ledger.throwsAtMost("DateTimes.parse refused \"" + DATE_TIME_REFUSED + "\"", DateTimeSyntaxException.class,
                 () -> sink = DateTimes.parse(DATE_TIME_REFUSED), 2872);
         ledger.none("DateTimes.tryParse refused", () -> sink = DateTimes.tryParse(DATE_TIME_REFUSED));
         ledger.none("DateTimes.isValid refused", () -> sink = DateTimes.isValid(DATE_TIME_REFUSED));
-        ledger.throwsExactly("DateTimes.parse refused for a limit \"" + DATE_TIME_PAST + "\"", DateTimeLimitException.class,
+        ledger.throwsAtMost("DateTimes.parse refused for a limit \"" + DATE_TIME_PAST + "\"", DateTimeLimitException.class,
                 () -> sink = DateTimes.parse(DATE_TIME_PAST), 2968);
         ledger.none("DateTimes.tryParse refused for a limit", () -> sink = DateTimes.tryParse(DATE_TIME_PAST));
         ledger.none("DateTimes.isValid refused for a limit", () -> sink = DateTimes.isValid(DATE_TIME_PAST));
@@ -375,10 +375,10 @@ class DateTimeParseAllocationTest {
         ledger.none("the same, byte[]", () -> sink = DATE_TIME_READING.parse(DATE_TIME_OCTETS, DATE_TIME_FROM,
                 DATE_TIME_TO));
         ledger.none("the same, refused", () -> sink = DATE_TIME_READING.parse(DATE_TIME_REFUSED));
-        ledger.exactly("the same, byte[] refused: the octets' view", () -> sink = DATE_TIME_READING.parse(
+        ledger.atMost("the same, byte[] refused: the octets' view", () -> sink = DATE_TIME_READING.parse(
                 DATE_TIME_REFUSED_OCTETS, 0, DATE_TIME_REFUSED_OCTETS.length),
                 () -> sink = Input.sequence(DATE_TIME_REFUSED_OCTETS));
-        ledger.exactly("the same, tryParse: the Optional", () -> sink = DATE_TIME_READING.tryParse(DATE_TIME),
+        ledger.atMost("the same, tryParse: the Optional", () -> sink = DATE_TIME_READING.tryParse(DATE_TIME),
                 OPTIONAL);
         ledger.none("the same, tryParse refused", () -> sink = DATE_TIME_READING.tryParse(DATE_TIME_REFUSED));
         ledger.none("a validating Boolean parser", () -> sink = DATE_TIME_VALIDATING.parse(DATE_TIME));
@@ -390,20 +390,20 @@ class DateTimeParseAllocationTest {
         ledger.noneBeyond("DateTimeParser.ANY.parse", () -> sink = DateTimeParser.ANY.parse(DATE_TIME), value);
         ledger.noneBeyond("DateTimeParser.ANY.parse ranged", () -> sink = DateTimeParser.ANY.parse(
                 DATE_TIME_IN_BUFFER, DATE_TIME_FROM, DATE_TIME_TO), value);
-        ledger.beyondIs("DateTimeParser.ANY.tryParse", () -> sink = DateTimeParser.ANY.tryParse(DATE_TIME), value,
+        ledger.beyondAtMost("DateTimeParser.ANY.tryParse", () -> sink = DateTimeParser.ANY.tryParse(DATE_TIME), value,
                 OPTIONAL);
         ledger.none("DateTimeParser.ANY.isValid", () -> sink = DateTimeParser.ANY.isValid(DATE_TIME));
-        ledger.throwsExactly("DateTimeParser.ANY.parse refused", DateTimeSyntaxException.class,
+        ledger.throwsAtMost("DateTimeParser.ANY.parse refused", DateTimeSyntaxException.class,
                 () -> sink = DateTimeParser.ANY.parse(DATE_TIME_REFUSED), 2872);
         ledger.none("DateTimeParser.ANY.tryParse refused", () -> sink = DateTimeParser.ANY.tryParse(
                 DATE_TIME_REFUSED));
         ledger.none("DateTimeParser.ANY.isValid refused", () -> sink = DateTimeParser.ANY.isValid(DATE_TIME_REFUSED));
 
         ledger.noneBeyond("bounded parser .parse", () -> sink = DATE_TIME_CONFIGURED.parse(DATE_TIME), value);
-        ledger.beyondIs("bounded parser .tryParse", () -> sink = DATE_TIME_CONFIGURED.tryParse(DATE_TIME), value,
+        ledger.beyondAtMost("bounded parser .tryParse", () -> sink = DATE_TIME_CONFIGURED.tryParse(DATE_TIME), value,
                 OPTIONAL);
         ledger.none("bounded parser .isValid", () -> sink = DATE_TIME_CONFIGURED.isValid(DATE_TIME));
-        ledger.throwsExactly("bounded parser .parse refused \"" + DATE_TIME_OUTSIDE + "\"",
+        ledger.throwsAtMost("bounded parser .parse refused \"" + DATE_TIME_OUTSIDE + "\"",
                 DateTimeConstraintException.class, () -> sink = DATE_TIME_CONFIGURED.parse(DATE_TIME_OUTSIDE), 2800);
         ledger.none("bounded parser .tryParse refused", () -> sink = DATE_TIME_CONFIGURED.tryParse(
                 DATE_TIME_OUTSIDE));
@@ -413,7 +413,7 @@ class DateTimeParseAllocationTest {
         ledger.none("a bounded validating Boolean parser, refused", () -> sink = DATE_TIME_CONFIGURED_VALIDATING.parse(
                 DATE_TIME_OUTSIDE));
 
-        ledger.beyondIs("DateTimes.text", () -> sink = DateTimes.text(DATE_TIME_VALUE),
+        ledger.beyondAtMost("DateTimes.text", () -> sink = DateTimes.text(DATE_TIME_VALUE),
                 () -> sink = new String(DATE_TIME_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[35]);
         ledger.none("DateTimes.writeText", () -> sink = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 250_000_000,
                 19_800, false, DESTINATION, 0));
@@ -432,22 +432,22 @@ class DateTimeParseAllocationTest {
                 () -> sink = OffsetTime.of(10, 15, 30, 0, ZoneOffset.UTC));
         ledger.noneBeyond("Times.parse \"10:15:30+05:30\"", () -> sink = Times.parse("10:15:30+05:30"),
                 () -> sink = OffsetTime.of(10, 15, 30, 0, PLUS_FIVE_THIRTY));
-        ledger.beyondIs("Times.parse \"10:15:30+05:31\"", () -> sink = Times.parse("10:15:30+05:31"),
+        ledger.beyondAtMost("Times.parse \"10:15:30+05:31\"", () -> sink = Times.parse("10:15:30+05:31"),
                 () -> sink = OffsetTime.of(10, 15, 30, 0, held), () -> sink = ZoneOffset.ofTotalSeconds(19_860));
-        ledger.beyondIs("Times.parse \"21:30:00+20:00\"", () -> sink = Times.parse("21:30:00+20:00"),
+        ledger.beyondAtMost("Times.parse \"21:30:00+20:00\"", () -> sink = Times.parse("21:30:00+20:00"),
                 () -> sink = OffsetTime.of(1, 30, 0, 0, ZoneOffset.UTC),
                 () -> sink = OffsetTime.of(21, 30, 0, 0, ZoneOffset.UTC));
-        ledger.beyondIs("DateTimes.parse \"2026-01-31T10:15:30+05:31\"",
+        ledger.beyondAtMost("DateTimes.parse \"2026-01-31T10:15:30+05:31\"",
                 () -> sink = DateTimes.parse("2026-01-31T10:15:30+05:31"),
                 () -> sink = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, held),
                 () -> sink = ZoneOffset.ofTotalSeconds(19_860));
         // Where the date at UTC is the date written, the two values hold the one LocalDate.
         LocalDate date = LocalDate.of(2026, 1, 1);
-        ledger.beyondIs("DateTimes.parse \"2026-01-01T21:30:00+20:00\"",
+        ledger.beyondAtMost("DateTimes.parse \"2026-01-01T21:30:00+20:00\"",
                 () -> sink = DateTimes.parse("2026-01-01T21:30:00+20:00"),
                 () -> sink = OffsetDateTime.of(2026, 1, 1, 1, 30, 0, 0, ZoneOffset.UTC),
                 () -> sink = OffsetDateTime.of(date, LocalTime.of(21, 30), ZoneOffset.UTC));
-        ledger.beyondIs("DateTimes.parse \"2026-01-31T10:15:30+20:00\"",
+        ledger.beyondAtMost("DateTimes.parse \"2026-01-31T10:15:30+20:00\"",
                 () -> sink = DateTimes.parse("2026-01-31T10:15:30+20:00"),
                 () -> sink = OffsetDateTime.of(2026, 1, 30, 14, 15, 30, 0, ZoneOffset.UTC),
                 () -> sink = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC));

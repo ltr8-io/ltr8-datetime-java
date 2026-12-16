@@ -360,12 +360,13 @@ of the text measured. Each is the same on JDK 21 and JDK 27, whose default is co
 measurement turns them off, so that one layout is measured.
 
 The two `+05:31` rows are the exception. Their figure is the JDK's own work, the `ZoneOffset` the value keeps, and
-it differs by JDK: 128 bytes on JDK 21 to 25, 224 on JDK 26. The test holds each exactly against the `ZoneOffset`
-the JDK that runs the test makes.
+it differs by JDK: 128 bytes on JDK 21 to 25, 224 on JDK 26. The test holds each against the `ZoneOffset` the JDK
+that runs the test makes.
 
-`DateTimeParseAllocationTest` and `SpanParseAllocationTest` hold every figure, asserting each exactly: a call that
-does not throw against the same objects built directly on the JDK that runs the test, and a thrown refusal against
-its figure in the table. `./gradlew parseAllocation` runs them, and `test` runs them.
+`DateTimeParseAllocationTest` and `SpanParseAllocationTest` hold every figure as a ceiling, and a figure of zero to
+zero: a call that does not throw against the same objects built directly on the JDK that runs the test, and a thrown
+refusal against its figure in the table. A call fails them only by allocating more, since a figure guards against a
+regression and a JDK that allocates less has made none. `./gradlew parseAllocation` runs them, and `test` runs them.
 
 ## Speed
 
