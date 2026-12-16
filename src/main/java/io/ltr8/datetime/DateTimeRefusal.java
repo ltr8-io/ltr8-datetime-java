@@ -1,6 +1,7 @@
 package io.ltr8.datetime;
 
 import io.ltr8.datetime.DateTimeConstraintException.Constraint;
+import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 import java.util.Objects;
 
@@ -35,13 +36,25 @@ public interface DateTimeRefusal<T> {
             boolean unknownOffset);
 
     /**
+     * Answers text over {@code [from, to)} of {@code text} that is of the form and passes {@code limit}, a limit of
+     * this library's that no option moves: a fraction of more than nine digits.
+     *
+     * @param bound the figure passed, as {@link DateTimeLimitException#bound()} says it
+     * @param index where, as {@link DateTimeLimitException#index()} says it: into {@code text}, not into the range
+     * @return the parse's result
+     */
+    T limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
+
+    /**
      * The refusal that calls the function of each kind for a refusal of that kind, passing what the method it
      * answers receives. No method of a refusal has a default, since every one may be called: a refusal built here
      * throws only where the caller's own functions do.
      */
-    static <T> DateTimeRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint) {
+    static <T> DateTimeRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint,
+            LimitFunction<T> limit) {
         Objects.requireNonNull(syntax, "syntax");
         Objects.requireNonNull(constraint, "constraint");
+        Objects.requireNonNull(limit, "limit");
         return new DateTimeRefusal<>() {
             @Override
             public T syntax(CharSequence text, int from, int to, Reason reason, int index) {
@@ -55,14 +68,20 @@ public interface DateTimeRefusal<T> {
                 return constraint.constraint(text, from, to, parser, option, year, month, day, hour,
                         minute, second, nano, offsetSeconds, unknownOffset);
             }
+
+            @Override
+            public T limit(CharSequence text, int from, int to, Limit passed, int bound, int index) {
+                return limit.limit(text, from, to, passed, bound, index);
+            }
         };
     }
 
     /**
      * The refusal of a parser built without {@link DateTimeParser.Builder#reading}: it throws a
-     * {@link DateTimeSyntaxException} for text that is not a date-time and a {@link DateTimeConstraintException} for
-     * one the options refuse, each with the reason, index, constraint and message {@code parse} gives, and returns
-     * nothing, so it serves a parse of any value.
+     * {@link DateTimeSyntaxException} for text that is not a date-time, a {@link DateTimeConstraintException} for one
+     * the options refuse and a {@link DateTimeLimitException} for one past a limit, each with the reason, constraint
+     * or limit, the index and the message {@code parse} gives, and returns nothing, so it serves a parse of any
+     * value.
      */
     @SuppressWarnings("unchecked")
     static <T> DateTimeRefusal<T> throwing() {
@@ -89,5 +108,11 @@ public interface DateTimeRefusal<T> {
         T constraint(CharSequence text, int from, int to, DateTimeParser<?> parser, Constraint constraint, int year,
                 int month, int day, int hour, int minute, int second, int nano, int offsetSeconds,
                 boolean unknownOffset);
+    }
+
+    /** {@link DateTimeRefusal#limit} as a function of its own, which {@link #of} takes. */
+    @FunctionalInterface
+    interface LimitFunction<T> {
+        T limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
     }
 }

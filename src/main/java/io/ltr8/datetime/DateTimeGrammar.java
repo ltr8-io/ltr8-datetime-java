@@ -1,14 +1,15 @@
 package io.ltr8.datetime;
 
+import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 
 /**
- * The one scanner behind every form of {@link Dates}, {@link Times} and {@link DateTimes}, over a
- * {@link CharSequence} or octets ({@link Input}). A scan answers a {@code long}: not negative where the text is of
- * the form and every field in range, and otherwise a refusal packed by {@link #refusal}, so that it builds nothing
- * and a caller's function decides what a refusal is. The form is walked first and the fields judged after it, in the
- * order {@link DateTimeSyntaxException} states. The fields are read from the text once it is admitted, at the places
- * the form puts them.
+ * The one scanner behind every form of {@link Dates}, {@link Times} and {@link DateTimes}, over a {@link CharSequence} or
+ * octets ({@link Input}). A scan answers a {@code long}: not negative where the text is of the form and every field in
+ * range, and otherwise a refusal packed by {@link #refusal}, of a reason or a limit, so that it builds nothing and a
+ * caller's function decides what a refusal is. The form is walked first and the fields judged after it, in the order
+ * {@link DateTimeSyntaxException} states. The fields are read from the text once it is admitted, at the places the form puts
+ * them.
  */
 final class DateTimeGrammar {
 
@@ -29,6 +30,9 @@ final class DateTimeGrammar {
     private static final int AFTER_FRACTION_DIGIT = 6;
 
     private static final Reason[] REASONS = Reason.values();
+    private static final Limit[] LIMITS = Limit.values();
+    /** The bit of a refusal's code that makes it a limit's, above every reason's ordinal. */
+    private static final int LIMIT = 0x10;
     static final int NANO_DIGITS = 9;
     private static final int FRACTION = TIME.length() + 1;
     /** Where a date-time's time begins, after its date and {@code T}. */
@@ -155,7 +159,7 @@ final class DateTimeGrammar {
             return offset;
         }
         if (offset - from - FRACTION > NANO_DIGITS) {
-            return refusal(Reason.FRACTION_LENGTH, from + FRACTION + NANO_DIGITS, NONE);
+            return refusal(Limit.FRACTION_LENGTH, from + FRACTION + NANO_DIGITS);
         }
         long fault = timeFault(text, from, (int) offset);
         return fault < 0 ? fault : offset;
@@ -179,7 +183,7 @@ final class DateTimeGrammar {
             return offset;
         }
         if (offset - at - FRACTION > NANO_DIGITS) {
-            return refusal(Reason.FRACTION_LENGTH, at + FRACTION + NANO_DIGITS, NONE);
+            return refusal(Limit.FRACTION_LENGTH, at + FRACTION + NANO_DIGITS);
         }
         long fault = dateFault(text, from);
         if (fault < 0) {
@@ -339,8 +343,27 @@ final class DateTimeGrammar {
         return ~((long) index << 8 | expected << 5 | reason.ordinal());
     }
 
+    private static long refusal(Limit limit, int index) {
+        return ~((long) index << 8 | LIMIT | limit.ordinal());
+    }
+
+    static boolean isLimit(long refusal) {
+        return (~refusal & LIMIT) != 0;
+    }
+
     static Reason reason(long refusal) {
         return REASONS[(int) (~refusal & 0x1F)];
+    }
+
+    static Limit limit(long refusal) {
+        return LIMITS[(int) (~refusal & 0xF)];
+    }
+
+    /** The figure of {@code limit}, which {@link DateTimeLimitException#bound()} answers. */
+    static int bound(Limit limit) {
+        return switch (limit) {
+            case FRACTION_LENGTH -> NANO_DIGITS;
+        };
     }
 
     static int index(long refusal) {
@@ -359,8 +382,6 @@ final class DateTimeGrammar {
             case DIGIT, SEPARATOR, OFFSET -> "expected " + expected + " at index " + index;
             case END -> "expected " + expected + " at index " + index + ", where the text ends";
             case TRAILING -> "expected the end of the text at index " + index + ", where its form is complete";
-            case FRACTION_LENGTH -> "the fraction has a tenth digit at index " + index + ", finer than a nanosecond, "
-                    + "the finest resolution java.time holds";
             case MONTH -> "the month at index " + index + " is outside 01 to 12";
             case DAY -> "the day at index " + index + " is outside its month";
             case HOUR -> "the hour at index " + index + " is past 23";

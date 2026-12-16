@@ -15,15 +15,15 @@ import java.util.Optional;
  * of day the text names in UTC: {@code 21:30:00+20:00} is {@code 01:30:00Z}. The time of day in UTC is the same
  * either way, and it is what {@link TimeParser}'s bounds compare.
  *
- * <p>Two of the times RFC 3339 admits are refused, being outside this library's range, each with a reason of its
- * own so that the refusal is never mistaken for one of the form:
+ * <p>Two of the times RFC 3339 admits are refused, being outside this library's range, each so that the refusal is
+ * never mistaken for one of the form:
  *
  * <ul>
  *   <li><b>A leap second</b>, second {@code 60} ({@link DateTimeSyntaxException.Reason#LEAP_SECOND}). A time of day
  *       here lies on {@code [00:00:00, 24:00:00)}, which a 61st second is not on, so the value could only be another
  *       time; {@link java.time.LocalTime} holds the same range.</li>
- *   <li><b>A fraction of more than nine digits</b> ({@link DateTimeSyntaxException.Reason#FRACTION_LENGTH}), finer
- *       than a nanosecond, whatever the digits are: refused rather than rounded.</li>
+ *   <li><b>A fraction of more than nine digits</b>, finer than a nanosecond, whatever the digits are: refused rather
+ *       than rounded, for a limit that no option moves ({@link DateTimeLimitException.Limit#FRACTION_LENGTH}).</li>
  * </ul>
  *
  * <p>{@code -00:00}, which RFC 3339 §4.3 reserves for a time whose local offset is unknown, is read as
@@ -80,6 +80,7 @@ public final class Times {
      * @param text the text to read; not null
      * @return the time the text names, with the offset it is written in
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
+     * @throws DateTimeLimitException if its fraction has more than nine digits
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(CharSequence text) {
@@ -91,6 +92,7 @@ public final class Times {
      * whole text. A refusal's {@link DateTimeSyntaxException#index()} is into {@code text}, not into the range.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
+     * @throws DateTimeLimitException if its fraction has more than nine digits
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -133,6 +135,7 @@ public final class Times {
      * {@link TimeParser#parse(byte[], int, int)} of {@link TimeParser#ANY}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
+     * @throws DateTimeLimitException if its fraction has more than nine digits
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */

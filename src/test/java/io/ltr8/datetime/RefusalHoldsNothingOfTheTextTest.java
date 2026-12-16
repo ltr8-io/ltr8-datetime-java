@@ -19,6 +19,7 @@ import java.time.Period;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -26,9 +27,9 @@ import org.junit.jupiter.api.function.Executable;
 
 /**
  * A refusal holds nothing of the text, nor of a value made from it, and is safe to log: a date can be personal data.
- * By every path, text and octets, whole and ranged, syntax, length and constraint, and the writers' refusals of a
- * value, no message and no accessor holds three characters in a row of what was refused, and there is no cause and no
- * suppressed exception. The refused texts are chosen to share no three characters with the library's own wording or
+ * By every path, text and octets, whole and ranged, syntax, limit, length and constraint, and the writers' refusals
+ * of a value, no message and no accessor holds three characters in a row of what was refused, and there is no cause
+ * and no suppressed exception. The refused texts are chosen to share no three characters with the library's own wording or
  * with the options' values, which a message may state.
  */
 class RefusalHoldsNothingOfTheTextTest {
@@ -51,26 +52,30 @@ class RefusalHoldsNothingOfTheTextTest {
     private static final List<String> PERIODS = List.of("P13Yx", "P13D", "P6M13Y", "P178956971Y", "P13Y6");
 
     @Test
-    void noSyntaxRefusalHoldsTheText() {
-        Set<DateTimeSyntaxException.Reason> reasons = EnumSet.noneOf(DateTimeSyntaxException.Reason.class);
-        Set<SpanSyntaxException.Reason> spanReasons = EnumSet.noneOf(SpanSyntaxException.Reason.class);
+    void noSyntaxOrLimitRefusalHoldsTheText() {
+        Set<Enum<?>> reasons = new HashSet<>();
         int refusals = 0;
         for (List<String> texts : List.of(DATES, TIMES, DATE_TIMES, DURATIONS, PERIODS)) {
             for (String text : texts) {
                 for (Parse parse : paths(texts)) {
                     for (RuntimeException refused : refusedEveryWay(text, parse)) {
-                        if (refused instanceof DateTimeSyntaxException syntax) {
-                            reasons.add(syntax.reason());
-                        } else {
-                            spanReasons.add(((SpanSyntaxException) refused).reason());
-                        }
+                        reasons.add(switch (refused) {
+                            case DateTimeSyntaxException syntax -> syntax.reason();
+                            case DateTimeLimitException limit -> limit.limit();
+                            case SpanSyntaxException syntax -> syntax.reason();
+                            case SpanLimitException limit -> limit.limit();
+                            default -> fail(refused.toString());
+                        });
                         refusals++;
                     }
                 }
             }
         }
-        assertEquals(EnumSet.allOf(DateTimeSyntaxException.Reason.class), reasons);
-        assertEquals(EnumSet.allOf(SpanSyntaxException.Reason.class), spanReasons);
+        Set<Enum<?>> every = new HashSet<>(EnumSet.allOf(DateTimeSyntaxException.Reason.class));
+        every.addAll(EnumSet.allOf(DateTimeLimitException.Limit.class));
+        every.addAll(EnumSet.allOf(SpanSyntaxException.Reason.class));
+        every.addAll(EnumSet.allOf(SpanLimitException.Limit.class));
+        assertEquals(every, reasons);
         assertEquals(888, refusals);
     }
 
@@ -134,7 +139,7 @@ class RefusalHoldsNothingOfTheTextTest {
     }
 
     @Test
-    void aMessageStatesTheReasonTheIndexAndTheLimitAlone() {
+    void aMessageStatesTheReasonTheIndexAndTheBoundAlone() {
         assertEquals("expected a digit at index 6", message(() -> Dates.parse("1987-0x-15")));
         assertEquals("expected a digit at index 8", message(() -> Dates.parse("<<1987-0x-15>>", 2, 12)));
         byte[] octets = "<<1987-0x-15>>".getBytes(StandardCharsets.US_ASCII);
@@ -142,6 +147,12 @@ class RefusalHoldsNothingOfTheTextTest {
         assertEquals("the day at index 8 is outside its month", message(() -> Dates.parse("1987-02-30")));
         assertEquals("the text is longer than maxLength, 64 code points",
                 message(() -> Durations.parse("PT" + "13579".repeat(20) + "S")));
+        assertEquals("the fraction has more than 9 digits, the next at index 18, finer than a nanosecond, the finest "
+                + "resolution java.time holds", message(() -> Times.parse("13:47:58.1357924680Z")));
+        assertEquals("the component at index 1 takes the magnitude past 9223372036854775807 nanoseconds, 2^63 - 1",
+                message(() -> Durations.parse("P106752D")));
+        assertEquals("the component at index 1 takes the number of months past 2147483647, the end of a signed 32-bit "
+                + "count", message(() -> Periods.parse("P178956971Y")));
         assertEquals("the date is before min 2000-01-01",
                 message(() -> Dates.parser().min(LocalDate.of(2000, 1, 1)).build().parse("1987-06-15")));
         assertEquals("the value has no RFC 3339 text: its year is outside 0000 to 9999",
@@ -197,7 +208,7 @@ class RefusalHoldsNothingOfTheTextTest {
             }
             if (answer instanceof String string) {
                 said.add(string);
-            } else if (!(answer instanceof Enum<?>) && !(answer instanceof Integer)) {
+            } else if (!(answer instanceof Enum<?>) && !(answer instanceof Integer) && !(answer instanceof Long)) {
                 fail(method + " answers " + answer + ", which may be made from the input");
             }
         }
@@ -248,7 +259,8 @@ class RefusalHoldsNothingOfTheTextTest {
         for (TimeParser<?> parser : List.of(options.build(),
                 options.reading((hour, minute, second, nano, offset, unknown) -> "", TimeRefusal.throwing()).build(),
                 options.reading(Times::of, TimeRefusal.of(TimeRefusal.<OffsetTime>throwing()::syntax,
-                        TimeRefusal.<OffsetTime>throwing()::constraint)).build())) {
+                        TimeRefusal.<OffsetTime>throwing()::constraint, TimeRefusal.<OffsetTime>throwing()::limit))
+                        .build())) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
                     : parser.parse((CharSequence) text, from, to));
         }
@@ -265,7 +277,8 @@ class RefusalHoldsNothingOfTheTextTest {
                 options.reading((year, month, day, hour, minute, second, nano, offset, unknown) -> "",
                         DateTimeRefusal.throwing()).build(),
                 options.reading(DateTimes::of, DateTimeRefusal.of(DateTimeRefusal.<OffsetDateTime>throwing()::syntax,
-                        DateTimeRefusal.<OffsetDateTime>throwing()::constraint)).build())) {
+                        DateTimeRefusal.<OffsetDateTime>throwing()::constraint,
+                        DateTimeRefusal.<OffsetDateTime>throwing()::limit)).build())) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
                     : parser.parse((CharSequence) text, from, to));
         }
@@ -282,7 +295,8 @@ class RefusalHoldsNothingOfTheTextTest {
                 options.reading((seconds, nano) -> "", DurationRefusal.throwing()).build(),
                 options.reading(Duration::ofSeconds, DurationRefusal.of(DurationRefusal.<Duration>throwing()::syntax,
                         DurationRefusal.<Duration>throwing()::length,
-                        DurationRefusal.<Duration>throwing()::constraint)).build())) {
+                        DurationRefusal.<Duration>throwing()::constraint, DurationRefusal.<Duration>throwing()::limit))
+                        .build())) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
                     : parser.parse((CharSequence) text, from, to));
         }
@@ -298,8 +312,8 @@ class RefusalHoldsNothingOfTheTextTest {
         for (PeriodParser<?> parser : List.of(options.build(),
                 options.reading(months -> "", PeriodRefusal.throwing()).build(),
                 options.reading(Periods::of, PeriodRefusal.of(PeriodRefusal.<Period>throwing()::syntax,
-                        PeriodRefusal.<Period>throwing()::length, PeriodRefusal.<Period>throwing()::constraint))
-                        .build())) {
+                        PeriodRefusal.<Period>throwing()::length, PeriodRefusal.<Period>throwing()::constraint,
+                        PeriodRefusal.<Period>throwing()::limit)).build())) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
                     : parser.parse((CharSequence) text, from, to));
         }

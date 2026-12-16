@@ -1,23 +1,19 @@
 package io.ltr8.datetime;
 
-import java.io.Serializable;
-
 /**
  * Thrown by {@link DurationParser#parse}, and by {@link DurationRefusal#throwing()}, when the parser's options refuse
  * a text for its length, or the duration it is: a different type from {@link SpanSyntaxException}, so that text not
- * of the form and what is outside the options are told apart. {@link #constraint()} names the option. The message
- * states the option and its value, the parser's own, and nothing of the text or the duration refused, so that a
- * refusal is safe to log; it is for reading, and may change.
+ * of the form and what is outside the options are told apart. {@link #constraint()} names the option, and
+ * {@link #bound()} the figure a length was held to. The message states the option and its value, the parser's own,
+ * and nothing of the text or the duration refused, so that a refusal is safe to log; it is for reading, and may
+ * change.
  */
-public final class DurationConstraintException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class DurationConstraintException extends SpanParserException {
 
     /**
      * The option that refused the text or the duration, in the order a parser judges them. The bounds compare signed
-     * values.
-     * A minor version may add a constraint; a caller that matches every constraint keeps a default
-     * arm.
+     * values. A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new
+     * kind of refusal is a change a caller sees too (see {@link SpanParserException}).
      */
     public enum Constraint {
 
@@ -47,20 +43,35 @@ public final class DurationConstraintException extends IllegalArgumentException 
     }
 
     private final Constraint constraint;
-    private final Serializable limit;
+    /**
+     * The option's value, which the message states: an {@code Integer} of a length or {@code fractionDigits}, or a
+     * {@code Duration}.
+     */
+    private final Object bound;
 
-    DurationConstraintException(Constraint constraint, Serializable limit) {
+    DurationConstraintException(Constraint constraint, Object bound) {
+        super(null);
         this.constraint = constraint;
-        this.limit = limit;
+        this.bound = bound;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal("duration", constraint.name(), limit);
+        return Options.refusal("duration", constraint.name(), bound);
     }
 
     /** The option that refused the text or the duration. */
     public Constraint constraint() {
         return constraint;
+    }
+
+    /**
+     * The figure {@link #constraint()} held the text to, in code points: the parser's {@code minLength} for
+     * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}; and -1 for any other
+     * constraint, which judges the duration and not its text. A {@code maxLength} of 512, the most it may be set to, is
+     * one no option moves further.
+     */
+    public int bound() {
+        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? (Integer) bound : -1;
     }
 }

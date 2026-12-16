@@ -28,8 +28,9 @@ tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     // Java 21 is the baseline whichever JDK runs the build: javac refuses a language feature or an API newer than it.
     options.release.set(21)
-    // -module: javac lints a module name with a component ending in a digit, and `ltr8` is the name.
-    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-module"))
+    // -module: javac lints a module name with a component ending in a digit, and `ltr8` is the name. -serial: an
+    // exception is Serializable by inheritance, and no refusal keeps a serialized form.
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-module", "-Xlint:-serial"))
 }
 
 tasks.withType<Javadoc> {

@@ -1,28 +1,28 @@
 package io.ltr8.datetime;
 
 /**
- * Thrown when text is not a duration or a period of the form {@link Durations} or {@link Periods} reads, or names one
- * outside the span's range. {@link #reason()} and {@link #index()} say what was wrong and where, and are the same in
+ * Thrown when text is not a duration or a period of the form {@link Durations} or {@link Periods} reads.
+ * {@link #reason()} and {@link #index()} say what was wrong and where, and are the same in
  * every port of this library; {@link #detail()} and the message are for reading, and may change.
  * The message is {@link #detail()}, which holds nothing of the text: neither a character of it nor a field it
  * states, so that a refusal is safe to log. A caller that shows its text quotes it itself.
  *
  * <p><b>The order a text is judged in</b>, which decides the reason where text breaks two rules: first its form, from
  * the left, so that text out of form is refused for the first character out of place, or for ending early, or for
- * continuing after the form is complete, whatever its numbers hold; then whether it has a component; then the length
- * of the fraction; then the range of the value. The reasons are declared in that order.
+ * continuing after the form is complete, whatever its numbers hold; then whether it has a component; then the limits,
+ * the length of the fraction and the range of the value ({@link SpanLimitException}). The reasons are declared in
+ * that order.
  *
  * <p>An index counts from the start of the sequence given, so where a range of it was read the index is into the
  * caller's own buffer. Every character of the text before it is ASCII, so its offset into the text is the same
  * counted in UTF-16 units, in code points or in UTF-8 octets.
  */
-public final class SpanSyntaxException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class SpanSyntaxException extends SpanParserException {
 
     /**
-     * What was wrong with the text, with the index each reports, in the order they are judged. A
-     * minor version may add a reason; a caller that matches every reason keeps a default arm.
+     * What was wrong with the text, with the index each reports, in the order they are judged. A minor version may add
+     * a reason; a caller that matches every reason keeps a default arm. A new kind of refusal is a change a caller
+     * sees too (see {@link SpanParserException}).
      */
     public enum Reason {
 
@@ -68,25 +68,7 @@ public final class SpanSyntaxException extends IllegalArgumentException {
          * The text is of the form and has no component: {@code P} or {@code PT}, with or without a sign. The index
          * is the end of the text.
          */
-        EMPTY,
-
-        /**
-         * A duration's fraction of more than nine digits, finer than a nanosecond; refused whatever the digits are.
-         * The index is the tenth digit.
-         */
-        FRACTION_LENGTH,
-
-        /**
-         * A duration whose magnitude is past 2<sup>63</sup> - 1 nanoseconds. The index is the first digit of the
-         * component that takes the sum of the components past it.
-         */
-        MAGNITUDE,
-
-        /**
-         * A period whose number of months lies outside {@code -2147483648} to {@code 2147483647}, a signed 32-bit
-         * number. The index is the first digit of the component that takes the sum of the components past it.
-         */
-        MONTHS_RANGE
+        EMPTY
     }
 
     private final Reason reason;

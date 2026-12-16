@@ -81,8 +81,6 @@ class ReasonTest {
                 Arguments.of(Format.TIME, "12:00:00ZZ", Reason.TRAILING, 9),
                 Arguments.of(Format.TIME, "12:00:00+01:000", Reason.TRAILING, 14),
                 Arguments.of(Format.TIME, "24:00:00.1234567890", Reason.END, 19),
-                Arguments.of(Format.TIME, "24:00:00.1234567890Z", Reason.FRACTION_LENGTH, 18),
-                Arguments.of(Format.TIME, "12:00:00.0000000000Z", Reason.FRACTION_LENGTH, 18),
                 Arguments.of(Format.TIME, "24:00:00Z", Reason.HOUR, 0),
                 Arguments.of(Format.TIME, "99:99:99Z", Reason.HOUR, 0),
                 Arguments.of(Format.TIME, "23:60:00Z", Reason.MINUTE, 3),
@@ -95,7 +93,6 @@ class ReasonTest {
                 Arguments.of(Format.DATE_TIME, "2026-01-01", Reason.END, 10),
                 Arguments.of(Format.DATE_TIME, "2026-01-01T0:00:00Z", Reason.DIGIT, 12),
                 Arguments.of(Format.DATE_TIME, "2026-01-01T00:00:00", Reason.END, 19),
-                Arguments.of(Format.DATE_TIME, "2026-02-30T00:00:00.1234567890Z", Reason.FRACTION_LENGTH, 29),
                 Arguments.of(Format.DATE_TIME, "2026-02-30T24:00:00Z", Reason.DAY, 8),
                 Arguments.of(Format.DATE_TIME, "2026-13-01T00:00:00Z", Reason.MONTH, 5),
                 Arguments.of(Format.DATE_TIME, "2026-01-01T24:00:00Z", Reason.HOUR, 11),
@@ -151,8 +148,6 @@ class ReasonTest {
         assertEquals("the month at index 5 is outside 01 to 12", detail(Format.DATE, "2026-13-01"));
         assertEquals("the second at index 6 is a leap second, which no java.time value holds",
                 detail(Format.TIME, "23:59:60Z"));
-        assertEquals("the fraction has a tenth digit at index 18, finer than a nanosecond, the finest resolution "
-                + "java.time holds", detail(Format.TIME, "12:00:00.0000000000Z"));
         assertEquals("expected 'T' or 't' at index 10", detail(Format.DATE_TIME, "2026-01-01 00:00:00Z"));
         assertEquals("expected '.', 'Z', 'z', '+' or '-' at index 8, where the text ends",
                 detail(Format.TIME, "12:00:00"));

@@ -9,8 +9,6 @@ package io.ltr8.datetime;
  */
 public final class DateTimeTextException extends IllegalArgumentException {
 
-    private static final long serialVersionUID = 1L;
-
     /**
      * What the form cannot spell, in the order a value is judged. A minor version may add a reason;
      * a caller that matches every reason keeps a default arm.

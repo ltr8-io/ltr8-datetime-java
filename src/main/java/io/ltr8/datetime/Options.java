@@ -59,20 +59,20 @@ final class Options {
 
     /**
      * The message of a constraint exception, by the name its {@code Constraint} has in each of the five, made when it
-     * is asked for and not when the exception is thrown: a limit's {@code toString} is the JDK's, and what it
+     * is asked for and not when the exception is thrown: a bound's {@code toString} is the JDK's, and what it
      * allocates differs from one JDK to the next. It states the option and nothing of what was refused.
      */
-    static String refusal(String subject, String constraint, Object limit) {
+    static String refusal(String subject, String constraint, Object bound) {
         return switch (constraint) {
-            case "MIN_LENGTH" -> "the text is shorter than minLength, " + limit + " code points";
-            case "MAX_LENGTH" -> "the text is longer than maxLength, " + limit + " code points";
-            case "FRACTION_DIGITS" -> "the " + subject + " is not a whole number of 10^-" + limit
-                    + " seconds, as fractionDigits " + limit + " requires";
-            case "MIN" -> "the " + subject + " is before min " + limit;
-            case "EXCLUSIVE_MIN" -> "the " + subject + " is not after exclusiveMin " + limit;
-            case "MAX" -> "the " + subject + " is after max " + limit;
-            case "EXCLUSIVE_MAX" -> "the " + subject + " is not before exclusiveMax " + limit;
-            default -> "the " + subject + " is not a multiple of multipleOf " + limit;
+            case "MIN_LENGTH" -> "the text is shorter than minLength, " + bound + " code points";
+            case "MAX_LENGTH" -> "the text is longer than maxLength, " + bound + " code points";
+            case "FRACTION_DIGITS" -> "the " + subject + " is not a whole number of 10^-" + bound
+                    + " seconds, as fractionDigits " + bound + " requires";
+            case "MIN" -> "the " + subject + " is before min " + bound;
+            case "EXCLUSIVE_MIN" -> "the " + subject + " is not after exclusiveMin " + bound;
+            case "MAX" -> "the " + subject + " is after max " + bound;
+            case "EXCLUSIVE_MAX" -> "the " + subject + " is not before exclusiveMax " + bound;
+            default -> "the " + subject + " is not a multiple of multipleOf " + bound;
         };
     }
 

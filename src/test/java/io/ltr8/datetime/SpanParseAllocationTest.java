@@ -31,13 +31,19 @@ class SpanParseAllocationTest {
 
         @Override
         public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
-                int limit) {
+                int bound) {
             return Boolean.FALSE;
         }
 
         @Override
         public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
+            return Boolean.FALSE;
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
             return Boolean.FALSE;
         }
     };
@@ -50,13 +56,19 @@ class SpanParseAllocationTest {
 
         @Override
         public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
-                int limit) {
+                int bound) {
             return Boolean.FALSE;
         }
 
         @Override
         public Object constraint(CharSequence text, int from, int to, PeriodParser<?> parser,
                 PeriodConstraintException.Constraint constraint, int months) {
+            return Boolean.FALSE;
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
             return Boolean.FALSE;
         }
     };
@@ -76,6 +88,7 @@ class SpanParseAllocationTest {
     private static final String DURATION_REFUSED = "P1DT1H30M0.5H";
     private static final byte[] DURATION_REFUSED_OCTETS = DURATION_REFUSED.getBytes(StandardCharsets.US_ASCII);
     private static final String DURATION_OUTSIDE = "P1DT1H30M0.25S";
+    private static final String DURATION_PAST = "P106752D";
     private static final Duration DURATION_VALUE = Duration.ofSeconds(91_800, 500_000_000);
     // As in DateTimeParseAllocationTest: a text row's value is its String made from octets, as text makes it.
     private static final byte[] DURATION_TEXT = Durations.text(DURATION_VALUE).getBytes(StandardCharsets.ISO_8859_1);
@@ -88,12 +101,17 @@ class SpanParseAllocationTest {
                 at = index;
                 return Boolean.FALSE;
             },
-            (text, from, to, constraint, limit) -> {
+            (text, from, to, constraint, bound) -> {
                 why = constraint;
                 return Boolean.FALSE;
             },
             (text, from, to, parser, constraint, seconds, nano) -> {
                 why = constraint;
+                return Boolean.FALSE;
+            },
+            (text, from, to, limit, bound, index) -> {
+                why = limit;
+                at = index;
                 return Boolean.FALSE;
             });
     private static final DurationParser<Boolean> DURATION_VALIDATING = Durations.parser()
@@ -115,6 +133,7 @@ class SpanParseAllocationTest {
     private static final String PERIOD_REFUSED = "P1Y6D";
     private static final byte[] PERIOD_REFUSED_OCTETS = PERIOD_REFUSED.getBytes(StandardCharsets.US_ASCII);
     private static final String PERIOD_OUTSIDE = "P1Y7M";
+    private static final String PERIOD_PAST = "P2147483648M";
     private static final Period PERIOD_VALUE = Period.of(1, 6, 0);
     private static final byte[] PERIOD_TEXT = PERIOD.getBytes(StandardCharsets.ISO_8859_1);
     private static final PeriodParser<Object> PERIOD_READING = Periods.parser().reading(PERIOD_FIELDS, PERIOD_REFUSAL)
@@ -126,12 +145,17 @@ class SpanParseAllocationTest {
                 at = index;
                 return Boolean.FALSE;
             },
-            (text, from, to, constraint, limit) -> {
+            (text, from, to, constraint, bound) -> {
                 why = constraint;
                 return Boolean.FALSE;
             },
             (text, from, to, parser, constraint, months) -> {
                 why = constraint;
+                return Boolean.FALSE;
+            },
+            (text, from, to, limit, bound, index) -> {
+                why = limit;
+                at = index;
                 return Boolean.FALSE;
             });
     private static final PeriodParser<Boolean> PERIOD_VALIDATING = Periods.parser()
@@ -171,6 +195,14 @@ class SpanParseAllocationTest {
                 () -> sink = Durations.parse(DURATION_REFUSED), 2864);
         ledger.none("Durations.tryParse refused", () -> sink = Durations.tryParse(DURATION_REFUSED));
         ledger.none("Durations.isValid refused", () -> sink = Durations.isValid(DURATION_REFUSED));
+        ledger.throwsExactly("Durations.parse refused for a limit \"" + DURATION_PAST + "\"", SpanLimitException.class,
+                () -> sink = Durations.parse(DURATION_PAST), 2944);
+        ledger.none("Durations.tryParse refused for a limit", () -> sink = Durations.tryParse(DURATION_PAST));
+        ledger.none("Durations.isValid refused for a limit", () -> sink = Durations.isValid(DURATION_PAST));
+        ledger.none("a parser reading the caller's functions, refused for a limit",
+                () -> sink = DURATION_READING.parse(DURATION_PAST));
+        ledger.none("a validating Boolean parser, refused for a limit",
+                () -> sink = DURATION_VALIDATING.parse(DURATION_PAST));
 
         ledger.throwsExactly("Durations.parse refused for its length", DurationConstraintException.class,
                 () -> sink = Durations.parse(LONG), 2800);
@@ -253,6 +285,14 @@ class SpanParseAllocationTest {
                 () -> sink = Periods.parse(PERIOD_REFUSED), 2952);
         ledger.none("Periods.tryParse refused", () -> sink = Periods.tryParse(PERIOD_REFUSED));
         ledger.none("Periods.isValid refused", () -> sink = Periods.isValid(PERIOD_REFUSED));
+        ledger.throwsExactly("Periods.parse refused for a limit \"" + PERIOD_PAST + "\"", SpanLimitException.class,
+                () -> sink = Periods.parse(PERIOD_PAST), 2952);
+        ledger.none("Periods.tryParse refused for a limit", () -> sink = Periods.tryParse(PERIOD_PAST));
+        ledger.none("Periods.isValid refused for a limit", () -> sink = Periods.isValid(PERIOD_PAST));
+        ledger.none("a parser reading the caller's functions, refused for a limit",
+                () -> sink = PERIOD_READING.parse(PERIOD_PAST));
+        ledger.none("a validating Boolean parser, refused for a limit",
+                () -> sink = PERIOD_VALIDATING.parse(PERIOD_PAST));
 
         ledger.throwsExactly("Periods.parse refused for its length", PeriodConstraintException.class,
                 () -> sink = Periods.parse(LONG), 2800);

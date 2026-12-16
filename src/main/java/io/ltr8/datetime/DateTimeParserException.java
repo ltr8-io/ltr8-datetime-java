@@ -1,0 +1,28 @@
+package io.ltr8.datetime;
+
+/**
+ * Every refusal of a text by a read of {@link Dates}, {@link Times} and {@link DateTimes} and their parsers, of one
+ * of three kinds, each asking its receiver for a different remedy:
+ * <ul>
+ * <li>{@link DateTimeSyntaxException}: the text is not of the form, or a field is out of its range, and the text
+ * must change;</li>
+ * <li>{@link DateConstraintException}, {@link TimeConstraintException} and {@link DateTimeConstraintException}: an
+ * option of the parser refuses the value, and the option can be moved;</li>
+ * <li>{@link DateTimeLimitException}: the text passes a limit of this library's that no option moves, and the value
+ * needs another reader.</li>
+ * </ul>
+ * A caller catches this and switches over it, with no {@code default}, or catches {@link IllegalArgumentException}.
+ * A minor version may add a kind, which a switch checked for completeness then fails to compile against: a new kind
+ * is a change a caller sees. A writer's refusal, {@link DateTimeTextException}, is none of them.
+ *
+ * <p>A refusal holds nothing of the text, and has no cause, so it is safe to log. Refusals are not meant to be
+ * serialized; no serialized form is kept between versions.
+ */
+public sealed abstract class DateTimeParserException extends IllegalArgumentException
+        permits DateTimeSyntaxException, DateConstraintException, TimeConstraintException, DateTimeConstraintException,
+        DateTimeLimitException {
+
+    DateTimeParserException(String message) {
+        super(message);
+    }
+}

@@ -1,13 +1,19 @@
 package io.ltr8.datetime;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.ltr8.vectors.HubSuite;
 import io.ltr8.vectors.HubSuite.Case;
 import io.ltr8.vectors.HubSuite.Counts;
 import io.ltr8.vectors.HubSuite.Format;
 import io.ltr8.vectors.HubSuite.Refusal;
+import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,6 +24,7 @@ import java.time.Period;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,7 +37,10 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 /**
@@ -55,7 +65,9 @@ class HubVectorsTest {
 
     private static Map<String, Format> formats() {
         Map<String, Boolean> dateTime = indexed(DateTimeSyntaxException.Reason.values(), true);
+        dateTime.putAll(indexed(DateTimeLimitException.Limit.values(), true));
         Map<String, Boolean> span = indexed(SpanSyntaxException.Reason.values(), true);
+        span.putAll(indexed(SpanLimitException.Limit.values(), true));
         Set<String> fraction = with(BOUNDS, "fraction_digits");
         Set<String> step = with(fraction, "multiple_of", "min_length", "max_length");
         Set<String> periodOptions = with(BOUNDS, "multiple_of", "min_length", "max_length");
@@ -91,12 +103,68 @@ class HubVectorsTest {
         return set;
     }
 
+    /**
+     * The suite's README, The limits: each reason that is a limit, the formats that read it, and the figures this port
+     * answers as its bound. A period's months are past one end of a signed 32-bit count or the other.
+     */
+    private static final Map<String, Set<String>> LIMITS = Map.of(
+            "MAGNITUDE", Set.of("duration"),
+            "MONTHS_RANGE", Set.of("period"),
+            "FRACTION_LENGTH", Set.of("date-time", "duration", "time"));
+    private static final Map<String, Set<Long>> LIMIT_BOUNDS = Map.of(
+            "MAGNITUDE", Set.of(Long.MAX_VALUE),
+            "MONTHS_RANGE", Set.of((long) Integer.MAX_VALUE, (long) Integer.MIN_VALUE),
+            "FRACTION_LENGTH", Set.of(9L));
+
     /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
     private static final Counts COUNTS = new Counts(4552, Map.of());
 
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
         return HubSuite.tests("ltr8-datetime", FORMATS, Set.of(), COUNTS, HubVectorsTest::judge);
+    }
+
+    /**
+     * The README's list of limits is the port's: each row's reason is a limit of the kind of each format it reads, and
+     * no reason of a syntax refusal.
+     */
+    @Test
+    void theReadmesLimitsAreThisPortsLimitKinds() throws IOException {
+        String readme = Files.readString(Path.of(".suite", "cases", "README.md"), StandardCharsets.UTF_8);
+        int from = readme.indexOf("\n## The limits\n");
+        assertTrue(from >= 0, "the suite's README has no section The limits");
+        int to = readme.indexOf("\n## ", from + 1);
+        Map<String, Set<String>> listed = new HashMap<>();
+        Matcher row = Pattern.compile("(?m)^\\| `([A-Z_]+)` \\| ([^|]+) \\|").matcher(readme.substring(from, to));
+        while (row.find()) {
+            Set<String> reads = new HashSet<>();
+            for (String format : row.group(2).split(",")) {
+                reads.add(format.trim().replace("`", ""));
+            }
+            listed.put(row.group(1), reads);
+        }
+        assertEquals(LIMITS, listed);
+        Set<String> dateTimeLimits = names(DateTimeLimitException.Limit.values());
+        Set<String> spanLimits = names(SpanLimitException.Limit.values());
+        LIMITS.forEach((limit, reads) -> {
+            for (String format : reads) {
+                Set<String> kind = format.equals("duration") || format.equals("period") ? spanLimits : dateTimeLimits;
+                assertTrue(kind.contains(limit), limit + " of " + format);
+            }
+        });
+        Set<String> limits = new HashSet<>(dateTimeLimits);
+        limits.addAll(spanLimits);
+        assertEquals(LIMITS.keySet(), limits);
+        assertTrue(Collections.disjoint(limits, names(DateTimeSyntaxException.Reason.values())));
+        assertTrue(Collections.disjoint(limits, names(SpanSyntaxException.Reason.values())));
+    }
+
+    private static Set<String> names(Enum<?>[] constants) {
+        Set<String> names = new HashSet<>();
+        for (Enum<?> constant : constants) {
+            names.add(constant.name());
+        }
+        return names;
     }
 
     private static List<String> judge(Case c) {
@@ -450,6 +518,10 @@ class HubVectorsTest {
             return new Refusal(e.reason().name(), e.index(), null, false);
         } catch (SpanSyntaxException e) {
             return new Refusal(e.reason().name(), e.index(), null, false);
+        } catch (DateTimeLimitException e) {
+            return limit(e.limit(), e.bound(), e.index());
+        } catch (SpanLimitException e) {
+            return limit(e.limit(), e.bound(), e.index());
         } catch (DateConstraintException e) {
             return constraint(e.constraint());
         } catch (TimeConstraintException e) {
@@ -469,6 +541,15 @@ class HubVectorsTest {
 
     private static Refusal syntax(Enum<?> reason, int index) {
         return new Refusal(reason.name(), index, null, false);
+    }
+
+    /**
+     * A limit's refusal, named as the suite names its reason, its kind the port's limit kind by its type: a figure
+     * other than the one the suite's README states makes the name differ, so that the case fails.
+     */
+    private static Refusal limit(Enum<?> limit, long bound, int index) {
+        return new Refusal(LIMIT_BOUNDS.get(limit.name()).contains(bound) ? limit.name()
+                : limit.name() + " at the bound " + bound, index, null, false);
     }
 
     /** The constant's name, which a port gives as its option's name in its own casing: the case's, in upper case. */
@@ -519,6 +600,11 @@ class HubVectorsTest {
                 int offsetSeconds, boolean unknownOffset) {
             return HubVectorsTest.constraint(constraint);
         }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound, int index) {
+            return HubVectorsTest.limit(limit, bound, index);
+        }
     };
     private static final DateTimeRefusal<Object> DATE_TIME_REFUSAL = new DateTimeRefusal<>() {
         @Override
@@ -532,6 +618,11 @@ class HubVectorsTest {
                 int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
             return HubVectorsTest.constraint(constraint);
         }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound, int index) {
+            return HubVectorsTest.limit(limit, bound, index);
+        }
     };
     private static final DurationRefusal<Object> DURATION_REFUSAL = new DurationRefusal<>() {
         @Override
@@ -541,7 +632,7 @@ class HubVectorsTest {
 
         @Override
         public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
-                int limit) {
+                int bound) {
             return HubVectorsTest.constraint(constraint);
         }
 
@@ -549,6 +640,11 @@ class HubVectorsTest {
         public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
             return HubVectorsTest.constraint(constraint);
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound, int index) {
+            return HubVectorsTest.limit(limit, bound, index);
         }
     };
     private static final PeriodRefusal<Object> PERIOD_REFUSAL = new PeriodRefusal<>() {
@@ -559,7 +655,7 @@ class HubVectorsTest {
 
         @Override
         public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
-                int limit) {
+                int bound) {
             return HubVectorsTest.constraint(constraint);
         }
 
@@ -567,6 +663,11 @@ class HubVectorsTest {
         public Object constraint(CharSequence text, int from, int to, PeriodParser<?> parser,
                 PeriodConstraintException.Constraint constraint, int months) {
             return HubVectorsTest.constraint(constraint);
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound, int index) {
+            return HubVectorsTest.limit(limit, bound, index);
         }
     };
 

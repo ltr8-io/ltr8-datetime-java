@@ -10,20 +10,19 @@ package io.ltr8.datetime;
  *
  * <p><b>The order a text is judged in</b>, which decides the reason where text breaks two rules: first its form, from
  * the left, so that text out of form is refused for the first character out of place, or for ending early, or for
- * continuing after the form is complete, whatever its fields hold; then the length of the fraction; then each
- * field's range from the left, in the order the reasons are declared.
+ * continuing after the form is complete, whatever its fields hold; then the length of the fraction, a limit
+ * ({@link DateTimeLimitException}); then each field's range from the left, in the order the reasons are declared.
  *
  * <p>An index counts from the start of the sequence given, so where a range of it was read the index is into the
  * caller's own buffer. Every character of the text before it is ASCII, so its offset into the text is the same
  * counted in UTF-16 units, in code points or in UTF-8 octets.
  */
-public final class DateTimeSyntaxException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class DateTimeSyntaxException extends DateTimeParserException {
 
     /**
-     * What was wrong with the text, with the index each reports, in the order they are judged. A
-     * minor version may add a reason; a caller that matches every reason keeps a default arm.
+     * What was wrong with the text, with the index each reports, in the order they are judged. A minor version may add
+     * a reason; a caller that matches every reason keeps a default arm. A new kind of refusal is a change a caller
+     * sees too (see {@link DateTimeParserException}).
      */
     public enum Reason {
 
@@ -47,12 +46,6 @@ public final class DateTimeSyntaxException extends IllegalArgumentException {
 
         /** A character after the form is complete; the index is that character. */
         TRAILING,
-
-        /**
-         * A fraction of more than nine digits, which RFC 3339 admits and a nanosecond, the finest resolution
-         * {@code java.time} holds, does not; refused whatever the digits are. The index is the tenth digit.
-         */
-        FRACTION_LENGTH,
 
         /** A month of {@code 00} or above {@code 12}; the index is its first digit. */
         MONTH,

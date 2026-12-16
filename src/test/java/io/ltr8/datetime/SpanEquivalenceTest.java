@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import io.ltr8.datetime.RegexSpanReads.Refusal;
+import io.ltr8.datetime.SpanLimitException.Limit;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 import java.time.Duration;
 import java.time.Period;
@@ -22,17 +23,17 @@ import org.junit.jupiter.api.Test;
  * Every verdict of {@link RegexSpanReads} but one ({@code bareT}) is this library's: a text it accepts is accepted
  * with an equal value, and a text it refuses is refused for a reason of the same kind -- its regular expression's
  * refusal for one of the form, its check for a component for {@link Reason#EMPTY}, its digit count for
- * {@link Reason#FRACTION_LENGTH}, its ceiling for {@link Reason#MAGNITUDE}, and the {@code int} its months were
- * narrowed to for {@link Reason#MONTHS_RANGE}. Every value accepted is also written by {@code text}, and read back to
+ * {@link Limit#FRACTION_LENGTH}, its ceiling for {@link Limit#MAGNITUDE}, and the {@code int} its months were
+ * narrowed to for {@link Limit#MONTHS_RANGE}. Every value accepted is also written by {@code text}, and read back to
  * an equal value.
  */
 class SpanEquivalenceTest {
 
-    private static final Set<Reason> FORM = EnumSet.of(Reason.DIGIT, Reason.DESIGNATOR, Reason.COMPONENT,
+    private static final Set<Enum<?>> FORM = Set.of(Reason.DIGIT, Reason.DESIGNATOR, Reason.COMPONENT,
             Reason.ORDER, Reason.END, Reason.TRAILING);
-    private static final Map<Refusal, Set<Reason>> KIND = Map.of(Refusal.SHAPE, FORM, Refusal.NO_COMPONENT,
-            EnumSet.of(Reason.EMPTY), Refusal.PRECISION, EnumSet.of(Reason.FRACTION_LENGTH), Refusal.CEILING,
-            EnumSet.of(Reason.MAGNITUDE), Refusal.INT_RANGE, EnumSet.of(Reason.MONTHS_RANGE));
+    private static final Map<Refusal, Set<Enum<?>>> KIND = Map.of(Refusal.SHAPE, FORM, Refusal.NO_COMPONENT,
+            Set.of(Reason.EMPTY), Refusal.PRECISION, Set.of(Limit.FRACTION_LENGTH), Refusal.CEILING,
+            Set.of(Limit.MAGNITUDE), Refusal.INT_RANGE, Set.of(Limit.MONTHS_RANGE));
     private static final Pattern BARE_T = Pattern.compile("-?P\\d+DT");
 
     static final String[] TABLE = {"P", "PT", "-P", "-PT", "", "-", "--P1D", "+P1D", "P1D", "P0D", "-P0D", "PT0S",
@@ -152,7 +153,7 @@ class SpanEquivalenceTest {
 
     /** How many of the two spans accepted the text. */
     static int agree(String text) {
-        // The oracle has no limit on a text's length, so a text past the default is read under the greatest.
+        // The oracle has no bound on a text's length, so a text past the default is read under the greatest.
         boolean wide = text.length() > 64;
         DurationParser<Duration> durations = wide ? LONG_DURATIONS : Durations.parser().build();
         PeriodParser<Period> periods = wide ? LONG_PERIODS : Periods.parser().build();
@@ -170,9 +171,9 @@ class SpanEquivalenceTest {
      * Appendix A's {@code dur-time} refuses, so the library ends the form there, whatever the day's magnitude.
      */
     private static int bareT(String text) {
-        SpanSyntaxException thrown = refusal(text, Durations::parse);
-        assertEquals(Reason.END, thrown.reason(), thrown::getMessage);
-        assertEquals(text.length(), thrown.index(), thrown::getMessage);
+        Refused thrown = refusal(text, Durations::parse);
+        assertEquals(Reason.END, thrown.why(), thrown.message());
+        assertEquals(text.length(), thrown.index(), thrown.message());
         assertFalse(Durations.isValid(text), text);
         assertTrue(Durations.tryParse(text).isEmpty(), text);
         return 0;
@@ -184,10 +185,10 @@ class SpanEquivalenceTest {
         try {
             expected = oracle.apply(text);
         } catch (RegexSpanReads.Refused refused) {
-            SpanSyntaxException thrown = refusal(text, parse);
-            assertTrue(KIND.get(refused.refusal).contains(thrown.reason()), () -> refused.refusal + " "
-                    + thrown.reason() + " " + thrown.getMessage());
-            assertTrue(thrown.index() >= 0 && thrown.index() <= text.length(), thrown::getMessage);
+            Refused thrown = refusal(text, parse);
+            assertTrue(KIND.get(refused.refusal).contains(thrown.why()), () -> refused.refusal + " "
+                    + thrown.why() + " " + thrown.message());
+            assertTrue(thrown.index() >= 0 && thrown.index() <= text.length(), thrown.message());
             assertFalse(isValid.apply(text), text);
             assertTrue(tryParse.apply(text).isEmpty(), text);
             return 0;
@@ -195,7 +196,7 @@ class SpanEquivalenceTest {
         T value;
         try {
             value = parse.apply(text);
-        } catch (SpanSyntaxException e) {
+        } catch (SpanParserException e) {
             throw new AssertionError("refused, and the oracle accepts: " + text + ": " + e.getMessage(), e);
         }
         assertEquals(expected, value, text);
@@ -204,11 +205,17 @@ class SpanEquivalenceTest {
         return 1;
     }
 
-    private static SpanSyntaxException refusal(String text, Function<String, ?> parse) {
+    /** A syntax refusal's reason or a limit's, its index and its message. */
+    private record Refused(Enum<?> why, int index, String message) {
+    }
+
+    private static Refused refusal(String text, Function<String, ?> parse) {
         try {
             parse.apply(text);
         } catch (SpanSyntaxException thrown) {
-            return thrown;
+            return new Refused(thrown.reason(), thrown.index(), thrown.getMessage());
+        } catch (SpanLimitException thrown) {
+            return new Refused(thrown.limit(), thrown.index(), thrown.getMessage());
         }
         return fail("accepted, and the oracle refuses: " + text);
     }

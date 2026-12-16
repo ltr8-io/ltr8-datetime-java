@@ -24,14 +24,14 @@ import java.util.Optional;
  * RFC 3339's {@code dur-time} and XML Schema's production [13] refuse it ({@link SpanSyntaxException.Reason#END}).
  *
  * <p><b>The magnitude is at most 2<sup>63</sup> - 1 nanoseconds</b>, about 292 years, either side of zero, and a
- * text naming a longer span is refused ({@link SpanSyntaxException.Reason#MAGNITUDE}): that is this library's range,
+ * text naming a longer span is refused ({@link SpanLimitException.Limit#MAGNITUDE}): that is this library's limit,
  * a signed 64-bit count of nanoseconds, which every common host holds, and a range that depends on which host read
  * the text is not a range. Stated as a magnitude, so that negating a duration read is one that reads. A fraction
- * finer than a nanosecond is refused whatever its digits ({@link SpanSyntaxException.Reason#FRACTION_LENGTH}), not
- * rounded.
+ * finer than a nanosecond is refused whatever its digits ({@link SpanLimitException.Limit#FRACTION_LENGTH}), not
+ * rounded. No option moves either limit.
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
- * {@link DurationConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another,
+ * {@link DurationConstraintException}: the bound is this library's, and {@link #parser()} makes a parser of another,
  * 512 at most. A duration is written whatever its length.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
@@ -54,7 +54,9 @@ public final class Durations {
      *
      * @param text the text to read; not null
      * @return the duration the text names
-     * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
+     * @throws SpanSyntaxException if the text is not of the form
+     * @throws SpanLimitException if the text names a duration past the magnitude, or a fraction finer than a
+     *         nanosecond
      * @throws DurationConstraintException if the text is longer than 64 code points
      * @throws NullPointerException if {@code text} is null
      */
@@ -66,7 +68,9 @@ public final class Durations {
      * Reads a duration from the text {@code text} holds over {@code [from, to)}, as {@link #parse(CharSequence)}
      * reads a whole text. A refusal's {@link SpanSyntaxException#index()} is into {@code text}, not into the range.
      *
-     * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
+     * @throws SpanSyntaxException if the text is not of the form
+     * @throws SpanLimitException if the text names a duration past the magnitude, or a fraction finer than a
+     *         nanosecond
      * @throws DurationConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
@@ -109,7 +113,9 @@ public final class Durations {
      * Reads a duration from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
      * {@link DurationParser#parse(byte[], int, int)} of {@link DurationParser#ANY}.
      *
-     * @throws SpanSyntaxException if the text is not of the form, or names a duration past the magnitude
+     * @throws SpanSyntaxException if the text is not of the form
+     * @throws SpanLimitException if the text names a duration past the magnitude, or a fraction finer than a
+     *         nanosecond
      * @throws DurationConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null

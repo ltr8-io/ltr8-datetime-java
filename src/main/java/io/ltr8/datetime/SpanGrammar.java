@@ -1,14 +1,15 @@
 package io.ltr8.datetime;
 
+import io.ltr8.datetime.SpanLimitException.Limit;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 
 /**
  * The one scanner behind every form of {@link Durations} and {@link Periods}, over a {@link CharSequence} or octets
- * ({@link Input}). A scan answers a {@code long}: the span's magnitude where the text is one, its sign the text's,
- * and otherwise a refusal packed by {@link #refusal}, negative, so that it builds nothing. The form is walked once
- * from the left, each component added to the sum as it is passed, and what the walk found is judged after it in the
- * order {@link SpanSyntaxException} states. The sum is exact in a {@code long}: a component that would take it past
- * the span's range leaves it {@link #PAST}, never wrapped.
+ * ({@link Input}). A scan answers a {@code long}: the span's magnitude where the text is one, its sign the text's, and
+ * otherwise a refusal packed by {@link #refusal}, of a reason or a limit, negative, so that it builds nothing. The form is
+ * walked once from the left, each component added to the sum as it is passed, and what the walk found is judged after it in
+ * the order {@link SpanSyntaxException} states. The sum is exact in a {@code long}: a component that would take it past the
+ * span's range leaves it {@link #PAST}, never wrapped.
  */
 final class SpanGrammar {
 
@@ -41,6 +42,9 @@ final class SpanGrammar {
     private static final int MONTH = 12;
 
     private static final Reason[] REASONS = Reason.values();
+    private static final Limit[] LIMITS = Limit.values();
+    /** The bit of a refusal's code that makes it a limit's, above every reason's ordinal. */
+    private static final int LIMIT = 0x10;
 
     private SpanGrammar() {
     }
@@ -144,10 +148,10 @@ final class SpanGrammar {
             return refusal(Reason.EMPTY, to, NONE);
         }
         if (fraction >= 0 && fraction + NANO_DIGITS < to && isDigit(Input.charAt(text, fraction + NANO_DIGITS))) {
-            return refusal(Reason.FRACTION_LENGTH, fraction + NANO_DIGITS, NONE);
+            return refusal(Limit.FRACTION_LENGTH, fraction + NANO_DIGITS);
         }
         if (sum == PAST) {
-            return refusal(Reason.MAGNITUDE, pastAt, NONE);
+            return refusal(Limit.MAGNITUDE, pastAt);
         }
         return sum;
     }
@@ -203,7 +207,7 @@ final class SpanGrammar {
             return refusal(Reason.EMPTY, to, NONE);
         }
         if (sum == PAST) {
-            return refusal(Reason.MONTHS_RANGE, pastAt, NONE);
+            return refusal(Limit.MONTHS_RANGE, pastAt);
         }
         return sum;
     }
@@ -260,8 +264,32 @@ final class SpanGrammar {
         return ~((long) index << 9 | expected << 5 | reason.ordinal());
     }
 
+    private static long refusal(Limit limit, int index) {
+        return ~((long) index << 9 | LIMIT | limit.ordinal());
+    }
+
+    static boolean isLimit(long refusal) {
+        return (~refusal & LIMIT) != 0;
+    }
+
     static Reason reason(long refusal) {
         return REASONS[(int) (~refusal & 0x1F)];
+    }
+
+    static Limit limit(long refusal) {
+        return LIMITS[(int) (~refusal & 0xF)];
+    }
+
+    /**
+     * The figure of {@code limit} that the span over {@code [from, to)} passed, which {@link SpanLimitException#bound()}
+     * answers: a period's range ends one further below zero than above it.
+     */
+    static long bound(Object text, int from, int to, Limit limit) {
+        return switch (limit) {
+            case FRACTION_LENGTH -> NANO_DIGITS;
+            case MAGNITUDE -> LONGEST_NANOS;
+            case MONTHS_RANGE -> negative(text, from, to) ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+        };
     }
 
     static int index(long refusal) {
@@ -287,11 +315,6 @@ final class SpanGrammar {
                     ? "a duration's designators are W or D, then T, then H, M and S"
                     : "a period's designators are Y, then M") + ", each at most once";
             case EMPTY -> "expected a component at index " + index + ", where the text ends";
-            case FRACTION_LENGTH -> "the fraction has a tenth digit at index " + index + ", finer than a nanosecond";
-            case MAGNITUDE -> "the component at index " + index + " takes the magnitude past 9223372036.854775807 "
-                    + "seconds, 2^63 - 1 nanoseconds";
-            case MONTHS_RANGE -> "the component at index " + index + " takes the number of months outside "
-                    + "-2147483648 to 2147483647";
         };
     }
 }

@@ -217,7 +217,7 @@ public final class DateParser<T> {
         return key(date.getYear(), date.getMonthValue(), date.getDayOfMonth());
     }
 
-    LocalDate limit(Constraint constraint) {
+    LocalDate bound(Constraint constraint) {
         return switch (constraint) {
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;

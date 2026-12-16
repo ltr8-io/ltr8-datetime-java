@@ -37,13 +37,15 @@ than by `java.time`'s parsers, which take ISO 8601's wider forms, a signed or fi
 which is required; a date-time is the two joined by `T` or `t`, never a space. A field out of its range, month 13 or
 the 30th of February, is refused with the rest, by a `DateTimeSyntaxException` that names a reason and the index of
 the first character out of place.
-A minor version may add a reason; a caller that matches every reason keeps a default arm.
+A minor version may add a reason; a caller that matches every reason keeps a default arm. A new kind of refusal is a
+change a caller sees too ([Refusals](#refusals)).
 
-What lies outside the library's range is refused, never approximated, each with a reason of its own:
+What lies outside the library's range is refused, never approximated:
 
-- **A leap second**, second `60`: a time of day lies on `[00:00:00, 24:00:00)`, which a 61st second is not on.
-  `LocalTime` holds the same range.
-- **A fraction finer than a nanosecond**, more than nine digits, whatever the digits are: refused, not rounded.
+- **A leap second**, second `60`, with a reason of its own: a time of day lies on `[00:00:00, 24:00:00)`, which a
+  61st second is not on. `LocalTime` holds the same range.
+- **A fraction finer than a nanosecond**, more than nine digits, whatever the digits are: refused, not rounded, for a
+  [limit](#refusals), `FRACTION_LENGTH`, by a `DateTimeLimitException`.
 
 **An offset is kept as written to `-18:00` and `+18:00`, the range `ZoneOffset` holds.** RFC 3339 admits any offset
 to `±23:59`; one beyond eighteen hours is read to the same instant at UTC, losing only its spelling:
@@ -57,25 +59,69 @@ number of seconds:
   standing alone, or a day `nD` and a time part `T` with `nH`, `nM` and `nS` in that order, any of them left out
   but a `T` followed by at least one; only the seconds carry a fraction. `P1M` is refused: a minute is `PT1M`, and a
   month is a period. `P1DT` is refused, as RFC 3339's `dur-time` and XML Schema's production [13] refuse it. Its
-  magnitude is at most 2<sup>63</sup> - 1 nanoseconds, about 292 years: the library's range, whatever the host holds.
+  magnitude is at most 2<sup>63</sup> - 1 nanoseconds, about 292 years: the library's limit, whatever the host holds.
 - **A period** is `yearMonthDuration`'s cut (§3.4.26), a signed number of months: `-`, `P`, then `nY`, `nM` or both,
-  with no fraction. Its months lie within 32 bits, `-2147483648` to `2147483647`, the library's range. A week, a day
+  with no fraction. Its months lie within 32 bits, `-2147483648` to `2147483647`, the library's limit. A week, a day
   and a time part are refused.
 
 `Durations` and `Periods` state each form exactly against RFC 3339 and XML Schema. A span's refusal is a
-`SpanSyntaxException`, with a reason and an index.
+`SpanSyntaxException`, with a reason and an index, or, past the magnitude, the months or a fraction's nine digits, a
+`SpanLimitException`.
 
-A duration or a period of more than 64 code points is refused for its length, unless the caller sets another limit:
-[below](#the-limit-on-a-spans-length).
+A duration or a period of more than 64 code points is refused for its length, unless the caller sets another bound:
+[below](#the-bound-on-a-spans-length).
 
-**A refusal holds nothing of the text, and is safe to log**: no character of it, and no field or value read from it.
-A syntax refusal's message states what was wrong and the index, counted in the caller's own text, as `expected a
-digit at index 9` or `the month at index 5 is outside 01 to 12`. A constraint refusal's states the option and its
-value, the parser's own, as `the date is before min 2026-01-01`, and a writer's what the form cannot spell, not the
-value. A refusal has no cause. A caller that wants to show its text quotes it itself, with ltr8-unicode-units'
+**A refusal holds nothing of the text, and is safe to log**: no character of it, and no field or value read from it. A syntax
+refusal's message states what was wrong and the index, counted in the caller's own text, as `expected a digit at index 9` or
+`the month at index 5 is outside 01 to 12`. A constraint refusal's states the option and its value, the parser's own, as `the
+date is before min 2026-01-01`; a limit's states the limit's figure and the index; and a writer's what the form cannot spell,
+not the value. A refusal has no cause. A caller that wants to show its text quotes it itself, with ltr8-unicode-units'
 `io.ltr8.unicode.units.Quote`.
 
-## The limit on a span's length
+## Refusals
+
+Each family of reads has one base a caller catches: `DateTimeParserException` over a date's, a time's and a
+date-time's refusals, and `SpanParserException` over a duration's and a period's. Each is sealed, extends
+`IllegalArgumentException`, and permits three kinds, told apart by what the receiver must do:
+
+| Kind | The receiver | Date, time, date-time | Duration, period |
+|---|---|---|---|
+| syntax | changes the text | `DateTimeSyntaxException` | `SpanSyntaxException` |
+| constraint | moves an option of the parser | `DateConstraintException`, `TimeConstraintException`, `DateTimeConstraintException` | `DurationConstraintException`, `PeriodConstraintException` |
+| limit | stores the value another way, or reads it with another reader: no option moves a limit | `DateTimeLimitException` | `SpanLimitException` |
+
+A caller catches the base and switches over it with no `default`, which the compiler checks covers every kind:
+
+```java
+try {
+    return Durations.parse(text);
+} catch (SpanParserException refused) {
+    throw switch (refused) {
+        case SpanSyntaxException e -> new BadInput(e.reason() + " at " + e.index());
+        case DurationConstraintException e -> new BadInput(e.constraint() + ", bound " + e.bound());
+        case PeriodConstraintException e -> new BadInput(e.constraint() + ", bound " + e.bound());
+        case SpanLimitException e -> new TooLarge(e.limit() + " " + e.bound() + " at " + e.index());
+    };
+}
+```
+
+A minor version may add a reason, a constraint or a limit, and a caller that matches every one keeps a default arm. A
+new kind, a new permitted subclass of a base, is a change a caller sees: it breaks a switch with no `default`. A
+writer's refusal, `DateTimeTextException` or `SpanTextException`, is none of them. Refusals are not meant to be
+serialized; no serialized form is kept between versions.
+
+The limits are the library's own, the same in every port, and each is judged after the form and before the fields'
+ranges or the options. A limit refusal carries its `limit()`, its figure as `bound()` and its `index()`:
+
+| Limit | Of | What it counts | `bound()` | `index()` |
+|---|---|---|---|---|
+| `FRACTION_LENGTH` | a time, a date-time, a duration | the digits of a fraction of a second, a nanosecond's nine | 9 | the tenth digit |
+| `MAGNITUDE` | a duration | its magnitude in nanoseconds, a signed 64-bit count | 9223372036854775807, 2<sup>63</sup> - 1 | the first digit of the component that takes it past |
+| `MONTHS_RANGE` | a period | its months, a signed 32-bit count | 2147483647, or -2147483648 for a negative period | the first digit of the component that takes it past |
+
+`DateTimeLimitException.bound()` is an `int`, and `SpanLimitException.bound()` a `long`, to hold the magnitude.
+
+## The bound on a span's length
 
 A span may be written with any number of leading zeros, so every read of one holds its text to a maximum length:
 
@@ -84,21 +130,23 @@ A span may be written with any number of leading zeros, so every read of one hol
 | a duration, by every read of `Durations` and `DurationParser` | 64 | 512 | code points of the text |
 | a period, by every read of `Periods` and `PeriodParser` | 64 | 512 | code points of the text |
 
-The limit is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
+The bound is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
 zero included, or of the range where one is read. Every span is ASCII, a character a code point. A character beyond
 ASCII, of which no span has any, is one, a surrogate pair one and a lone surrogate one. Octets count one a character of
 their UTF-8 and one a maximal subpart of an ill-formed sequence, the U+FFFD a decoder puts in its place: `E2 82`, a
 character cut short, is one. A date, a time and a date-time take no such option: their forms end at 10, 24 and 35
 characters.
 
-A text past its limit is refused for that, whatever else is wrong with it. A limit of `n` code points admits at most `2n`
+A text past its bound is refused for that, whatever else is wrong with it. A bound of `n` code points admits at most `2n`
 UTF-16 units or `4n` octets. A text of more than those is refused with none read, one of at most `n` is not counted, and
 one between is read only until what is left can change nothing: at most `2n` units or `4n` octets, so the cost does not
 grow with the text. The refusal
 is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
-`MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, and its message states the limit, as `the text is
-longer than maxLength, 64 code points`.
-A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
+`MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, its `bound()` is the figure, and its message states
+it, as `the text is longer than maxLength, 64 code points`. A text over a `maxLength` of 512, the most it may be set to,
+can be moved no further: its receiver tells so by `bound()`.
+A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new kind of refusal
+is a change a caller sees too ([Refusals](#refusals)).
 
 **To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
 catch the one exception or the other, or build a parser reading a `DurationRefusal` or a `PeriodRefusal`
@@ -111,9 +159,9 @@ DurationParser<Duration> longer = Durations.parser().maxLength(128).build();
 longer.parse("PT" + "0".repeat(80) + "90M");                             // 90 minutes, which Durations.parse refuses
 ```
 
-The options are `maxLength`, from 1 to the greatest limit of the table, and `minLength`, which is 0 unless it is set. Any
+The options are `maxLength`, from 1 to the greatest bound of the table, and `minLength`, which is 0 unless it is set. Any
 other `maxLength`, a negative `minLength`, or one greater than `maxLength` is refused by `build()` with an
-`IllegalArgumentException`. There is no way to say no limit: a text longer than 512 code points takes a parser of the
+`IllegalArgumentException`. There is no way to say no bound: a text longer than 512 code points takes a parser of the
 caller's own. **A value is written whatever its length**, and no value a caller holds is refused by `violation` for one.
 
 ## What it writes, and what it refuses
@@ -158,17 +206,19 @@ millis.isValid("10:15:30.0001Z");                                        // fals
 threads where its two functions are, as the library's own are. A builder refuses options that contradict each other or
 are out of range: both forms of one side, a lower bound above the upper or equal to it where either is exclusive, a step
 not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, a
-period's with days, and [lengths](#the-limit-on-a-spans-length) that admit nothing. It does not look for a value the
+period's with days, and [lengths](#the-bound-on-a-spans-length) that admit nothing. It does not look for a value the
 options admit: a period's `min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which refuses every
 period.
 
 A caller that builds its own value, or answers a refusal without an exception, builds a parser with two functions:
 `reading(value, refusal)` on the builder, after any options. The value function receives the fields as primitives, and
-the refusal the reason and index, or the option broken and the fields. A refusal has a method for each kind, `syntax`
-and `constraint`, and a duration's and a period's a third, `length`, told the option and its limit; none has a
-default, since every one may be called, a span's `length` by every parser. `DateRefusal.of(syntax, constraint)` and its
-siblings make one of a lambda for each, and a kind the caller does not answer itself is passed on to `throwing()`'s,
-as `DateRefusal.<Day>throwing()::constraint`.
+the refusal the reason and index, or the option broken and the fields, or the limit, its bound and the index. A
+refusal has a method for each kind, `syntax` and `constraint`; a time's, a date-time's, a duration's and a period's a
+`limit`, told the limit, its bound and the index; and a duration's and a period's a `length`, told the option and its
+bound. None has a default, since every one may be called, a span's `length` by every parser.
+`DateRefusal.of(syntax, constraint)`, `TimeRefusal.of(syntax, constraint, limit)`,
+`DurationRefusal.of(syntax, length, constraint, limit)` and their siblings make one of a lambda for each, and a kind the
+caller does not answer itself is passed on to `throwing()`'s, as `DateRefusal.<Day>throwing()::constraint`.
 
 `reading` returns a new builder of the options given so far, `DateParser.Builder<Day>` from a
 `DateParser.Builder<LocalDate>`, and leaves the one it is called on as it was. Without it, a parser makes the
@@ -203,6 +253,10 @@ DateTimeParser<Boolean> valid = DateTimes.parser().reading(
             return Boolean.FALSE;
         }, (text, from, to, parser, constraint, year, month, day, hour, minute, second, nano, offset, unknown) -> {
             why.code = constraint;
+            return Boolean.FALSE;
+        }, (text, from, to, limit, bound, index) -> {
+            why.code = limit;
+            why.index = index;
             return Boolean.FALSE;
         })).build();
 valid.parse("2026-01-31T24:15:30Z");                                     // false: HOUR, at index 11
@@ -268,7 +322,10 @@ figure in its row.
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
 | the same parser, `.tryParse` | `Optional` of what the value function returns | 16: the `Optional` | | 0 |
 | a validating parser, `Boolean.TRUE` and a refusal that records why | `Boolean` | 0 | | 0 |
-| a duration or a period past the limit on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
+| a duration or a period past the bound on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
+| a time or a date-time past a limit, by `parse`: a fraction of ten digits | | | 2,968 | 0 |
+| a duration past its magnitude, `P106752D`, by `parse` | | | 2,944 | 0 |
+| a period past its months, `P2147483648M`, by `parse` | | | 2,952 | 0 |
 | `writeText` of any format | the index after it | 0 | | |
 
 **A time or a date-time allocates more for some offsets.** An offset of a whole number of quarter hours, as the

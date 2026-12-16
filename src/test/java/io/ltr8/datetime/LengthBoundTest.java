@@ -20,11 +20,11 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * The limits on a span's text: what is counted, that they come before every other refusal, that no more of a text is
- * read than tells, the options that set them, and that the README states them. The suite holds texts at the limits and
+ * The bounds on a span's text: what is counted, that they come before every other refusal, that no more of a text is
+ * read than tells, the options that set them, and that the README states them. The suite holds texts at the bounds and
  * past them; what no case states is here.
  */
-class LengthLimitTest {
+class LengthBoundTest {
 
     private static final DurationParser<Duration> LONG_DURATIONS = Durations.parser().maxLength(512).build();
     private static final PeriodParser<Period> LONG_PERIODS = Periods.parser().maxLength(512).build();
@@ -34,6 +34,8 @@ class LengthLimitTest {
             return "read " + parse.get();
         } catch (SpanSyntaxException e) {
             return e.reason() + " " + (e.index() - from);
+        } catch (SpanLimitException e) {
+            return e.limit() + " " + (e.index() - from);
         } catch (DurationConstraintException e) {
             return e.constraint().name();
         } catch (PeriodConstraintException e) {
@@ -115,13 +117,13 @@ class LengthLimitTest {
 
         @Override
         public CharSequence subSequence(int start, int end) {
-            throw new AssertionError("a text past the limit was copied");
+            throw new AssertionError("a text past the bound was copied");
         }
     }
 
-    /** Two units are at least one code point, so a text of more than twice the limit is past it, read or not. */
+    /** Two units are at least one code point, so a text of more than twice the bound is past it, read or not. */
     @Test
-    void noCharacterIsReadOfATextOfMoreThanTwiceTheLimitInUnits() {
+    void noCharacterIsReadOfATextOfMoreThanTwiceTheBoundInUnits() {
         for (int length : new int[] {129, 1 << 20, Integer.MAX_VALUE}) {
             for (String repeated : new String[] {"0", " ", "\uD800", "\uD83D\uDE00"}) {
                 Watched text = new Watched(length, repeated);
@@ -134,9 +136,9 @@ class LengthLimitTest {
         }
     }
 
-    /** A unit is at most one code point, so a text of up to the limit in units is not counted: the scan alone reads. */
+    /** A unit is at most one code point, so a text of up to the bound in units is not counted: the scan alone reads. */
     @Test
-    void aTextOfUpToItsLimitInUnitsIsNotCounted() {
+    void aTextOfUpToItsBoundInUnitsIsNotCounted() {
         long[] read = new long[4];
         for (int i = 0; i < 4; i++) {
             Watched text = new Watched(62 + i, "0");
@@ -150,9 +152,9 @@ class LengthLimitTest {
     }
 
     /**
-     * Between the limit and twice it, a text is read only until what is left can change nothing. Of 100 units at a
-     * limit of 64, 36 pairs would bring it to the limit: after 29 units of no pair, the 71 left hold too few, and the
-     * text is refused; of pairs, the bound reads the 73 units that hold the 36, and the text is then scanned.
+     * Between the bound and twice it, a text is read only until what is left can change nothing. Of 100 units at a
+     * bound of 64, 36 pairs would bring it to the bound: after 29 units of no pair, the 71 left hold too few, and the
+     * text is refused; of pairs, the count reads the 73 units that hold the 36, and the text is then scanned.
      */
     @Test
     void aTextIsCountedNoFurtherThanTells() {
@@ -191,7 +193,7 @@ class LengthLimitTest {
     }
 
     @Test
-    void aRefusalStatesTheLimitInForceAndNothingOfTheText() {
+    void aRefusalStatesTheBoundInForceAndNothingOfTheText() {
         DurationParser<Duration> durations = Durations.parser().minLength(5).maxLength(6).build();
         assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M")).getMessage());
@@ -208,6 +210,29 @@ class LengthLimitTest {
         assertEquals(message, assertThrows(DurationConstraintException.class, () -> Durations.parse(longer))
                 .getMessage());
         assertEquals(message, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longer)).getMessage());
+    }
+
+    /** A length refusal carries its figure as data, through the throwing refusal and a caller's own; a value's none. */
+    @Test
+    void aLengthRefusalCarriesItsBoundAndARefusalOfTheValueNone() {
+        String longest = "P" + "0".repeat(511) + "1D";
+        assertEquals(512, assertThrows(DurationConstraintException.class,
+                () -> Durations.parser().maxLength(512).build().parse(longest)).bound());
+        assertEquals(64, assertThrows(DurationConstraintException.class, () -> Durations.parse(longest)).bound());
+        assertEquals(64, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longest)).bound());
+        assertEquals(5, assertThrows(DurationConstraintException.class,
+                () -> Durations.parser().minLength(5).build().parse("P1D")).bound());
+        assertEquals(5, assertThrows(PeriodConstraintException.class,
+                () -> Periods.parser().minLength(5).build().parse("P1Y")).bound());
+        assertEquals(-1, assertThrows(DurationConstraintException.class,
+                () -> Durations.parser().multipleOf(Duration.ofMinutes(15)).build().parse("PT10M")).bound());
+        assertEquals(-1, assertThrows(DurationConstraintException.class,
+                () -> Durations.parser().fractionDigits(0).build().parse("PT0.5S")).bound());
+        assertEquals(-1, assertThrows(PeriodConstraintException.class,
+                () -> Periods.parser().max(Period.ofYears(1)).build().parse("P2Y")).bound());
+        byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
+        assertEquals(5, assertThrows(PeriodConstraintException.class,
+                () -> Periods.parser().minLength(5).build().parse(octets, 1, 4)).bound());
     }
 
     @Test
@@ -246,7 +271,7 @@ class LengthLimitTest {
 
     /** No value's text is past the default, and a length is no option a value breaks. */
     @Test
-    void aValueIsWrittenWhateverALimitSays() {
+    void aValueIsWrittenWhateverABoundSays() {
         DurationParser<Duration> durations = Durations.parser().maxLength(1).build();
         assertEquals(Optional.empty(), durations.violation(Durations.LONGEST));
         assertEquals(Optional.empty(), Periods.parser().maxLength(1).build().violation(Periods.of(18)));
@@ -255,22 +280,22 @@ class LengthLimitTest {
     }
 
     @Test
-    void theReadmeStatesTheLimits() throws IOException {
+    void theReadmeStatesTheBounds() throws IOException {
         String readme = Files.readString(Path.of("README.md"));
         List<String[]> rows = readme.lines()
                 .dropWhile(line -> !line.startsWith("| What is read | Default `maxLength` | At most |")).skip(2)
                 .takeWhile(line -> line.startsWith("|")).map(row -> row.split("\\|")).toList();
         assertEquals(2, rows.size());
         for (int i = 0; i < 2; i++) {
-            int limit = number(rows.get(i)[2]);
+            int bound = number(rows.get(i)[2]);
             int most = number(rows.get(i)[3]);
             String unit = i == 0 ? "D" : "M";
-            String atLimit = "P" + "0".repeat(limit - 3) + "1" + unit;
+            String atBound = "P" + "0".repeat(bound - 3) + "1" + unit;
             String atMost = "P" + "0".repeat(most - 3) + "1" + unit;
-            assertEquals(i == 0, Durations.isValid(atLimit));
-            assertEquals(i == 1, Periods.isValid(atLimit));
-            assertEquals("MAX_LENGTH", answer(0, () -> Durations.parse(atLimit + "1")));
-            assertEquals("MAX_LENGTH", answer(0, () -> Periods.parse(atLimit + "1")));
+            assertEquals(i == 0, Durations.isValid(atBound));
+            assertEquals(i == 1, Periods.isValid(atBound));
+            assertEquals("MAX_LENGTH", answer(0, () -> Durations.parse(atBound + "1")));
+            assertEquals("MAX_LENGTH", answer(0, () -> Periods.parse(atBound + "1")));
             assertEquals(i == 0, Durations.parser().maxLength(most).build().isValid(atMost));
             assertEquals(i == 1, Periods.parser().maxLength(most).build().isValid(atMost));
             refused(0, most + 1);

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 import io.ltr8.datetime.RegexDateTimeReads.Refusal;
 import java.time.OffsetDateTime;
@@ -24,7 +25,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Every verdict of {@link RegexDateTimeReads} is this library's: a text it accepts is accepted with an equal value,
  * the offset as written included, and a text it refuses is refused for a reason of the same kind -- its regular
- * expression's refusal for one of the form, its digit count's for {@link Reason#FRACTION_LENGTH}, and
+ * expression's refusal for one of the form, its digit count's for {@link Limit#FRACTION_LENGTH}, and
  * {@code java.time}'s for a field out of range.
  *
  * <p>But one: an offset beyond {@code -18:00} to {@code +18:00}, which the oracle refuses and this library reads at
@@ -191,11 +192,11 @@ class EquivalenceTest {
         try {
             expected = beyond == 0 ? oracle.apply(text) : atUtc.apply(oracle.apply(offset.group(1) + "Z"), (long) beyond);
         } catch (RegexDateTimeReads.Refused refused) {
-            DateTimeSyntaxException thrown = refusal(text, parse);
-            Set<Reason> kind = refused.refusal == Refusal.SHAPE ? FORM : refused.refusal == Refusal.PRECISION
-                    ? EnumSet.of(Reason.FRACTION_LENGTH) : RANGE;
-            assertTrue(kind.contains(thrown.reason()), () -> refused.refusal + " " + thrown.getMessage());
-            assertTrue(thrown.index() >= 0 && thrown.index() <= text.length(), thrown::getMessage);
+            Refused thrown = refusal(text, parse);
+            Set<? extends Enum<?>> kind = refused.refusal == Refusal.SHAPE ? FORM : refused.refusal == Refusal.PRECISION
+                    ? Set.of(Limit.FRACTION_LENGTH) : RANGE;
+            assertTrue(kind.contains(thrown.why()), () -> refused.refusal + " " + thrown.message());
+            assertTrue(thrown.index() >= 0 && thrown.index() <= text.length(), thrown.message());
             assertFalse(isValid.apply(text), text);
             assertTrue(tryParse.apply(text).isEmpty(), text);
             return 0;
@@ -203,7 +204,7 @@ class EquivalenceTest {
         T value;
         try {
             value = parse.apply(text);
-        } catch (DateTimeSyntaxException e) {
+        } catch (DateTimeParserException e) {
             throw new AssertionError("refused, and the oracle accepts: " + text + ": " + e.getMessage(), e);
         }
         assertEquals(expected, value, text);
@@ -212,11 +213,17 @@ class EquivalenceTest {
         return beyond == 0 ? 0 : 1;
     }
 
-    private static DateTimeSyntaxException refusal(String text, Function<String, ?> parse) {
+    /** A syntax refusal's reason or a limit's, its index and its message. */
+    private record Refused(Enum<?> why, int index, String message) {
+    }
+
+    private static Refused refusal(String text, Function<String, ?> parse) {
         try {
             parse.apply(text);
         } catch (DateTimeSyntaxException thrown) {
-            return thrown;
+            return new Refused(thrown.reason(), thrown.index(), thrown.getMessage());
+        } catch (DateTimeLimitException thrown) {
+            return new Refused(thrown.limit(), thrown.index(), thrown.getMessage());
         }
         return fail("accepted, and the oracle refuses: " + text);
     }

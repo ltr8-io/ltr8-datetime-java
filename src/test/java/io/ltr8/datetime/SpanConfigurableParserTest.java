@@ -98,7 +98,7 @@ class SpanConfigurableParserTest {
     }
 
     @Test
-    void theRefusalNamesTheOptionAndTheLimit() {
+    void theRefusalNamesTheOptionAndTheBound() {
         DurationConstraintException duration = assertThrows(DurationConstraintException.class,
                 () -> Durations.parser().multipleOf(Duration.ofMinutes(15)).build().parse("PT20M"));
         assertEquals("the duration is not a multiple of multipleOf PT15M", duration.getMessage());
