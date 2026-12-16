@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * expression for the form, a check that a component is present, a count of the fraction's digits, the components
  * summed in {@link BigDecimal} and {@link BigInteger}, and the ceiling, then the options judged. It shares no code
  * with the library, which is what its agreement is worth. It reads a {@code T} with nothing after it, which the
- * library refuses, and has no limit on a text's length.
+ * library refuses, and has no bound on a text's length.
  */
 final class RegexSpanReads {
 

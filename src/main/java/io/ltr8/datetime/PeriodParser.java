@@ -1,6 +1,7 @@
 package io.ltr8.datetime;
 
 import io.ltr8.datetime.PeriodConstraintException.Constraint;
+import io.ltr8.datetime.SpanLimitException.Limit;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 import io.ltr8.unicode.units.CodePoints;
 import java.time.Period;
@@ -16,7 +17,7 @@ import java.util.Optional;
  * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in code points: a text of more
  * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A surrogate pair is one code point and
  * so is a lone surrogate; of octets, each character of their UTF-8 is one, and so is each maximal subpart of an
- * ill-formed sequence, the U+FFFD a decoder substitutes for it. A limit of {@code n} reads at most {@code 2n} UTF-16
+ * ill-formed sequence, the U+FFFD a decoder substitutes for it. A bound of {@code n} reads at most {@code 2n} UTF-16
  * units or {@code 4n} octets of a text, and none of one of at most {@code n} units or octets. A period is judged
  * against its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax},
  * then {@code multipleOf}. <b>Each compares the number of months</b>, {@link Period#toTotalMonths()}: {@code P1Y} and
@@ -100,6 +101,7 @@ public final class PeriodParser<T> {
      *
      * @throws SpanSyntaxException with the default refusal, if the text is not a period
      * @throws PeriodConstraintException with the default refusal, if an option refuses its length or the period it is
+     * @throws SpanLimitException with the default refusal, if the period passes a limit
      * @throws NullPointerException if {@code text} is null
      */
     public T parse(CharSequence text) {
@@ -230,9 +232,9 @@ public final class PeriodParser<T> {
 
     /** The view of the octets a refusal is handed is made only for one that is the caller's or throws. */
     private static <R> R refuseLength(PeriodRefusal<R> refusal, byte[] text, int from, int to, Constraint broken,
-            int limit) {
+            int bound) {
         return refusal instanceof Answer<R> answer ? answer.answer()
-                : refusal.length(Input.sequence(text), from, to, broken, limit);
+                : refusal.length(Input.sequence(text), from, to, broken, bound);
     }
 
     /**
@@ -242,8 +244,7 @@ public final class PeriodParser<T> {
     private <R> R judged(Object text, int from, int to, PeriodValue<R> value, PeriodRefusal<R> refusal) {
         long magnitude = SpanGrammar.period(text, from, to);
         if (magnitude < 0) {
-            return refusal instanceof Answer<R> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
-                    to, SpanGrammar.reason(magnitude), SpanGrammar.index(magnitude));
+            return refusal instanceof Answer<R> answer ? answer.answer() : refused(refusal, text, from, to, magnitude);
         }
         int months = (int) (SpanGrammar.negative(text, from, to) ? -magnitude : magnitude);
         Constraint broken = judge(months);
@@ -252,6 +253,17 @@ public final class PeriodParser<T> {
         }
         return refusal instanceof Answer<R> answer ? answer.answer()
                 : refusal.constraint(Input.sequence(text), from, to, this, broken, months);
+    }
+
+    /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
+    private static <R> R refused(PeriodRefusal<R> refusal, Object text, int from, int to, long scanned) {
+        int index = SpanGrammar.index(scanned);
+        if (SpanGrammar.isLimit(scanned)) {
+            Limit limit = SpanGrammar.limit(scanned);
+            return refusal.limit(Input.sequence(text), from, to, limit, SpanGrammar.bound(text, from, to, limit),
+                    index);
+        }
+        return refusal.syntax(Input.sequence(text), from, to, SpanGrammar.reason(scanned), index);
     }
 
     private Constraint judge(long months) {
@@ -270,14 +282,14 @@ public final class PeriodParser<T> {
         return Math.abs(months) % step != 0 ? Constraint.MULTIPLE_OF : null;
     }
 
-    Period limit(Constraint constraint) {
+    Period bound(Constraint constraint) {
         return switch (constraint) {
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
             case MULTIPLE_OF -> multipleOf;
-            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " refuses a text");
+            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 
@@ -290,13 +302,18 @@ public final class PeriodParser<T> {
         }
 
         @Override
-        public A length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+        public A length(CharSequence text, int from, int to, Constraint constraint, int bound) {
             return answer;
         }
 
         @Override
         public A constraint(CharSequence text, int from, int to, PeriodParser<?> parser, Constraint constraint,
                 int months) {
+            return answer;
+        }
+
+        @Override
+        public A limit(CharSequence text, int from, int to, Limit limit, long bound, int index) {
             return answer;
         }
     }

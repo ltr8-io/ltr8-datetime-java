@@ -1,9 +1,9 @@
 package io.ltr8.datetime;
 
 import io.ltr8.datetime.DurationConstraintException.Constraint;
+import io.ltr8.datetime.SpanLimitException.Limit;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 import io.ltr8.unicode.units.CodePoints;
-import java.io.Serializable;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,7 +17,7 @@ import java.util.OptionalInt;
  * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in code points: a text of more
  * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A surrogate pair is one code point and so
  * is a lone surrogate; of octets, each character of their UTF-8 is one, and so is each maximal subpart of an ill-formed
- * sequence, the U+FFFD a decoder substitutes for it. A limit of {@code n} reads at most {@code 2n} UTF-16 units or
+ * sequence, the U+FFFD a decoder substitutes for it. A bound of {@code n} reads at most {@code 2n} UTF-16 units or
  * {@code 4n} octets of a text, and none of one of at most {@code n} units or octets. A duration is judged against
  * {@code fractionDigits}, then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or
  * {@code exclusiveMax}, then {@code multipleOf}. The bounds compare the signed value, as {@link Duration#compareTo}
@@ -105,6 +105,7 @@ public final class DurationParser<T> {
      * @throws SpanSyntaxException with the default refusal, if the text is not a duration
      * @throws DurationConstraintException with the default refusal, if an option refuses its length or the duration it
      *         is
+     * @throws SpanLimitException with the default refusal, if the duration passes a limit
      * @throws NullPointerException if {@code text} is null
      */
     public T parse(CharSequence text) {
@@ -239,9 +240,9 @@ public final class DurationParser<T> {
 
     /** The view of the octets a refusal is handed is made only for one that is the caller's or throws. */
     private static <R> R refuseLength(DurationRefusal<R> refusal, byte[] text, int from, int to, Constraint broken,
-            int limit) {
+            int bound) {
         return refusal instanceof Answer<R> answer ? answer.answer()
-                : refusal.length(Input.sequence(text), from, to, broken, limit);
+                : refusal.length(Input.sequence(text), from, to, broken, bound);
     }
 
     /**
@@ -251,8 +252,7 @@ public final class DurationParser<T> {
     private <R> R judged(Object text, int from, int to, DurationValue<R> value, DurationRefusal<R> refusal) {
         long magnitude = SpanGrammar.duration(text, from, to);
         if (magnitude < 0) {
-            return refusal instanceof Answer<R> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
-                    to, SpanGrammar.reason(magnitude), SpanGrammar.index(magnitude));
+            return refusal instanceof Answer<R> answer ? answer.answer() : refused(refusal, text, from, to, magnitude);
         }
         long nanos = SpanGrammar.negative(text, from, to) ? -magnitude : magnitude;
         long seconds = Math.floorDiv(nanos, NANOS_PER_SECOND);
@@ -263,6 +263,17 @@ public final class DurationParser<T> {
         }
         return refusal instanceof Answer<R> answer ? answer.answer()
                 : refusal.constraint(Input.sequence(text), from, to, this, broken, seconds, nano);
+    }
+
+    /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
+    private static <R> R refused(DurationRefusal<R> refusal, Object text, int from, int to, long scanned) {
+        int index = SpanGrammar.index(scanned);
+        if (SpanGrammar.isLimit(scanned)) {
+            Limit limit = SpanGrammar.limit(scanned);
+            return refusal.limit(Input.sequence(text), from, to, limit, SpanGrammar.bound(text, from, to, limit),
+                    index);
+        }
+        return refusal.syntax(Input.sequence(text), from, to, SpanGrammar.reason(scanned), index);
     }
 
     /** A fraction step divides a second, so a signed sum is on the grid where its nanosecond of the second is. */
@@ -285,15 +296,19 @@ public final class DurationParser<T> {
         return Math.abs(nanos) % step != 0 ? Constraint.MULTIPLE_OF : null;
     }
 
-    Serializable limit(Constraint constraint) {
+    int digits() {
+        return fractionDigits;
+    }
+
+    Duration bound(Constraint constraint) {
         return switch (constraint) {
-            case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
             case MULTIPLE_OF -> multipleOf;
-            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " refuses a text");
+            case MIN_LENGTH, MAX_LENGTH, FRACTION_DIGITS ->
+                    throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 
@@ -306,13 +321,18 @@ public final class DurationParser<T> {
         }
 
         @Override
-        public A length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+        public A length(CharSequence text, int from, int to, Constraint constraint, int bound) {
             return answer;
         }
 
         @Override
         public A constraint(CharSequence text, int from, int to, DurationParser<?> parser, Constraint constraint,
                 long seconds, int nano) {
+            return answer;
+        }
+
+        @Override
+        public A limit(CharSequence text, int from, int to, Limit limit, long bound, int index) {
             return answer;
         }
     }

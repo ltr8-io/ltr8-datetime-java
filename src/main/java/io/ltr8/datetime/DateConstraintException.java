@@ -8,13 +8,12 @@ import java.time.LocalDate;
  * {@link #constraint()} names the option. The message states the option and its value, the parser's own, and nothing
  * of the date refused, so that a refusal is safe to log; it is for reading, and may change.
  */
-public final class DateConstraintException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class DateConstraintException extends DateTimeParserException {
 
     /**
-     * The option that refused the date, in the order a parser judges them. A minor version may add
-     * a constraint; a caller that matches every constraint keeps a default arm.
+     * The option that refused the date, in the order a parser judges them. A minor version may add a constraint; a
+     * caller that matches every constraint keeps a default arm. A new kind of refusal is a change a caller sees too
+     * (see {@link DateTimeParserException}).
      */
     public enum Constraint {
 
@@ -32,20 +31,29 @@ public final class DateConstraintException extends IllegalArgumentException {
     }
 
     private final Constraint constraint;
-    private final LocalDate limit;
+    private final LocalDate value;
 
-    DateConstraintException(Constraint constraint, LocalDate limit) {
+    DateConstraintException(Constraint constraint, LocalDate value) {
+        super(null);
         this.constraint = constraint;
-        this.limit = limit;
+        this.value = value;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal("date", constraint.name(), limit);
+        return Options.refusal("date", constraint.name(), value.toString());
     }
 
     /** The option that refused the date. */
     public Constraint constraint() {
         return constraint;
+    }
+
+    /**
+     * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a date judges the
+     * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
+     */
+    public int bound() {
+        return -1;
     }
 }

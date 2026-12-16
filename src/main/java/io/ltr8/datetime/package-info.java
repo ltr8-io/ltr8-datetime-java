@@ -16,8 +16,9 @@
  * with words no other implementation can give. A field out of its range, month 13 or the 30th of February, is
  * refused by the scanner, with a reason code and an index ({@link io.ltr8.datetime.DateTimeSyntaxException}).
  *
- * <p><b>What lies outside this library's range is refused, never approximated</b>: a leap second and a fraction finer
- * than a nanosecond, each with a reason of its own ({@link io.ltr8.datetime.Times} says why). An offset beyond
+ * <p><b>What lies outside this library's range is refused, never approximated</b>: a leap second, with a reason of its
+ * own, and a fraction finer than a nanosecond, a limit ({@link io.ltr8.datetime.DateTimeLimitException});
+ * {@link io.ltr8.datetime.Times} says why. An offset beyond
  * {@code -18:00} to {@code +18:00}, which RFC 3339 admits and {@link java.time.ZoneOffset} does not hold, loses
  * only its spelling: the value is returned at UTC, the same instant. {@code -00:00} reads as {@code +00:00}, a caller's
  * {@link io.ltr8.datetime.TimeValue} being told it was written, and a space in place of {@code T} is refused.
@@ -26,5 +27,12 @@
  * seconds, {@code dayTimeDuration}'s cut, and a period a number of months, {@code yearMonthDuration}'s, because a
  * month has no fixed number of seconds. {@link io.ltr8.datetime.Durations} and {@link io.ltr8.datetime.Periods}
  * state each form against RFC 3339 and XML Schema, and refuse with {@link io.ltr8.datetime.SpanSyntaxException}.
+ *
+ * <h2>Refusals</h2>
+ *
+ * <p>Each family of reads has a sealed base its caller catches and switches over:
+ * {@link io.ltr8.datetime.DateTimeParserException} over a date's, a time's and a date-time's refusals, and
+ * {@link io.ltr8.datetime.SpanParserException} over a duration's and a period's. Each permits three kinds: syntax,
+ * where the text must change; a constraint, an option the caller can move; and a limit, which no option moves.
  */
 package io.ltr8.datetime;

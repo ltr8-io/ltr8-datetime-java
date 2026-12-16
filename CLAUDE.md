@@ -29,9 +29,10 @@ This repository is the Java port of the ltr8-datetime project, one library in se
   library parses strictly itself, answers with the JDK's type, and adds what the type lacks as functions over it.
   Where the JDK has no such type, or its type cannot hold the standard's value exactly, the library defines its own.
   The ports agree in their answers, not in their types.
-- **A parser refuses with a typed syntax exception** that carries a stable reason code and an index, and nothing
-  returns null. The reason and the index are the contract between ports; the message is this port's own. A check that
-  answers a boolean, with no exception, may stand beside a parser.
+- **A parser refuses with a typed exception of its kind**, syntax, constraint or limit, under its family's sealed base, that
+  carries a stable reason, constraint or limit code and an index or figure, and nothing returns null. The reason and the
+  index are the contract between ports; the message is this port's own. A check that answers a boolean, with no exception,
+  may stand beside a parser.
 - **A change starts from an issue at the hub**, which commits and pull requests reference as `Refs ltr8-io/ltr8-datetime#N`
   and never close: an issue that names ports is closed at the hub, when its fix is released in every port it names. No issue
   is opened in this repository, and no pull request is taken from outside the project: a change is made across every port at
@@ -77,7 +78,7 @@ interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest 
 README's allocation figures are measured there, each exactly. A call that does not throw is compared with the same
 objects built directly; a thrown refusal with its figure, from a stack made up to a fixed depth, since the runner's is
 not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's default differs. A refusal
-builds no message by `String.format`, and a constraint exception's message, which writes a limit by the JDK's
+builds no message by `String.format`, and a constraint exception's message, which writes a bound by the JDK's
 `toString`, is made when it is asked for: each allocates differently on each JDK.
 
 The module is `io.ltr8.datetime`, exports the one package of that name and requires `io.ltr8.unicode.units`, not
@@ -186,24 +187,27 @@ Each is easy to break silently; the test that holds it is named.
   refusal.
 - A refusal names the first fault in judging order, and its index counts from the start of the caller's buffer, not
   of the range read (`ReasonTest`, `SpanReasonTest`). A span past its range is refused at the component that takes it
-  past, whatever follows (`SpanReasonTest`). The reasons and the constraints are declared in judging order
-  (`PublicSurfaceTest`).
-- What `java.time` cannot hold is refused under a reason of its own, never approximated: a leap second
-  (`LEAP_SECOND`) and a fraction finer than a nanosecond (`FRACTION_LENGTH`), whatever its digits (`ReasonTest`).
+  past, whatever follows (`SpanReasonTest`). The reasons, the limits and the constraints are declared in judging order
+  (`PublicSurfaceTest`). A switch over each family's base needs no `default` (`LimitTest`).
+- What `java.time` cannot hold is refused, never approximated: a leap second under a reason of its own
+  (`LEAP_SECOND`, `ReasonTest`), and a fraction finer than a nanosecond, whatever its digits, a duration past
+  2^63 - 1 nanoseconds and a period's months past 32 bits, each a limit, refused as its family's limit kind with its
+  bound and index by every entry point (`LimitTest`). The hub's cases README lists the limits, and the port's limit
+  kinds are that list (`HubVectorsTest.theReadmesLimitsAreThisPortsLimitKinds`).
 - An offset beyond `ZoneOffset`'s `±18:00`, which RFC 3339 admits to `±23:59`, is read as the same instant at UTC; a
   caller's value function is given the offset as written, and whether it was `-00:00` (`CallerFunctionsTest`,
   `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
   allows it and nothing wider.
 - A span's text has its length judged before anything else of it, and the length is its code points, a pair one and
   a lone surrogate one; of octets, one a character of their UTF-8 and one a maximal subpart of an ill-formed sequence.
-  The limits are the library's own, so they count code points, as the hub rules. ltr8-unicode-units'
+  The bounds are the library's own, so they count code points, as the hub rules. ltr8-unicode-units'
   `CodePoints.isShorterThan` and `CodePoints.isLongerThan` answer it as two questions, neither made from the other,
-  and each reads no more of the text than tells: none of one of up to its limit in units, none of one of more than
-  twice its limit in UTF-16 units or four times it in octets, and between, only until what is left can change nothing
-  (`LengthLimitTest.everyTextIsHeldToItsCodePoints`, `octetsCountOneACharacterAndOneAMaximalSubpart`,
-  `aTextOfUpToItsLimitInUnitsIsNotCounted`, `noCharacterIsReadOfATextOfMoreThanTwiceTheLimitInUnits`,
-  `aTextIsCountedNoFurtherThanTells`). The README's table states the default and the greatest limit
-  (`LengthLimitTest.theReadmeStatesTheLimits`). A date, a time and a date-time have no such option.
+  and each reads no more of the text than tells: none of one of up to its bound in units, none of one of more than
+  twice its bound in UTF-16 units or four times it in octets, and between, only until what is left can change nothing
+  (`LengthBoundTest.everyTextIsHeldToItsCodePoints`, `octetsCountOneACharacterAndOneAMaximalSubpart`,
+  `aTextOfUpToItsBoundInUnitsIsNotCounted`, `noCharacterIsReadOfATextOfMoreThanTwiceTheBoundInUnits`,
+  `aTextIsCountedNoFurtherThanTells`). The README's table states the default and the greatest bound
+  (`LengthBoundTest.theReadmeStatesTheBounds`). A date, a time and a date-time have no such option.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
   `SpanEquivalenceTest`).
@@ -218,7 +222,7 @@ Each is easy to break silently; the test that holds it is named.
 - A builder refuses exactly the incoherent options: both forms of one side, a lower bound above the upper or equal to
   it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step
   past 2^63 - 1 nanoseconds, a period's bound or step with days (`ConstraintEquivalenceTest`,
-  `SpanConstraintEquivalenceTest`), and lengths that admit nothing or are past the greatest (`LengthLimitTest`).
+  `SpanConstraintEquivalenceTest`), and lengths that admit nothing or are past the greatest (`LengthBoundTest`).
 - A character of a text is read by `Input.charAt`, never by the sequence's own method, which is an interface call in a
   program that passes sequences of several types, and several times as slow for a `String` (`CharacterReadTest`, over the
   sources).
@@ -244,7 +248,7 @@ Each is easy to break silently; the test that holds it is named.
   of the parser: `ANY` is the parser's first static, built while the class initialises.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
-- A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an
+- A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, save two costs, both an
   offset's: what the JDK allocates to make the value's `ZoneOffset`, which an offset of whole quarter hours costs
   once, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal that does not throw
   allocates nothing, but for the view a refusal of octets is handed; and a parser bound to a caller's functions that

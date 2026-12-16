@@ -18,11 +18,11 @@ import java.util.Optional;
  * <p>Against RFC 3339's {@code duration} that is wider by the sign, and narrower by the cut, which drops the day
  * {@code dur-month} may carry ({@code P1M15D}) and the time part of {@code dur-date}; it is {@code yearMonthDuration}'s
  * form. Its range is narrower than either form's: this library's range is a signed 32-bit number of months,
- * {@code -2147483648} to {@code 2147483647}, which every common host holds, and a text naming more is refused
- * ({@link SpanSyntaxException.Reason#MONTHS_RANGE}).
+ * {@code -2147483648} to {@code 2147483647}, which every common host holds, and a text naming more is refused for
+ * that limit, which no option moves ({@link SpanLimitException.Limit#MONTHS_RANGE}).
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
- * {@link PeriodConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512
+ * {@link PeriodConstraintException}: the bound is this library's, and {@link #parser()} makes a parser of another, 512
  * at most. A period is written whatever its length.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
@@ -43,7 +43,8 @@ public final class Periods {
      *
      * @param text the text to read; not null
      * @return the period the text names, in years and months
-     * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
+     * @throws SpanSyntaxException if the text is not of the form
+     * @throws SpanLimitException if the text names more months than an {@code int} holds
      * @throws PeriodConstraintException if the text is longer than 64 code points
      * @throws NullPointerException if {@code text} is null
      */
@@ -55,7 +56,8 @@ public final class Periods {
      * Reads a period from the text {@code text} holds over {@code [from, to)}, as {@link #parse(CharSequence)} reads
      * a whole text. A refusal's {@link SpanSyntaxException#index()} is into {@code text}, not into the range.
      *
-     * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
+     * @throws SpanSyntaxException if the text is not of the form
+     * @throws SpanLimitException if the text names more months than an {@code int} holds
      * @throws PeriodConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
@@ -98,7 +100,8 @@ public final class Periods {
      * Reads a period from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
      * {@link PeriodParser#parse(byte[], int, int)} of {@link PeriodParser#ANY}.
      *
-     * @throws SpanSyntaxException if the text is not of the form, or names more months than an {@code int} holds
+     * @throws SpanSyntaxException if the text is not of the form
+     * @throws SpanLimitException if the text names more months than an {@code int} holds
      * @throws PeriodConstraintException if the text is longer than 64 code points
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null

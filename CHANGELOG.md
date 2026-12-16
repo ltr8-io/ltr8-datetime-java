@@ -7,6 +7,58 @@ port; its patch is this port's own.
 
 ### What breaks
 
+A limit is its own kind of refusal, and each family of refusals has a sealed base
+(ltr8-io/ltr8-datetime#43, after ltr8-io/ltr8-io-standards `docs/limits.md`). A refusal's kind says
+what its receiver must do: syntax, change the text; a constraint, move an option; a limit, store the
+value another way or read it with another reader. `FRACTION_LENGTH`, `MAGNITUDE` and `MONTHS_RANGE`
+are limits, which no option moves, and are no longer syntax reasons: a caller that caught
+`DateTimeSyntaxException` or `SpanSyntaxException` for them catches `DateTimeLimitException` or
+`SpanLimitException`, or the family's base. A refusal written as a lambda per kind gains the `limit`
+function; one that leaves it to the library passes `TimeRefusal.<T>throwing()::limit` and its like.
+
+```java
+} catch (SpanParserException refused) {
+    switch (refused) {                                  // no default: the compiler checks every kind
+        case SpanSyntaxException e -> ...;
+        case DurationConstraintException e -> ...;
+        case PeriodConstraintException e -> ...;
+        case SpanLimitException e -> ...;               // e.limit(), e.bound(), e.index()
+    }
+}
+```
+
+Added:
+
+- `DateTimeParserException`, sealed, over `DateTimeSyntaxException`, `DateConstraintException`,
+  `TimeConstraintException`, `DateTimeConstraintException` and `DateTimeLimitException`; and
+  `SpanParserException`, sealed, over `SpanSyntaxException`, `DurationConstraintException`,
+  `PeriodConstraintException` and `SpanLimitException`. Each extends `IllegalArgumentException`,
+  and each kind extends its base in place of it.
+- `DateTimeLimitException`, with `Limit { FRACTION_LENGTH }`, `limit()`, `bound()` (an `int`, 9)
+  and `index()`; and `SpanLimitException`, with `Limit { FRACTION_LENGTH, MAGNITUDE, MONTHS_RANGE }`,
+  `limit()`, `bound()` (a `long`: 9, 2^63 - 1, or the end of a signed 32-bit count the months are
+  past) and `index()`.
+- `limit(text, from, to, limit, bound, index)` on `TimeRefusal`, `DateTimeRefusal`,
+  `DurationRefusal` and `PeriodRefusal`, with no default, and its `LimitFunction`, the last
+  argument to each one's `of`: the third of `TimeRefusal.of` and `DateTimeRefusal.of`, the fourth
+  of `DurationRefusal.of` and `PeriodRefusal.of`. A date meets no limit, and `DateRefusal` is unchanged.
+- `bound()`, an `int`, on each constraint exception: of a duration or a period, the `minLength` or
+  `maxLength` a text was held to; and -1 for every other constraint, a `min`, a `max`, a
+  `fractionDigits` or a `multipleOf` among them, and for every constraint of a date, a time or a
+  date-time, none of which judges a text's length.
+
+Removed: `FRACTION_LENGTH` from `DateTimeSyntaxException.Reason`, and `FRACTION_LENGTH`, `MAGNITUDE`
+and `MONTHS_RANGE` from `SpanSyntaxException.Reason`; each refusal's `serialVersionUID`, since no
+refusal keeps a serialized form.
+
+Changed:
+
+- A limit's message states its figure and the index, as `the component at index 1 takes the number
+  of months past 2147483647, the end of a signed 32-bit count`.
+- The refusal functions' `length` parameter, and every statement of a `maxLength` and its figure,
+  is a bound: "limit" names the kind of refusal alone.
+
+
 A parser's builder binds the value function and the refusal, and a read takes them nowhere else
 (ltr8-io/ltr8-datetime#39, after ltr8-io/ltr8-http#38). Each parser is generic in what it returns:
 `Dates.parser()` is a `DateParser.Builder<LocalDate>`, and `reading(value, refusal)` makes it a
@@ -63,7 +115,7 @@ Changed:
   a field it holds: they state what was wrong and the index, as `expected a digit at index 9` or
   `the month at index 5 is outside 01 to 12`. The message is `detail()`.
 - A constraint refusal's message states the option and its value alone, as `the date is before
-  min 2026-01-01`, and a length refusal's the limit alone, as `the text is longer than maxLength,
+  min 2026-01-01`, and a length refusal's the bound alone, as `the text is longer than maxLength,
   64 code points`.
 - A writer's refusal names what the form cannot spell, not the value: `the value has no RFC 3339
   text: its year is outside 0000 to 9999`.
@@ -76,4 +128,4 @@ the same on `PeriodRefusal`, each with its nested functional interfaces.
 
 It reads and writes the dates and times of RFC 3339, and the durations and periods cut from its
 Appendix A. It depends on ltr8-unicode-units 1.0.0, by which it counts a span's code points against
-its limits.
+its bounds.

@@ -32,6 +32,7 @@ public final class DateTimes {
      * @param text the text to read; not null
      * @return the date-time the text names, with the offset it is written in
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
+     * @throws DateTimeLimitException if its fraction has more than nine digits
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(CharSequence text) {
@@ -44,6 +45,7 @@ public final class DateTimes {
      * range.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
+     * @throws DateTimeLimitException if its fraction has more than nine digits
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
@@ -86,6 +88,7 @@ public final class DateTimes {
      * {@link DateTimeParser#parse(byte[], int, int)} of {@link DateTimeParser#ANY}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
+     * @throws DateTimeLimitException if its fraction has more than nine digits
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */

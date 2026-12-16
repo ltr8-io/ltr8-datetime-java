@@ -17,7 +17,7 @@ final class ThrowingRefusals {
         @Override
         public Object constraint(CharSequence text, int from, int to, DateParser<?> parser,
                 DateConstraintException.Constraint constraint, int year, int month, int day) {
-            throw new DateConstraintException(constraint, parser.limit(constraint));
+            throw new DateConstraintException(constraint, parser.bound(constraint));
         }
     };
 
@@ -32,7 +32,15 @@ final class ThrowingRefusals {
         public Object constraint(CharSequence text, int from, int to, TimeParser<?> parser,
                 TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
                 int offsetSeconds, boolean unknownOffset) {
-            throw new TimeConstraintException(constraint, parser.limit(constraint));
+            throw constraint == TimeConstraintException.Constraint.FRACTION_DIGITS
+                    ? new TimeConstraintException(constraint, parser.digits())
+                    : new TimeConstraintException(constraint, parser.bound(constraint));
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound,
+                int index) {
+            throw new DateTimeLimitException(limit, bound, index);
         }
     };
 
@@ -47,7 +55,15 @@ final class ThrowingRefusals {
         public Object constraint(CharSequence text, int from, int to, DateTimeParser<?> parser,
                 DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour, int minute,
                 int second, int nano, int offsetSeconds, boolean unknownOffset) {
-            throw new DateTimeConstraintException(constraint, parser.limit(constraint));
+            throw constraint == DateTimeConstraintException.Constraint.FRACTION_DIGITS
+                    ? new DateTimeConstraintException(constraint, parser.digits())
+                    : new DateTimeConstraintException(constraint, parser.bound(constraint));
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound,
+                int index) {
+            throw new DateTimeLimitException(limit, bound, index);
         }
     };
 
@@ -60,14 +76,22 @@ final class ThrowingRefusals {
 
         @Override
         public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
-                int limit) {
-            throw new DurationConstraintException(constraint, limit);
+                int bound) {
+            throw new DurationConstraintException(constraint, bound);
         }
 
         @Override
         public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
-            throw new DurationConstraintException(constraint, parser.limit(constraint));
+            throw constraint == DurationConstraintException.Constraint.FRACTION_DIGITS
+                    ? new DurationConstraintException(constraint, parser.digits())
+                    : new DurationConstraintException(constraint, parser.bound(constraint));
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
+            throw new SpanLimitException(limit, bound, index);
         }
     };
 
@@ -80,14 +104,20 @@ final class ThrowingRefusals {
 
         @Override
         public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
-                int limit) {
-            throw new PeriodConstraintException(constraint, limit);
+                int bound) {
+            throw new PeriodConstraintException(constraint, bound);
         }
 
         @Override
         public Object constraint(CharSequence text, int from, int to, PeriodParser<?> parser,
                 PeriodConstraintException.Constraint constraint, int months) {
-            throw new PeriodConstraintException(constraint, parser.limit(constraint));
+            throw new PeriodConstraintException(constraint, parser.bound(constraint));
+        }
+
+        @Override
+        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
+            throw new SpanLimitException(limit, bound, index);
         }
     };
 

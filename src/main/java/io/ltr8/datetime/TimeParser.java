@@ -1,8 +1,8 @@
 package io.ltr8.datetime;
 
+import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 import io.ltr8.datetime.TimeConstraintException.Constraint;
-import java.io.Serializable;
 import java.time.OffsetTime;
 import java.util.Comparator;
 import java.util.Objects;
@@ -95,6 +95,7 @@ public final class TimeParser<T> {
      *
      * @throws DateTimeSyntaxException with the default refusal, if the text is not a time
      * @throws TimeConstraintException with the default refusal, if it is one and an option refuses it
+     * @throws DateTimeLimitException with the default refusal, if it passes a limit
      * @throws NullPointerException if {@code text} is null
      */
     public T parse(CharSequence text) {
@@ -203,8 +204,7 @@ public final class TimeParser<T> {
     private <R> R judged(Object text, int from, int to, TimeValue<R> value, TimeRefusal<R> refusal) {
         long scanned = DateTimeGrammar.time(text, from, to);
         if (scanned < 0) {
-            return refusal instanceof Answer<R> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
-                    to, DateTimeGrammar.reason(scanned), DateTimeGrammar.index(scanned));
+            return refusal instanceof Answer<R> answer ? answer.answer() : refused(refusal, text, from, to, scanned);
         }
         int offset = (int) scanned;
         int hour = DateTimeGrammar.number(text, from, 2);
@@ -219,6 +219,16 @@ public final class TimeParser<T> {
         }
         return refusal instanceof Answer<R> answer ? answer.answer() : refusal.constraint(Input.sequence(text), from,
                 to, this, broken, hour, minute, second, nano, offsetSeconds, unknownOffset);
+    }
+
+    /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
+    private static <R> R refused(TimeRefusal<R> refusal, Object text, int from, int to, long scanned) {
+        int index = DateTimeGrammar.index(scanned);
+        if (DateTimeGrammar.isLimit(scanned)) {
+            Limit limit = DateTimeGrammar.limit(scanned);
+            return refusal.limit(Input.sequence(text), from, to, limit, DateTimeGrammar.bound(limit), index);
+        }
+        return refusal.syntax(Input.sequence(text), from, to, DateTimeGrammar.reason(scanned), index);
     }
 
     private Constraint judge(int nano, long utc) {
@@ -237,13 +247,17 @@ public final class TimeParser<T> {
         return utc >= exclusiveMaxUtc ? Constraint.EXCLUSIVE_MAX : null;
     }
 
-    Serializable limit(Constraint constraint) {
+    int digits() {
+        return fractionDigits;
+    }
+
+    OffsetTime bound(Constraint constraint) {
         return switch (constraint) {
-            case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
+            case FRACTION_DIGITS -> throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 
@@ -269,6 +283,11 @@ public final class TimeParser<T> {
         @Override
         public A constraint(CharSequence text, int from, int to, TimeParser<?> parser, Constraint constraint, int hour,
                 int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+            return answer;
+        }
+
+        @Override
+        public A limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
             return answer;
         }
     }

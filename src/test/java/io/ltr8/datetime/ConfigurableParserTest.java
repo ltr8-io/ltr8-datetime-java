@@ -203,16 +203,16 @@ class ConfigurableParserTest {
     }
 
     @Test
-    void aTextNotOfTheFormIsASyntaxRefusalWhateverTheOptions() {
+    void aTextNotOfTheFormOrPastALimitIsRefusedSoWhateverTheOptions() {
         assertThrows(DateTimeSyntaxException.class, () -> Dates.parser().max(date("2000-01-01")).build()
                 .parse("2026-02-30"));
-        assertThrows(DateTimeSyntaxException.class, () -> Times.parser().fractionDigits(0).build()
+        assertThrows(DateTimeLimitException.class, () -> Times.parser().fractionDigits(0).build()
                 .parse("12:00:00.1234567890Z"));
         assertThrows(DateTimeSyntaxException.class, () -> DateTimes.parser().build().parse("2026-01-01T23:59:60Z"));
     }
 
     @Test
-    void theConstraintMessageNamesTheOptionAndItsLimitAndNotTheValue() {
+    void theConstraintMessageNamesTheOptionAndItsBoundAndNotTheValue() {
         assertEquals("the date is before min 2026-01-01", assertThrows(DateConstraintException.class,
                 () -> Dates.parser().min(date("2026-01-01")).build().parse("2025-12-31")).getMessage());
         assertEquals("the time is not a whole number of 10^-1 seconds, as fractionDigits 1 requires",

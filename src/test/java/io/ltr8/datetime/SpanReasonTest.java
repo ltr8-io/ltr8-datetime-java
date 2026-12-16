@@ -73,14 +73,6 @@ class SpanReasonTest {
                 Arguments.of(Span.DURATION, "PT0.5SS", Reason.TRAILING, 6),
                 Arguments.of(Span.DURATION, "P", Reason.EMPTY, 1),
                 Arguments.of(Span.DURATION, "-PT", Reason.EMPTY, 3),
-                Arguments.of(Span.DURATION, "PT0.1234567890S", Reason.FRACTION_LENGTH, 13),
-                Arguments.of(Span.DURATION, "P99999999999999999999DT0.0000000000S", Reason.FRACTION_LENGTH, 34),
-                Arguments.of(Span.DURATION, "PT9223372036.854775808S", Reason.MAGNITUDE, 2),
-                Arguments.of(Span.DURATION, "-P106752D", Reason.MAGNITUDE, 2),
-                Arguments.of(Span.DURATION, "P106751DT23H47M16.854775808S", Reason.MAGNITUDE, 15),
-                Arguments.of(Span.DURATION, "P106751DT24H", Reason.MAGNITUDE, 9),
-                Arguments.of(Span.DURATION, "PT99999999999999999999999H", Reason.MAGNITUDE, 2),
-                Arguments.of(Span.DURATION, "PT99999999H1M", Reason.MAGNITUDE, 2),
                 Arguments.of(Span.PERIOD, "PX", Reason.DIGIT, 1),
                 Arguments.of(Span.PERIOD, "P1Yx", Reason.DIGIT, 3),
                 Arguments.of(Span.PERIOD, "1Y", Reason.DESIGNATOR, 0),
@@ -97,12 +89,7 @@ class SpanReasonTest {
                 Arguments.of(Span.PERIOD, "P6M1Y", Reason.TRAILING, 3),
                 Arguments.of(Span.PERIOD, "P1M15D", Reason.TRAILING, 3),
                 Arguments.of(Span.PERIOD, "P", Reason.EMPTY, 1),
-                Arguments.of(Span.PERIOD, "-P", Reason.EMPTY, 2),
-                Arguments.of(Span.PERIOD, "P2147483648M", Reason.MONTHS_RANGE, 1),
-                Arguments.of(Span.PERIOD, "-P2147483649M", Reason.MONTHS_RANGE, 2),
-                Arguments.of(Span.PERIOD, "P178956970Y8M", Reason.MONTHS_RANGE, 11),
-                Arguments.of(Span.PERIOD, "P178956971Y1M", Reason.MONTHS_RANGE, 1),
-                Arguments.of(Span.PERIOD, "P99999999999999999999Y", Reason.MONTHS_RANGE, 1));
+                Arguments.of(Span.PERIOD, "-P", Reason.EMPTY, 2));
     }
 
     @Test
@@ -151,15 +138,9 @@ class SpanReasonTest {
                 + "number of months", detail(Span.PERIOD, "P3D"));
         assertEquals("the designator at index 5 is out of order: a duration's designators are W or D, then T, then "
                 + "H, M and S, each at most once", detail(Span.DURATION, "PT1M1H"));
-        assertEquals("the fraction has a tenth digit at index 13, finer than a nanosecond",
-                detail(Span.DURATION, "PT0.0000000000S"));
         assertEquals("expected 'H', 'M', 'S' or '.' at index 3, where the text ends", detail(Span.DURATION, "PT1"));
         assertEquals("expected a digit at index 4, where the text ends", detail(Span.DURATION, "P1DT"));
         assertEquals("expected a component at index 1, where the text ends", detail(Span.PERIOD, "P"));
-        assertEquals("the component at index 1 takes the number of months outside -2147483648 to 2147483647",
-                assertThrows(SpanSyntaxException.class, () -> Periods.parse("P2147483648M")).getMessage());
-        assertEquals("the component at index 1 takes the magnitude past 9223372036.854775807 seconds, 2^63 - 1 "
-                + "nanoseconds", assertThrows(SpanSyntaxException.class, () -> Durations.parse("P400000D")).getMessage());
     }
 
     private static String detail(Span span, String text) {

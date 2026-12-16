@@ -208,8 +208,12 @@ class ExactFormOracleTest {
         if (scanned >= 0) {
             return span || form == Form.DATE ? "admitted " + scanned : "admitted, offset at " + (scanned - from);
         }
-        return span ? SpanGrammar.reason(scanned) + " at " + (SpanGrammar.index(scanned) - from)
-                : DateTimeGrammar.reason(scanned) + " at " + (DateTimeGrammar.index(scanned) - from);
+        if (span) {
+            return (SpanGrammar.isLimit(scanned) ? SpanGrammar.limit(scanned) : SpanGrammar.reason(scanned)) + " at "
+                    + (SpanGrammar.index(scanned) - from);
+        }
+        return (DateTimeGrammar.isLimit(scanned) ? DateTimeGrammar.limit(scanned) : DateTimeGrammar.reason(scanned))
+                + " at " + (DateTimeGrammar.index(scanned) - from);
     }
 
     private static boolean latin1(String text) {
@@ -224,6 +228,10 @@ class ExactFormOracleTest {
             return e.reason() + " " + e.index() + " " + e.detail() + " | " + e.getMessage();
         } catch (SpanSyntaxException e) {
             return e.reason() + " " + e.index() + " " + e.detail() + " | " + e.getMessage();
+        } catch (DateTimeLimitException e) {
+            return e.limit() + " " + e.bound() + " " + e.index() + " | " + e.getMessage();
+        } catch (SpanLimitException e) {
+            return e.limit() + " " + e.bound() + " " + e.index() + " | " + e.getMessage();
         }
     }
 }
