@@ -9,8 +9,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Reads a period as {@link Periods#parse} does and judges it against the options: from {@link Periods#parser()}.
- * Immutable, and safe to share between threads.
+ * Reads a period as {@link Periods#parse} does, judges it against the options, and answers with the value function and
+ * the refusal it was built with: from {@link Periods#parser()}. Immutable, and safe to share between threads where
+ * those two functions are.
  *
  * <p>A text's length is judged first, against {@code minLength} and {@code maxLength}, in code points: a text of more
  * than {@code maxLength}, 64 unless it is set, is refused whatever it spells. A surrogate pair is one code point and
@@ -23,28 +24,33 @@ import java.util.Optional;
  * period with days is refused as an option and as a period judged, as {@link Periods#text} refuses it; a period read
  * has none. {@code multipleOf} judges the magnitude, so {@code -P6M} is a multiple of {@code P3M}.
  *
- * <p>The caller decides what a parse builds: {@link #parse(CharSequence, PeriodValue, PeriodRefusal)} takes the
- * function that makes the value and the one that answers a refusal, and {@link #reader} binds the two once.
- * {@link #parse(CharSequence)} is that form with {@link Periods#of} and {@link PeriodRefusal#throwing()}.
- * {@code tryParse}, {@code isValid} and {@link #violation} consult no caller's function: they state what the options
- * admit.
+ * <p>The caller decides what a parse builds, once, on the builder: {@link Builder#reading} takes the function that
+ * makes the value and the one that answers a refusal, and a parser built without it makes the value with
+ * {@link Periods#of} and refuses with {@link PeriodRefusal#throwing()}. {@link #parse} answers through the two;
+ * {@link #tryParse} makes its value with the value function and answers a refusal itself; {@link #isValid} and
+ * {@link #violation} consult neither: they state what the options admit.
  *
  * <p>Text is read as {@link Periods} reads it: copied only to build a refusal, and taken whole or as a range
- * {@code [from, to)}, or a range of octets in a {@code byte[]}. It must not change during a call, and nothing
- * retains it after the call returns.
+ * {@code [from, to)}, or a range of octets in a {@code byte[]}. It must not change during a call, and nothing retains
+ * it after the call returns. The same two functions serve text and octets: over octets the refusal is handed them as a
+ * {@link CharSequence} whose every character is the octet of its value.
+ *
+ * @param <T> the value a parse returns
  */
-public final class PeriodParser {
+public final class PeriodParser<T> {
 
     private static final Comparator<Period> MONTHS = Comparator.comparingLong(Period::toTotalMonths);
 
-    /** The parser of every period of up to 64 code points: no option set. */
-    public static final PeriodParser ANY = Periods.parser().build();
+    /**
+     * The parser of every period of up to 64 code points: no option set, and the value and refusal
+     * {@link Periods#parse} has.
+     */
+    public static final PeriodParser<Period> ANY = Periods.parser().build();
 
-    private static final PeriodValue<Period> NEW = Periods::of;
-    private static final PeriodValue<Optional<Period>> PRESENT = months -> Optional.of(Periods.of(months));
-    private static final PeriodRefusal<Optional<Period>> EMPTY = new Answer<>(Optional.empty());
     private static final PeriodValue<Boolean> ADMITTED = months -> Boolean.TRUE;
     private static final PeriodRefusal<Boolean> REFUSED = new Answer<>(Boolean.FALSE);
+    @SuppressWarnings("rawtypes")
+    private static final PeriodRefusal EMPTY = new Answer<>(Optional.empty());
 
     private final int minLength;
     private final int maxLength;
@@ -62,7 +68,12 @@ public final class PeriodParser {
     /** {@code multipleOf} in months, 1 where it is unset. */
     private final long step;
 
-    private PeriodParser(Builder builder) {
+    private final PeriodValue<T> value;
+    private final PeriodRefusal<T> refusal;
+    /** {@code value} under {@code tryParse}, made once here so that a call captures nothing. */
+    private final PeriodValue<Optional<T>> present;
+
+    private PeriodParser(Builder<T> builder) {
         this.minLength = builder.minLength;
         this.maxLength = builder.maxLength;
         this.min = builder.min;
@@ -75,117 +86,81 @@ public final class PeriodParser {
         this.maxMonths = max == null ? Long.MAX_VALUE : max.toTotalMonths();
         this.exclusiveMaxMonths = exclusiveMax == null ? Long.MAX_VALUE : exclusiveMax.toTotalMonths();
         this.step = multipleOf == null ? 1 : multipleOf.toTotalMonths();
+        PeriodValue<T> value = builder.value;
+        this.value = value;
+        this.refusal = builder.refusal;
+        this.present = months -> Optional.ofNullable(value.of(months));
     }
 
     /**
-     * The period {@code text} names, if the options admit it.
+     * What the value function makes of the period {@code text} names, if the options admit it, and otherwise what the
+     * refusal answers. The options are judged before the value function is called, so a refused period is never made,
+     * and whatever either function returns or throws is the parse's, null included. With the builder's defaults it is
+     * the period, and a refusal throws.
      *
-     * @throws SpanSyntaxException if the text is not a period
-     * @throws PeriodConstraintException if an option refuses its length or the period it is
+     * @throws SpanSyntaxException with the default refusal, if the text is not a period
+     * @throws PeriodConstraintException with the default refusal, if an option refuses its length or the period it is
      * @throws NullPointerException if {@code text} is null
      */
-    public Period parse(CharSequence text) {
-        return parse(text, 0, Objects.requireNonNull(text, "text").length());
+    public T parse(CharSequence text) {
+        return read(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
     }
 
     /**
-     * The period {@code text} names over {@code [from, to)}, if the options admit it.
+     * {@link #parse(CharSequence)} of the text {@code text} holds over {@code [from, to)}. A refusal's index is into
+     * {@code text}, not into the range.
      *
-     * @throws SpanSyntaxException if the text is not a period
-     * @throws PeriodConstraintException if an option refuses its length or the period it is
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
-    public Period parse(CharSequence text, int from, int to) {
-        return read(text, from, to, NEW, PeriodRefusal.throwing());
-    }
-
-    /**
-     * What {@code value} makes of the period {@code text} names, if the options admit it, and otherwise what
-     * {@code refusal} answers: {@link #parse(CharSequence)} with the caller deciding what is built. The options are
-     * judged before {@code value} is called, so a refused period is never made, and whatever either function returns
-     * or throws is the parse's.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(CharSequence text, PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        return parse(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, PeriodValue, PeriodRefusal)} of the text {@code text} holds over
-     * {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(CharSequence text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(value, "value");
-        Objects.requireNonNull(refusal, "refusal");
+    public T parse(CharSequence text, int from, int to) {
         return read(text, from, to, value, refusal);
     }
 
     /**
-     * This parser with {@code value} and {@code refusal} bound to it, for a caller that reads many texts with the
-     * same two functions.
+     * {@link #parse(CharSequence)} of the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8, read in
+     * place, a refusal's index counting octets as {@link DateParser#parse(byte[], int, int)}'s does.
      *
-     * @throws NullPointerException if an argument is null
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
      */
-    public <T> PeriodReader<T> reader(PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        return new PeriodReader<>(this, value, refusal);
+    public T parse(byte[] text, int from, int to) {
+        return read(text, from, to, value, refusal);
     }
 
-    /** The period {@code text} names, or empty where it is not one or an option refuses it. */
-    public Optional<Period> tryParse(CharSequence text) {
+    /**
+     * What the value function makes of the period {@code text} names, or empty where it is not one or an option refuses
+     * it. The refusal is never called: a refusal is answered empty. A value function that returns null is answered
+     * empty too.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<T> tryParse(CharSequence text) {
         return tryParse(text, 0, Objects.requireNonNull(text, "text").length());
     }
 
-    /** The period {@code text} names over {@code [from, to)}, or empty where it is not one or is refused. */
-    public Optional<Period> tryParse(CharSequence text, int from, int to) {
-        return read(text, from, to, PRESENT, EMPTY);
+    /**
+     * {@link #tryParse(CharSequence)} of the text {@code text} holds over {@code [from, to)}.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<T> tryParse(CharSequence text, int from, int to) {
+        return read(text, from, to, present, (PeriodRefusal<Optional<T>>) EMPTY);
     }
 
-    /** Whether {@link #parse(CharSequence)} would return a period. */
+    /** Whether the text is a period the options admit; neither the value function nor the refusal is called. */
     public boolean isValid(CharSequence text) {
         return isValid(text, 0, Objects.requireNonNull(text, "text").length());
     }
 
-    /** Whether {@link #parse(CharSequence, int, int)} would return a period. */
+    /** {@link #isValid(CharSequence)} of the text {@code text} holds over {@code [from, to)}. */
     public boolean isValid(CharSequence text, int from, int to) {
         return read(text, from, to, ADMITTED, REFUSED);
     }
 
-    /**
-     * The period the octets of {@code text} over {@code [from, to)} name, as ASCII or UTF-8, if the options admit
-     * it: {@link #parse(CharSequence, int, int)} of the text they hold, read in place, a refusal's index counting
-     * octets as {@link DateParser#parse(byte[], int, int)}'s does.
-     *
-     * @throws SpanSyntaxException if the text is not a period
-     * @throws PeriodConstraintException if an option refuses its length or the period it is
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} is null
-     */
-    public Period parse(byte[] text, int from, int to) {
-        return read(text, from, to, NEW, PeriodRefusal.throwing());
-    }
-
-    /**
-     * {@link #parse(CharSequence, int, int, PeriodValue, PeriodRefusal)} of the octets of {@code text} over
-     * {@code [from, to)}, read as {@link #parse(byte[], int, int)} reads them. A refusal function is handed the octets
-     * as a {@link CharSequence} whose every character is the octet of its value.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(byte[] text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(value, "value");
-        Objects.requireNonNull(refusal, "refusal");
-        return read(text, from, to, value, refusal);
-    }
-
-    /** Whether {@link #parse(byte[], int, int)} would return a period. */
+    /** {@link #isValid(CharSequence)} of the octets over {@code [from, to)}, read as {@code parse} reads them. */
     public boolean isValid(byte[] text, int from, int to) {
         return read(text, from, to, ADMITTED, REFUSED);
     }
@@ -231,7 +206,7 @@ public final class PeriodParser {
         return Optional.ofNullable(multipleOf);
     }
 
-    <T> T read(CharSequence text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
+    private <R> R read(CharSequence text, int from, int to, PeriodValue<R> value, PeriodRefusal<R> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
         if (CodePoints.isShorterThan(text, from, to, minLength)) {
             return refusal.length(text, from, to, Constraint.MIN_LENGTH, minLength);
@@ -242,7 +217,7 @@ public final class PeriodParser {
         return judged(text, from, to, value, refusal);
     }
 
-    <T> T read(byte[] text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
+    private <R> R read(byte[] text, int from, int to, PeriodValue<R> value, PeriodRefusal<R> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length);
         if (CodePoints.isShorterThan(text, from, to, minLength)) {
             return refuseLength(refusal, text, from, to, Constraint.MIN_LENGTH, minLength);
@@ -254,9 +229,9 @@ public final class PeriodParser {
     }
 
     /** The view of the octets a refusal is handed is made only for one that is the caller's or throws. */
-    private static <T> T refuseLength(PeriodRefusal<T> refusal, byte[] text, int from, int to, Constraint broken,
+    private static <R> R refuseLength(PeriodRefusal<R> refusal, byte[] text, int from, int to, Constraint broken,
             int limit) {
-        return refusal instanceof Answer<T> answer ? answer.answer()
+        return refusal instanceof Answer<R> answer ? answer.answer()
                 : refusal.length(Input.sequence(text), from, to, broken, limit);
     }
 
@@ -264,10 +239,10 @@ public final class PeriodParser {
      * The one scan and the one judgement behind every form. {@code tryParse} and {@code isValid} pass functions of
      * the library's own that build no refusal, so that they catch nothing.
      */
-    private <T> T judged(Object text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
+    private <R> R judged(Object text, int from, int to, PeriodValue<R> value, PeriodRefusal<R> refusal) {
         long magnitude = SpanGrammar.period(text, from, to);
         if (magnitude < 0) {
-            return refusal instanceof Answer<T> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
+            return refusal instanceof Answer<R> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
                     to, SpanGrammar.reason(magnitude), SpanGrammar.index(magnitude));
         }
         int months = (int) (SpanGrammar.negative(text, from, to) ? -magnitude : magnitude);
@@ -275,7 +250,7 @@ public final class PeriodParser {
         if (broken == null) {
             return value.of(months);
         }
-        return refusal instanceof Answer<T> answer ? answer.answer()
+        return refusal instanceof Answer<R> answer ? answer.answer()
                 : refusal.constraint(Input.sequence(text), from, to, this, broken, months);
     }
 
@@ -307,30 +282,32 @@ public final class PeriodParser {
     }
 
     /** The answer of {@code tryParse} and {@code isValid} to every refusal, a constant, so that none allocates. */
-    private record Answer<T>(T answer) implements PeriodRefusal<T> {
+    private record Answer<A>(A answer) implements PeriodRefusal<A> {
 
         @Override
-        public T syntax(CharSequence text, int from, int to, Reason reason, int index) {
+        public A syntax(CharSequence text, int from, int to, Reason reason, int index) {
             return answer;
         }
 
         @Override
-        public T length(CharSequence text, int from, int to, Constraint constraint, int limit) {
+        public A length(CharSequence text, int from, int to, Constraint constraint, int limit) {
             return answer;
         }
 
         @Override
-        public T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint,
+        public A constraint(CharSequence text, int from, int to, PeriodParser<?> parser, Constraint constraint,
                 int months) {
             return answer;
         }
     }
 
     /**
-     * The options of a {@link PeriodParser}, each unset until given but for {@code maxLength}; an option given twice
-     * is the second.
+     * The options of a {@link PeriodParser}, and the value function and refusal it answers with, each unset until given
+     * but for {@code maxLength}; an option given twice is the second.
+     *
+     * @param <T> the value a parse of the parser built returns
      */
-    public static final class Builder {
+    public static final class Builder<T> {
 
         private int minLength;
         private int maxLength = Options.DEFAULT_MAX_LENGTH;
@@ -340,53 +317,78 @@ public final class PeriodParser {
         private Period exclusiveMax;
         private Period multipleOf;
 
-        Builder() {
+        private final PeriodValue<T> value;
+        private final PeriodRefusal<T> refusal;
+
+        Builder(PeriodValue<T> value, PeriodRefusal<T> refusal) {
+            this.value = value;
+            this.refusal = refusal;
+        }
+
+        /**
+         * A builder of these options whose parser makes a value with {@code value} and answers a refusal with
+         * {@code refusal}, in place of {@link Periods#of} and {@link PeriodRefusal#throwing()}. This builder is left as
+         * it was, so that no reference to it builds a parser of another value than its type says.
+         *
+         * @throws NullPointerException if an argument is null
+         */
+        public <U> Builder<U> reading(PeriodValue<U> value, PeriodRefusal<U> refusal) {
+            Builder<U> reading = new Builder<>(Objects.requireNonNull(value, "value"),
+                    Objects.requireNonNull(refusal, "refusal"));
+            reading.minLength = minLength;
+            reading.maxLength = maxLength;
+            reading.min = min;
+            reading.exclusiveMin = exclusiveMin;
+            reading.max = max;
+            reading.exclusiveMax = exclusiveMax;
+            reading.multipleOf = multipleOf;
+            return reading;
         }
 
         /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
-        public Builder maxLength(int maxLength) {
+        public Builder<T> maxLength(int maxLength) {
             this.maxLength = maxLength;
             return this;
         }
 
         /** The least length of a text, in code points: 0 unless it is given, which is none. */
-        public Builder minLength(int minLength) {
+        public Builder<T> minLength(int minLength) {
             this.minLength = minLength;
             return this;
         }
 
         /** The fewest months admitted. */
-        public Builder min(Period min) {
+        public Builder<T> min(Period min) {
             this.min = Objects.requireNonNull(min, "min");
             return this;
         }
 
         /** The months every period admitted is more than. */
-        public Builder exclusiveMin(Period exclusiveMin) {
+        public Builder<T> exclusiveMin(Period exclusiveMin) {
             this.exclusiveMin = Objects.requireNonNull(exclusiveMin, "exclusiveMin");
             return this;
         }
 
         /** The most months admitted. */
-        public Builder max(Period max) {
+        public Builder<T> max(Period max) {
             this.max = Objects.requireNonNull(max, "max");
             return this;
         }
 
         /** The months every period admitted is fewer than. */
-        public Builder exclusiveMax(Period exclusiveMax) {
+        public Builder<T> exclusiveMax(Period exclusiveMax) {
             this.exclusiveMax = Objects.requireNonNull(exclusiveMax, "exclusiveMax");
             return this;
         }
 
         /** Admits only a period whose months, sign ignored, are a whole multiple of {@code multipleOf}'s: {@code P3M}. */
-        public Builder multipleOf(Period multipleOf) {
+        public Builder<T> multipleOf(Period multipleOf) {
             this.multipleOf = Objects.requireNonNull(multipleOf, "multipleOf");
             return this;
         }
 
         /**
-         * The parser of these options.
+         * The parser of these options and these functions.
          *
          * @throws IllegalArgumentException naming the options, where {@code minLength} is negative, {@code maxLength}
          *         is less than 1 or greater than 512, or {@code minLength} is greater than {@code maxLength}, given or
@@ -395,7 +397,7 @@ public final class PeriodParser {
          *         number of months: the lower more than the upper, or the two one number and either exclusive; or
          *         where {@code multipleOf} is not more than zero months
          */
-        public PeriodParser build() {
+        public PeriodParser<T> build() {
             Options.checkLengths(minLength, maxLength);
             Options.checkNoDays("min", min);
             Options.checkNoDays("exclusiveMin", exclusiveMin);
@@ -407,7 +409,7 @@ public final class PeriodParser {
                 throw new IllegalArgumentException("multipleOf " + multipleOf + " is not more than zero months, and a "
                         + "step is");
             }
-            return new PeriodParser(this);
+            return new PeriodParser<>(this);
         }
     }
 }

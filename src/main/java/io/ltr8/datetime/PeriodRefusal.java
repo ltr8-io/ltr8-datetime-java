@@ -5,9 +5,10 @@ import io.ltr8.datetime.SpanSyntaxException.Reason;
 import java.util.Objects;
 
 /**
- * Answers a parse's refusal of a period, given as arguments and not as an exception, as {@link DateRefusal} answers
- * a date's: each method returns the parse's result or throws, receives the sequence and the range the parse was
- * given, and must not retain the sequence past the call. {@link #throwing()} is the refusal {@code parse} uses.
+ * Answers a parse's refusal of a period, given as arguments and not as an exception, as {@link DateRefusal} answers a
+ * date's: each method returns the parse's result or throws, receives the sequence and the range the parse was given,
+ * and must not retain the sequence past the call. {@link #throwing()} is the refusal a parser has unless it is built
+ * with another.
  *
  * @param <T> the value the parse returns
  */
@@ -27,7 +28,8 @@ public interface PeriodRefusal<T> {
      * {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH}. It is judged before anything else of the text,
      * which may be no period.
      *
-     * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code points
+     * @param limit the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code
+     *         points
      * @return the parse's result
      */
     T length(CharSequence text, int from, int to, Constraint constraint, int limit);
@@ -39,7 +41,7 @@ public interface PeriodRefusal<T> {
      *
      * @return the parse's result
      */
-    T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint, int months);
+    T constraint(CharSequence text, int from, int to, PeriodParser<?> parser, Constraint constraint, int months);
 
     /**
      * The refusal that calls the function of each kind for a refusal of that kind, passing what the method it
@@ -63,17 +65,17 @@ public interface PeriodRefusal<T> {
             }
 
             @Override
-            public T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint option, int months) {
+            public T constraint(CharSequence text, int from, int to, PeriodParser<?> parser, Constraint option, int months) {
                 return constraint.constraint(text, from, to, parser, option, months);
             }
         };
     }
 
     /**
-     * The refusal {@link PeriodParser#parse(CharSequence)} uses: it throws a {@link SpanSyntaxException} for text
-     * that is not a period, and a {@link PeriodConstraintException} for a text of a length the options refuse or a
-     * period they refuse, each with the reason, index, constraint and message {@code parse} gives, and
-     * returns nothing, so it serves a parse of any value.
+     * The refusal of a parser built without {@link PeriodParser.Builder#reading}: it throws a
+     * {@link SpanSyntaxException} for text that is not a period, and a {@link PeriodConstraintException} for a text of
+     * a length the options refuse or a period they refuse, each with the reason, index, constraint and message
+     * {@code parse} gives, and returns nothing, so it serves a parser of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> PeriodRefusal<T> throwing() {
@@ -103,6 +105,6 @@ public interface PeriodRefusal<T> {
     /** {@link PeriodRefusal#constraint} as a function of its own, which {@link #of} takes. */
     @FunctionalInterface
     interface ConstraintFunction<T> {
-        T constraint(CharSequence text, int from, int to, PeriodParser parser, Constraint constraint, int months);
+        T constraint(CharSequence text, int from, int to, PeriodParser<?> parser, Constraint constraint, int months);
     }
 }

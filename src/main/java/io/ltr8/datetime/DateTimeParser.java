@@ -9,8 +9,9 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * Reads a date-time as {@link DateTimes#parse} does and judges it against the options: from
- * {@link DateTimes#parser()}. Immutable, and safe to share between threads.
+ * Reads a date-time as {@link DateTimes#parse} does, judges it against the options, and answers with the value function
+ * and the refusal it was built with: from {@link DateTimes#parser()}. Immutable, and safe to share between threads
+ * where those two functions are.
  *
  * <p>A date-time is judged against {@code fractionDigits}, then its lower bound, {@code min} or
  * {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}. <b>The bounds compare the instant</b>,
@@ -18,33 +19,36 @@ import java.util.OptionalInt;
  * {@code 2026-01-01T09:00:00Z} are one date-time. {@link OffsetDateTime#compareTo} breaks a tie on the local
  * date-time, and is not that order.
  *
- * <p>The caller decides what a parse builds: {@link #parse(CharSequence, DateTimeValue, DateTimeRefusal)} takes the
- * function that makes the value and the one that answers a refusal, and {@link #reader} binds the two once.
- * {@link #parse(CharSequence)} is that form with {@link DateTimes#of} and {@link DateTimeRefusal#throwing()}.
- * {@code tryParse}, {@code isValid} and {@link #violation} consult no caller's function: they state what the options
- * admit.
+ * <p>The caller decides what a parse builds, once, on the builder: {@link Builder#reading} takes the function that
+ * makes the value and the one that answers a refusal, and a parser built without it makes the value with
+ * {@link DateTimes#of} and refuses with {@link DateTimeRefusal#throwing()}. {@link #parse} answers through the two;
+ * {@link #tryParse} makes its value with the value function and answers a refusal itself; {@link #isValid} and
+ * {@link #violation} consult neither: they state what the options admit.
  *
  * <p>Text is read as {@link DateTimes} reads it: copied only to build a refusal, and taken whole or as a range
- * {@code [from, to)}, or a range of octets in a {@code byte[]}. It must not change during a call, and nothing
- * retains it after the call returns.
+ * {@code [from, to)}, or a range of octets in a {@code byte[]}. It must not change during a call, and nothing retains
+ * it after the call returns. The same two functions serve text and octets: over octets the refusal is handed them as a
+ * {@link CharSequence} whose every character is the octet of its value.
+ *
+ * @param <T> the value a parse returns
  */
-public final class DateTimeParser {
+public final class DateTimeParser<T> {
 
-    /** The parser of every date-time: no option set. */
-    public static final DateTimeParser ANY = DateTimes.parser().build();
+    /**
+     * The parser of every date-time: no option set, and the value and refusal
+     * {@link DateTimes#parse} has.
+     */
+    public static final DateTimeParser<OffsetDateTime> ANY = DateTimes.parser().build();
 
     private static final long SECONDS_PER_DAY = 86_400L;
     /** The days from 0000-01-01 to 1970-01-01, where an epoch day counts from. */
     private static final long DAYS_0000_TO_1970 = 719_528L;
 
-    private static final DateTimeValue<OffsetDateTime> NEW = DateTimes::of;
-    private static final DateTimeValue<Optional<OffsetDateTime>> PRESENT = (year, month, day, hour, minute, second,
-            nano, offsetSeconds, unknownOffset) -> Optional.of(DateTimes.of(year, month, day, hour, minute, second,
-                    nano, offsetSeconds, unknownOffset));
-    private static final DateTimeRefusal<Optional<OffsetDateTime>> EMPTY = new Answer<>(Optional.empty());
     private static final DateTimeValue<Boolean> ADMITTED = (year, month, day, hour, minute, second, nano,
             offsetSeconds, unknownOffset) -> Boolean.TRUE;
     private static final DateTimeRefusal<Boolean> REFUSED = new Answer<>(Boolean.FALSE);
+    @SuppressWarnings("rawtypes")
+    private static final DateTimeRefusal EMPTY = new Answer<>(Optional.empty());
 
     /** Each null where unset. */
     private final OffsetDateTime min;
@@ -54,124 +58,94 @@ public final class DateTimeParser {
     private final Integer fractionDigits;
     private final int fractionStep;
 
-    private DateTimeParser(Builder builder, int fractionStep) {
+    private final DateTimeValue<T> value;
+    private final DateTimeRefusal<T> refusal;
+    /** {@code value} under {@code tryParse}, made once here so that a call captures nothing. */
+    private final DateTimeValue<Optional<T>> present;
+
+    private DateTimeParser(Builder<T> builder, int fractionStep) {
         this.min = builder.min;
         this.exclusiveMin = builder.exclusiveMin;
         this.max = builder.max;
         this.exclusiveMax = builder.exclusiveMax;
         this.fractionDigits = builder.fractionDigits;
         this.fractionStep = fractionStep;
+        DateTimeValue<T> value = builder.value;
+        this.value = value;
+        this.refusal = builder.refusal;
+        this.present = (year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset) ->
+                Optional.ofNullable(value.of(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset));
     }
 
     /**
-     * The date-time {@code text} names, if the options admit it.
+     * What the value function makes of the date-time {@code text} names, if the options admit it, and otherwise what
+     * the refusal answers. The options are judged before the value function is called, so a refused date-time is never
+     * made, and whatever either function returns or throws is the parse's, null included. With the builder's defaults
+     * it is the date-time, and a refusal throws.
      *
-     * @throws DateTimeSyntaxException if the text is not a date-time
-     * @throws DateTimeConstraintException if it is one and an option refuses it
+     * @throws DateTimeSyntaxException with the default refusal, if the text is not a date-time
+     * @throws DateTimeConstraintException with the default refusal, if it is one and an option refuses it
      * @throws NullPointerException if {@code text} is null
      */
-    public OffsetDateTime parse(CharSequence text) {
-        return parse(text, 0, Objects.requireNonNull(text, "text").length());
+    public T parse(CharSequence text) {
+        return read(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
     }
 
     /**
-     * The date-time {@code text} names over {@code [from, to)}, if the options admit it.
+     * {@link #parse(CharSequence)} of the text {@code text} holds over {@code [from, to)}. A refusal's index is into
+     * {@code text}, not into the range.
      *
-     * @throws DateTimeSyntaxException if the text is not a date-time
-     * @throws DateTimeConstraintException if it is one and an option refuses it
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
-    public OffsetDateTime parse(CharSequence text, int from, int to) {
-        return read(text, from, to, NEW, DateTimeRefusal.throwing());
-    }
-
-    /**
-     * What {@code value} makes of the date-time {@code text} names, if the options admit it, and otherwise what
-     * {@code refusal} answers: {@link #parse(CharSequence)} with the caller deciding what is built. The options are
-     * judged before {@code value} is called, so a refused date-time is never made, and whatever either function
-     * returns or throws is the parse's.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(CharSequence text, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
-        return parse(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, DateTimeValue, DateTimeRefusal)} of the text {@code text} holds over
-     * {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(CharSequence text, int from, int to, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
-        Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(value, "value");
-        Objects.requireNonNull(refusal, "refusal");
+    public T parse(CharSequence text, int from, int to) {
         return read(text, from, to, value, refusal);
     }
 
     /**
-     * This parser with {@code value} and {@code refusal} bound to it, for a caller that reads many texts with the
-     * same two functions.
+     * {@link #parse(CharSequence)} of the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8, read in
+     * place, a refusal's index counting octets as {@link DateParser#parse(byte[], int, int)}'s does.
      *
-     * @throws NullPointerException if an argument is null
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
      */
-    public <T> DateTimeReader<T> reader(DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
-        return new DateTimeReader<>(this, value, refusal);
+    public T parse(byte[] text, int from, int to) {
+        return read(text, from, to, value, refusal);
     }
 
-    /** The date-time {@code text} names, or empty where it is not one or an option refuses it. */
-    public Optional<OffsetDateTime> tryParse(CharSequence text) {
+    /**
+     * What the value function makes of the date-time {@code text} names, or empty where it is not one or an option
+     * refuses it. The refusal is never called: a refusal is answered empty. A value function that returns null is
+     * answered empty too.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<T> tryParse(CharSequence text) {
         return tryParse(text, 0, Objects.requireNonNull(text, "text").length());
     }
 
-    /** The date-time {@code text} names over {@code [from, to)}, or empty where it is not one or is refused. */
-    public Optional<OffsetDateTime> tryParse(CharSequence text, int from, int to) {
-        return read(text, from, to, PRESENT, EMPTY);
+    /**
+     * {@link #tryParse(CharSequence)} of the text {@code text} holds over {@code [from, to)}.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<T> tryParse(CharSequence text, int from, int to) {
+        return read(text, from, to, present, (DateTimeRefusal<Optional<T>>) EMPTY);
     }
 
-    /** Whether {@link #parse(CharSequence)} would return a date-time. */
+    /** Whether the text is a date-time the options admit; neither the value function nor the refusal is called. */
     public boolean isValid(CharSequence text) {
         return isValid(text, 0, Objects.requireNonNull(text, "text").length());
     }
 
-    /** Whether {@link #parse(CharSequence, int, int)} would return a date-time. */
+    /** {@link #isValid(CharSequence)} of the text {@code text} holds over {@code [from, to)}. */
     public boolean isValid(CharSequence text, int from, int to) {
         return read(text, from, to, ADMITTED, REFUSED);
     }
 
-    /**
-     * The date-time the octets of {@code text} over {@code [from, to)} name, as ASCII or UTF-8, if the options admit
-     * it: {@link #parse(CharSequence, int, int)} of the text they hold, read in place, a refusal's index counting
-     * octets as {@link DateParser#parse(byte[], int, int)}'s does.
-     *
-     * @throws DateTimeSyntaxException if the text is not a date-time
-     * @throws DateTimeConstraintException if it is one and an option refuses it
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} is null
-     */
-    public OffsetDateTime parse(byte[] text, int from, int to) {
-        return read(text, from, to, NEW, DateTimeRefusal.throwing());
-    }
-
-    /**
-     * {@link #parse(CharSequence, int, int, DateTimeValue, DateTimeRefusal)} of the octets of {@code text} over
-     * {@code [from, to)}, read as {@link #parse(byte[], int, int)} reads them. A refusal function is handed the octets
-     * as a {@link CharSequence} whose every character is the octet of its value.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(byte[] text, int from, int to, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
-        Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(value, "value");
-        Objects.requireNonNull(refusal, "refusal");
-        return read(text, from, to, value, refusal);
-    }
-
-    /** Whether {@link #parse(byte[], int, int)} would return a date-time. */
+    /** {@link #isValid(CharSequence)} of the octets over {@code [from, to)}, read as {@code parse} reads them. */
     public boolean isValid(byte[] text, int from, int to) {
         return read(text, from, to, ADMITTED, REFUSED);
     }
@@ -202,12 +176,12 @@ public final class DateTimeParser {
         return fractionDigits == null ? OptionalInt.empty() : OptionalInt.of(fractionDigits);
     }
 
-    <T> T read(CharSequence text, int from, int to, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
+    private <R> R read(CharSequence text, int from, int to, DateTimeValue<R> value, DateTimeRefusal<R> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
         return judged(text, from, to, value, refusal);
     }
 
-    <T> T read(byte[] text, int from, int to, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
+    private <R> R read(byte[] text, int from, int to, DateTimeValue<R> value, DateTimeRefusal<R> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length);
         return judged(text, from, to, value, refusal);
     }
@@ -216,10 +190,10 @@ public final class DateTimeParser {
      * The one scan and the one judgement behind every form. {@code tryParse} and {@code isValid} pass functions of
      * the library's own that build no refusal, so that they catch nothing.
      */
-    private <T> T judged(Object text, int from, int to, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
+    private <R> R judged(Object text, int from, int to, DateTimeValue<R> value, DateTimeRefusal<R> refusal) {
         long scanned = DateTimeGrammar.dateTime(text, from, to);
         if (scanned < 0) {
-            return refusal instanceof Answer<T> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
+            return refusal instanceof Answer<R> answer ? answer.answer() : refusal.syntax(Input.sequence(text), from,
                     to, DateTimeGrammar.reason(scanned), DateTimeGrammar.index(scanned));
         }
         int offset = (int) scanned;
@@ -237,7 +211,7 @@ public final class DateTimeParser {
         if (broken == null) {
             return value.of(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset);
         }
-        return refusal instanceof Answer<T> answer ? answer.answer() : refusal.constraint(Input.sequence(text), from,
+        return refusal instanceof Answer<R> answer ? answer.answer() : refusal.constraint(Input.sequence(text), from,
                 to, this, broken, year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset);
     }
 
@@ -288,23 +262,28 @@ public final class DateTimeParser {
     }
 
     /** The answer of {@code tryParse} and {@code isValid} to every refusal, a constant, so that none allocates. */
-    private record Answer<T>(T answer) implements DateTimeRefusal<T> {
+    private record Answer<A>(A answer) implements DateTimeRefusal<A> {
 
         @Override
-        public T syntax(CharSequence text, int from, int to, Reason reason, int index) {
+        public A syntax(CharSequence text, int from, int to, Reason reason, int index) {
             return answer;
         }
 
         @Override
-        public T constraint(CharSequence text, int from, int to, DateTimeParser parser, Constraint constraint,
+        public A constraint(CharSequence text, int from, int to, DateTimeParser<?> parser, Constraint constraint,
                 int year, int month, int day, int hour, int minute, int second, int nano, int offsetSeconds,
                 boolean unknownOffset) {
             return answer;
         }
     }
 
-    /** The options of a {@link DateTimeParser}, each unset until given; an option given twice is the second. */
-    public static final class Builder {
+    /**
+     * The options of a {@link DateTimeParser}, and the value function and refusal it answers with, each unset until
+     * given; an option given twice is the second.
+     *
+     * @param <T> the value a parse of the parser built returns
+     */
+    public static final class Builder<T> {
 
         private OffsetDateTime min;
         private OffsetDateTime exclusiveMin;
@@ -312,29 +291,52 @@ public final class DateTimeParser {
         private OffsetDateTime exclusiveMax;
         private Integer fractionDigits;
 
-        Builder() {
+        private final DateTimeValue<T> value;
+        private final DateTimeRefusal<T> refusal;
+
+        Builder(DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
+            this.value = value;
+            this.refusal = refusal;
+        }
+
+        /**
+         * A builder of these options whose parser makes a value with {@code value} and answers a refusal with
+         * {@code refusal}, in place of {@link DateTimes#of} and {@link DateTimeRefusal#throwing()}. This builder is
+         * left as it was, so that no reference to it builds a parser of another value than its type says.
+         *
+         * @throws NullPointerException if an argument is null
+         */
+        public <U> Builder<U> reading(DateTimeValue<U> value, DateTimeRefusal<U> refusal) {
+            Builder<U> reading = new Builder<>(Objects.requireNonNull(value, "value"),
+                    Objects.requireNonNull(refusal, "refusal"));
+            reading.min = min;
+            reading.exclusiveMin = exclusiveMin;
+            reading.max = max;
+            reading.exclusiveMax = exclusiveMax;
+            reading.fractionDigits = fractionDigits;
+            return reading;
         }
 
         /** The earliest instant admitted. */
-        public Builder min(OffsetDateTime min) {
+        public Builder<T> min(OffsetDateTime min) {
             this.min = Objects.requireNonNull(min, "min");
             return this;
         }
 
         /** The instant every date-time admitted is after. */
-        public Builder exclusiveMin(OffsetDateTime exclusiveMin) {
+        public Builder<T> exclusiveMin(OffsetDateTime exclusiveMin) {
             this.exclusiveMin = Objects.requireNonNull(exclusiveMin, "exclusiveMin");
             return this;
         }
 
         /** The latest instant admitted. */
-        public Builder max(OffsetDateTime max) {
+        public Builder<T> max(OffsetDateTime max) {
             this.max = Objects.requireNonNull(max, "max");
             return this;
         }
 
         /** The instant every date-time admitted is before. */
-        public Builder exclusiveMax(OffsetDateTime exclusiveMax) {
+        public Builder<T> exclusiveMax(OffsetDateTime exclusiveMax) {
             this.exclusiveMax = Objects.requireNonNull(exclusiveMax, "exclusiveMax");
             return this;
         }
@@ -343,22 +345,22 @@ public final class DateTimeParser {
          * Admits only a date-time that is a whole number of 10<sup>-N</sup> seconds, {@code N} at most 9. It
          * constrains the value and not a spelling, as {@link TimeParser.Builder#fractionDigits} does.
          */
-        public Builder fractionDigits(int fractionDigits) {
+        public Builder<T> fractionDigits(int fractionDigits) {
             this.fractionDigits = fractionDigits;
             return this;
         }
 
         /**
-         * The parser of these options.
+         * The parser of these options and these functions.
          *
          * @throws IllegalArgumentException naming the options, where {@code min} and {@code exclusiveMin} are both
          *         set, or {@code max} and {@code exclusiveMax}, or the bounds admit no instant: the lower after the
          *         upper, or the two one instant and either exclusive; or where {@code fractionDigits} is outside 0
          *         to 9
          */
-        public DateTimeParser build() {
+        public DateTimeParser<T> build() {
             Options.checkBounds(min, exclusiveMin, max, exclusiveMax, OffsetDateTime.timeLineOrder());
-            return new DateTimeParser(this, fractionDigits == null ? 1 : Options.fractionStep(fractionDigits));
+            return new DateTimeParser<>(this, fractionDigits == null ? 1 : Options.fractionStep(fractionDigits));
         }
     }
 }

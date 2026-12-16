@@ -6,7 +6,8 @@
  * {@link io.ltr8.datetime.DateTimes}, {@link io.ltr8.datetime.Durations} and {@link io.ltr8.datetime.Periods} read
  * the text and write it; {@link io.ltr8.datetime.DateParser}, {@link io.ltr8.datetime.TimeParser},
  * {@link io.ltr8.datetime.DateTimeParser}, {@link io.ltr8.datetime.DurationParser} and
- * {@link io.ltr8.datetime.PeriodParser} also judge the value against bounds, a grid of fractional seconds and a step.
+ * {@link io.ltr8.datetime.PeriodParser} also judge the value against bounds, a grid of fractional seconds and a step,
+ * and are built with the caller's functions for what a parse makes and how it answers a refusal.
  *
  * <h2>Conformance to RFC 3339</h2>
  *

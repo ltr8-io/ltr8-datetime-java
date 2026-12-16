@@ -53,7 +53,7 @@ class SpanConstraintEquivalenceTest {
             Optional<Long> fractionDigits = random.nextInt(3) == 0 ? Optional.empty()
                     : Optional.of((long) random.nextInt(12) - 1);
             Optional<Duration> multipleOf = draw(random, DURATIONS, BEYOND);
-            DurationParser.Builder builder = Durations.parser();
+            DurationParser.Builder<Duration> builder = Durations.parser();
             min.ifPresent(builder::min);
             exclusiveMin.ifPresent(builder::exclusiveMin);
             max.ifPresent(builder::max);
@@ -70,7 +70,7 @@ class SpanConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, options);
                 continue;
             }
-            DurationParser parser = builder.build();
+            DurationParser<Duration> parser = builder.build();
             built++;
             for (int v = 0; v < VALUES; v++) {
                 Duration value = DURATIONS.get(random.nextInt(DURATIONS.size()));
@@ -92,7 +92,7 @@ class SpanConstraintEquivalenceTest {
             Optional<Period> max = draw(random, PERIODS, UNREAD);
             Optional<Period> exclusiveMax = draw(random, PERIODS, UNREAD);
             Optional<Period> multipleOf = draw(random, PERIODS, UNREAD);
-            PeriodParser.Builder builder = Periods.parser();
+            PeriodParser.Builder<Period> builder = Periods.parser();
             min.ifPresent(builder::min);
             exclusiveMin.ifPresent(builder::exclusiveMin);
             max.ifPresent(builder::max);
@@ -108,7 +108,7 @@ class SpanConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, options);
                 continue;
             }
-            PeriodParser parser = builder.build();
+            PeriodParser<Period> parser = builder.build();
             built++;
             for (int v = 0; v < VALUES; v++) {
                 Period value = random.nextInt(4) == 0 ? UNREAD.get(random.nextInt(UNREAD.size()))

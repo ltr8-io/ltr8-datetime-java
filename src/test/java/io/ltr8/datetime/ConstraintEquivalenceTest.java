@@ -35,7 +35,7 @@ class ConstraintEquivalenceTest {
         List<LocalDate> pool = pool(random, ConstraintEquivalenceTest::randomDate, Dates::parse);
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<LocalDate> bounds = Bounds.random(random, pool);
-            DateParser.Builder builder = Dates.parser();
+            DateParser.Builder<LocalDate> builder = Dates.parser();
             bounds.min.ifPresent(builder::min);
             bounds.exclusiveMin.ifPresent(builder::exclusiveMin);
             bounds.max.ifPresent(builder::max);
@@ -44,7 +44,7 @@ class ConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
-            DateParser parser = builder.build();
+            DateParser<LocalDate> parser = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 LocalDate value = pool.get(random.nextInt(pool.size()));
                 assertEquals(bounds.judge(value, LocalDate::compareTo).map(Enum::name),
@@ -60,7 +60,7 @@ class ConstraintEquivalenceTest {
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<OffsetTime> bounds = Bounds.random(random, pool);
             Optional<Long> fractionDigits = randomFractionDigits(random);
-            TimeParser.Builder builder = Times.parser();
+            TimeParser.Builder<OffsetTime> builder = Times.parser();
             bounds.min.ifPresent(builder::min);
             bounds.exclusiveMin.ifPresent(builder::exclusiveMin);
             bounds.max.ifPresent(builder::max);
@@ -70,7 +70,7 @@ class ConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
-            TimeParser parser = builder.build();
+            TimeParser<OffsetTime> parser = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 OffsetTime value = pool.get(random.nextInt(pool.size()));
                 Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
@@ -88,7 +88,7 @@ class ConstraintEquivalenceTest {
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<OffsetDateTime> bounds = Bounds.random(random, pool);
             Optional<Long> fractionDigits = randomFractionDigits(random);
-            DateTimeParser.Builder builder = DateTimes.parser();
+            DateTimeParser.Builder<OffsetDateTime> builder = DateTimes.parser();
             bounds.min.ifPresent(builder::min);
             bounds.exclusiveMin.ifPresent(builder::exclusiveMin);
             bounds.max.ifPresent(builder::max);
@@ -98,7 +98,7 @@ class ConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
-            DateTimeParser parser = builder.build();
+            DateTimeParser<OffsetDateTime> parser = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 OffsetDateTime value = pool.get(random.nextInt(pool.size()));
                 Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,

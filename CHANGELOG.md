@@ -1,11 +1,42 @@
 # Changelog
 
-What each version of `ltr8-datetime` changed. The versions are the project's, the same in every
-port.
+What each version of `ltr8-datetime` changed. Its `MAJOR.MINOR` is the project's, the same in every
+port; its patch is this port's own.
 
 ## Unreleased
 
 ### What breaks
+
+A parser's builder binds the value function and the refusal, and a read takes them nowhere else
+(ltr8-io/ltr8-datetime#39, after ltr8-io/ltr8-http#38). Each parser is generic in what it returns:
+`Dates.parser()` is a `DateParser.Builder<LocalDate>`, and `reading(value, refusal)` makes it a
+`DateParser.Builder<T>`; the same of `Times`, `DateTimes`, `Durations` and `Periods`. A caller that
+passed the two functions to a parse, or bound them in a reader, builds a parser with them once and
+parses with it:
+
+```java
+T t = DateParser.ANY.parse(text, value, refusal);       // or: DateParser.ANY.reader(value, refusal).read(text)
+T t = Dates.parser()/* options */.reading(value, refusal).build().parse(text);
+```
+
+Removed:
+
+- `DateReader`, `TimeReader`, `DateTimeReader`, `DurationReader` and `PeriodReader`, and each
+  parser's `reader(value, refusal)`.
+- Each parser's and each facade's `parse(CharSequence, value, refusal)`,
+  `parse(CharSequence, int, int, value, refusal)` and `parse(byte[], int, int, value, refusal)`.
+
+Added: `DateParser.Builder.reading(DateValue, DateRefusal)` and the same on each builder, which
+returns a new builder of the options given so far and leaves the one it is called on as it was.
+
+Changed:
+
+- `DateParser<T>` and each parser: `parse`, whole, ranged and of a `byte[]`, returns `T` through the
+  bound pair; `tryParse` returns an `Optional<T>`, made with the bound value function, and answers a
+  refusal empty without calling the bound refusal; a value function's null is `parse`'s null and
+  `tryParse`'s empty. `isValid` and `violation` call neither function. `DateParser.ANY` is a
+  `DateParser<LocalDate>`, and the facades' `parse`, `tryParse` and `isValid` are unchanged.
+- A refusal's `constraint` is handed the parser as `DateParser<?>` and its like.
 
 A refusal holds nothing of the input, and every refusal method is required
 (ltr8-io/ltr8-datetime#33, after ltr8-io/ltr8-io-standards#64). Compile again; where a refusal was

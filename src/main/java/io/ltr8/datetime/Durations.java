@@ -31,8 +31,8 @@ import java.util.Optional;
  * rounded.
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
- * {@link DurationConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512 at
- * most. A duration is written whatever its length.
+ * {@link DurationConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another,
+ * 512 at most. A duration is written whatever its length.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
@@ -75,28 +75,6 @@ public final class Durations {
         return DurationParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * What {@code value} makes of the duration {@code text} names, and otherwise what {@code refusal} answers:
-     * {@link DurationParser#parse(CharSequence, DurationValue, DurationRefusal)} of {@link DurationParser#ANY},
-     * which refuses only text that is not a duration.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, DurationValue<T> value, DurationRefusal<T> refusal) {
-        return DurationParser.ANY.parse(text, value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, DurationValue, DurationRefusal)} of the text {@code text} holds over
-     * {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, int from, int to, DurationValue<T> value,
-            DurationRefusal<T> refusal) {
-        return DurationParser.ANY.parse(text, from, to, value, refusal);
-    }
 
     /** The duration {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Duration> tryParse(CharSequence text) {
@@ -140,16 +118,6 @@ public final class Durations {
         return DurationParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * {@link DurationParser#parse(byte[], int, int, DurationValue, DurationRefusal)} of {@link DurationParser#ANY}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(byte[] text, int from, int to, DurationValue<T> value, DurationRefusal<T> refusal) {
-        return DurationParser.ANY.parse(text, from, to, value, refusal);
-    }
-
     /** Whether {@link #parse(byte[], int, int)} would return a duration. */
     public static boolean isValid(byte[] text, int from, int to) {
         return DurationParser.ANY.isValid(text, from, to);
@@ -187,8 +155,10 @@ public final class Durations {
      * Makes a {@link DurationParser} that admits only the texts of the lengths given, and the durations within the
      * bounds, on the fraction grid and on the step given. Each option is unset until given but for {@code maxLength},
      * which is 64, and a parser with none set admits every duration of such a text, as {@link DurationParser#ANY} does.
+     * Its parser makes the value with {@code Duration::ofSeconds} and refuses with {@link DurationRefusal#throwing()},
+     * unless {@link DurationParser.Builder#reading} gives it other functions.
      */
-    public static DurationParser.Builder parser() {
-        return new DurationParser.Builder();
+    public static DurationParser.Builder<Duration> parser() {
+        return new DurationParser.Builder<>(Duration::ofSeconds, DurationRefusal.throwing());
     }
 }

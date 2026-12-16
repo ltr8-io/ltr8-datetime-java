@@ -81,7 +81,7 @@ class CharSequenceInputTest {
         assertEquals(time, Times.tryParse(ranged, from, to).orElse(null));
         assertEquals(time != null, Times.isValid(ranged, from, to));
         assertEquals(time, TimeParser.ANY.tryParse(ranged, from, to).orElse(null));
-        TimeParser millis = Times.parser().fractionDigits(3).build();
+        TimeParser<OffsetTime> millis = Times.parser().fractionDigits(3).build();
         boolean onTheGrid = time != null && millis.violation(time).isEmpty();
         assertEquals(onTheGrid, millis.isValid(alone));
         assertEquals(onTheGrid, millis.tryParse(ranged, from, to).isPresent());

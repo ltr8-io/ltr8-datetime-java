@@ -9,9 +9,10 @@ import java.util.Objects;
  * throwing, so that the caller decides what a refusal is. Each method returns the parse's result or throws: the
  * caller's own exception, the value the parse would have made, or a replacement. What it returns is not judged again.
  *
- * <p>Each method receives the sequence and the range the parse was given, so that a function capturing nothing
- * serves every call and nothing is allocated for a refusal it handles. The sequence must not be retained past the
- * call. {@link #throwing()} is the refusal {@code parse} uses, and {@link #of} makes one of a function of each kind.
+ * <p>Each method receives the sequence and the range the parse was given, so that a function capturing nothing serves
+ * every call and nothing is allocated for a refusal it handles. The sequence must not be retained past the call.
+ * {@link #throwing()} is the refusal a parser has unless it is built with another, and {@link #of} makes one of a
+ * function of each kind.
  *
  * @param <T> the value the parse returns
  */
@@ -34,7 +35,7 @@ public interface DateRefusal<T> {
      *
      * @return the parse's result
      */
-    T constraint(CharSequence text, int from, int to, DateParser parser, Constraint constraint, int year,
+    T constraint(CharSequence text, int from, int to, DateParser<?> parser, Constraint constraint, int year,
             int month, int day);
 
     /**
@@ -52,7 +53,7 @@ public interface DateRefusal<T> {
             }
 
             @Override
-            public T constraint(CharSequence text, int from, int to, DateParser parser, Constraint option, int year,
+            public T constraint(CharSequence text, int from, int to, DateParser<?> parser, Constraint option, int year,
                     int month, int day) {
                 return constraint.constraint(text, from, to, parser, option, year, month, day);
             }
@@ -60,9 +61,10 @@ public interface DateRefusal<T> {
     }
 
     /**
-     * The refusal {@link DateParser#parse(CharSequence)} uses: it throws a {@link DateTimeSyntaxException} for text
-     * that is not a date and a {@link DateConstraintException} for one the options refuse, each with the reason,
-     * index, constraint and message {@code parse} gives, and returns nothing, so it serves a parse of any value.
+     * The refusal of a parser built without {@link DateParser.Builder#reading}: it throws a
+     * {@link DateTimeSyntaxException} for text that is not a date and a {@link DateConstraintException} for one the
+     * options refuse, each with the reason, index, constraint and message {@code parse} gives, and returns nothing, so
+     * it serves a parser of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> DateRefusal<T> throwing() {
@@ -87,7 +89,7 @@ public interface DateRefusal<T> {
     /** {@link DateRefusal#constraint} as a function of its own, which {@link #of} takes. */
     @FunctionalInterface
     interface ConstraintFunction<T> {
-        T constraint(CharSequence text, int from, int to, DateParser parser, Constraint constraint, int year,
+        T constraint(CharSequence text, int from, int to, DateParser<?> parser, Constraint constraint, int year,
                 int month, int day);
     }
 }
