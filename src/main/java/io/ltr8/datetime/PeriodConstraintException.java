@@ -1,5 +1,7 @@
 package io.ltr8.datetime;
 
+import java.time.Period;
+
 /**
  * Thrown by {@link PeriodParser#parse}, and by {@link PeriodRefusal#throwing()}, when the parser's options refuse a
  * text for its length, or the period it is: a different type from {@link SpanSyntaxException}, so that text not of
@@ -40,18 +42,27 @@ public final class PeriodConstraintException extends SpanParserException {
     }
 
     private final Constraint constraint;
-    /** The option's value, which the message states: an {@code Integer}, of a length, or a {@code Period}. */
-    private final Object bound;
+    /** The option's figure, a length; or 0, where the option is a {@code Period}. */
+    private final int figure;
+    private final Period value;
 
-    PeriodConstraintException(Constraint constraint, Object bound) {
+    PeriodConstraintException(Constraint constraint, int figure) {
         super(null);
         this.constraint = constraint;
-        this.bound = bound;
+        this.figure = figure;
+        this.value = null;
+    }
+
+    PeriodConstraintException(Constraint constraint, Period value) {
+        super(null);
+        this.constraint = constraint;
+        this.figure = 0;
+        this.value = value;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal("period", constraint.name(), bound);
+        return Options.refusal("period", constraint.name(), value == null ? Integer.toString(figure) : value.toString());
     }
 
     /** The option that refused the text or the period. */
@@ -66,6 +77,6 @@ public final class PeriodConstraintException extends SpanParserException {
      * one no option moves further.
      */
     public int bound() {
-        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? (Integer) bound : -1;
+        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;
     }
 }

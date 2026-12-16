@@ -296,15 +296,19 @@ public final class DurationParser<T> {
         return Math.abs(nanos) % step != 0 ? Constraint.MULTIPLE_OF : null;
     }
 
-    Object bound(Constraint constraint) {
+    int digits() {
+        return fractionDigits;
+    }
+
+    Duration bound(Constraint constraint) {
         return switch (constraint) {
-            case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
             case MULTIPLE_OF -> multipleOf;
-            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " refuses a text");
+            case MIN_LENGTH, MAX_LENGTH, FRACTION_DIGITS ->
+                    throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 

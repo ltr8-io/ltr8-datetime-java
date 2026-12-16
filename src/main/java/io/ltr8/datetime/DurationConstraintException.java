@@ -1,5 +1,7 @@
 package io.ltr8.datetime;
 
+import java.time.Duration;
+
 /**
  * Thrown by {@link DurationParser#parse}, and by {@link DurationRefusal#throwing()}, when the parser's options refuse
  * a text for its length, or the duration it is: a different type from {@link SpanSyntaxException}, so that text not
@@ -43,21 +45,27 @@ public final class DurationConstraintException extends SpanParserException {
     }
 
     private final Constraint constraint;
-    /**
-     * The option's value, which the message states: an {@code Integer} of a length or {@code fractionDigits}, or a
-     * {@code Duration}.
-     */
-    private final Object bound;
+    /** The option's figure, a length or {@code fractionDigits}; or 0, where the option is a {@code Duration}. */
+    private final int figure;
+    private final Duration value;
 
-    DurationConstraintException(Constraint constraint, Object bound) {
+    DurationConstraintException(Constraint constraint, int figure) {
         super(null);
         this.constraint = constraint;
-        this.bound = bound;
+        this.figure = figure;
+        this.value = null;
+    }
+
+    DurationConstraintException(Constraint constraint, Duration value) {
+        super(null);
+        this.constraint = constraint;
+        this.figure = 0;
+        this.value = value;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal("duration", constraint.name(), bound);
+        return Options.refusal("duration", constraint.name(), value == null ? Integer.toString(figure) : value.toString());
     }
 
     /** The option that refused the text or the duration. */
@@ -72,6 +80,6 @@ public final class DurationConstraintException extends SpanParserException {
      * one no option moves further.
      */
     public int bound() {
-        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? (Integer) bound : -1;
+        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;
     }
 }

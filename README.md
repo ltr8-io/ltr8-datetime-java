@@ -144,7 +144,8 @@ grow with the text. The refusal
 is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, its `bound()` is the figure, and its message states
 it, as `the text is longer than maxLength, 64 code points`. A text over a `maxLength` of 512, the most it may be set to,
-can be moved no further: its receiver tells so by `bound()`.
+can be moved no further: its receiver tells so by `bound()`. Every other constraint refusal, of a value and not a text's
+length, answers `bound()` with -1, a date's, a time's and a date-time's among them.
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new kind of refusal
 is a change a caller sees too ([Refusals](#refusals)).
 

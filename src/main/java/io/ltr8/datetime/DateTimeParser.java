@@ -261,13 +261,17 @@ public final class DateTimeParser<T> {
         return (days - DAYS_0000_TO_1970) * SECONDS_PER_DAY + hour * 3600 + minute * 60 + second - offsetSeconds;
     }
 
-    Object bound(Constraint constraint) {
+    int digits() {
+        return fractionDigits;
+    }
+
+    OffsetDateTime bound(Constraint constraint) {
         return switch (constraint) {
-            case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
+            case FRACTION_DIGITS -> throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 

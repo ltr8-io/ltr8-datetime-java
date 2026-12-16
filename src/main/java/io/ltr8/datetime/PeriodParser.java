@@ -289,7 +289,7 @@ public final class PeriodParser<T> {
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
             case MULTIPLE_OF -> multipleOf;
-            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " refuses a text");
+            case MIN_LENGTH, MAX_LENGTH -> throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Locale;
@@ -202,6 +203,12 @@ class LengthBoundTest {
         PeriodParser<Period> periods = Periods.parser().minLength(5).maxLength(6).build();
         assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse("P100Y6M")).getMessage());
+        assertEquals(-1, assertThrows(DateConstraintException.class,
+                () -> Dates.parser().min(LocalDate.of(2026, 1, 1)).build().parse("2025-12-31")).bound());
+        assertEquals(-1, assertThrows(TimeConstraintException.class,
+                () -> Times.parser().fractionDigits(0).build().parse("10:15:30.5Z")).bound());
+        assertEquals(-1, assertThrows(DateTimeConstraintException.class,
+                () -> DateTimes.parser().fractionDigits(0).build().parse("2026-01-31T10:15:30.5Z")).bound());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
         assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse(octets, 1, 4)).getMessage());
@@ -212,7 +219,7 @@ class LengthBoundTest {
         assertEquals(message, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longer)).getMessage());
     }
 
-    /** A length refusal carries its figure as data, through the throwing refusal and a caller's own; a value's none. */
+    /** A length refusal carries its bound as data; a refusal of a value, of a date, a time or a date-time, -1. */
     @Test
     void aLengthRefusalCarriesItsBoundAndARefusalOfTheValueNone() {
         String longest = "P" + "0".repeat(511) + "1D";
@@ -230,6 +237,12 @@ class LengthBoundTest {
                 () -> Durations.parser().fractionDigits(0).build().parse("PT0.5S")).bound());
         assertEquals(-1, assertThrows(PeriodConstraintException.class,
                 () -> Periods.parser().max(Period.ofYears(1)).build().parse("P2Y")).bound());
+        assertEquals(-1, assertThrows(DateConstraintException.class,
+                () -> Dates.parser().min(LocalDate.of(2026, 1, 1)).build().parse("2025-12-31")).bound());
+        assertEquals(-1, assertThrows(TimeConstraintException.class,
+                () -> Times.parser().fractionDigits(0).build().parse("10:15:30.5Z")).bound());
+        assertEquals(-1, assertThrows(DateTimeConstraintException.class,
+                () -> DateTimes.parser().fractionDigits(0).build().parse("2026-01-31T10:15:30.5Z")).bound());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
         assertEquals(5, assertThrows(PeriodConstraintException.class,
                 () -> Periods.parser().minLength(5).build().parse(octets, 1, 4)).bound());

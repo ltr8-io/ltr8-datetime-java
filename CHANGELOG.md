@@ -41,8 +41,10 @@ Added:
 - `limit(text, from, to, limit, bound, index)` on `TimeRefusal`, `DateTimeRefusal`,
   `DurationRefusal` and `PeriodRefusal`, with no default, its `LimitFunction`, and a fourth (or
   fifth) argument to each one's `of`. A date meets no limit, and `DateRefusal` is unchanged.
-- `DurationConstraintException.bound()` and `PeriodConstraintException.bound()`: the `minLength` or
-  `maxLength` a text was held to, and -1 for a constraint of the value.
+- `bound()`, an `int`, on each constraint exception: of a duration or a period, the `minLength` or
+  `maxLength` a text was held to; and -1 for every other constraint, a `min`, a `max`, a
+  `fractionDigits` or a `multipleOf` among them, and for every constraint of a date, a time or a
+  date-time, none of which judges a text's length.
 
 Removed: `FRACTION_LENGTH` from `DateTimeSyntaxException.Reason`, and `FRACTION_LENGTH`, `MAGNITUDE`
 and `MONTHS_RANGE` from `SpanSyntaxException.Reason`; each refusal's `serialVersionUID`, since no

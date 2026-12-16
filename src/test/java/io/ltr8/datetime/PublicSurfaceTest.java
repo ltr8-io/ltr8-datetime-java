@@ -222,9 +222,9 @@ class PublicSurfaceTest {
     @Test
     void theExceptionsHaveExactlyTheSettledMembers() {
         assertEquals(Set.of("reason()", "index()", "detail()"), publicMembers(DateTimeSyntaxException.class));
-        assertEquals(Set.of("constraint()"), publicMembers(DateConstraintException.class));
-        assertEquals(Set.of("constraint()"), publicMembers(TimeConstraintException.class));
-        assertEquals(Set.of("constraint()"), publicMembers(DateTimeConstraintException.class));
+        assertEquals(Set.of("constraint()", "bound()"), publicMembers(DateConstraintException.class));
+        assertEquals(Set.of("constraint()", "bound()"), publicMembers(TimeConstraintException.class));
+        assertEquals(Set.of("constraint()", "bound()"), publicMembers(DateTimeConstraintException.class));
         assertEquals(Set.of("reason()"), publicMembers(DateTimeTextException.class));
         assertEquals(Set.of("reason()", "index()", "detail()"), publicMembers(SpanSyntaxException.class));
         assertEquals(Set.of("constraint()", "bound()"), publicMembers(DurationConstraintException.class));
@@ -234,6 +234,10 @@ class PublicSurfaceTest {
         assertEquals(Set.of("limit()", "bound()", "index()"), publicMembers(SpanLimitException.class));
         assertEquals(int.class, accessor(DateTimeLimitException.class, "bound").getReturnType());
         assertEquals(long.class, accessor(SpanLimitException.class, "bound").getReturnType());
+        for (Class<?> type : List.of(DateConstraintException.class, TimeConstraintException.class,
+                DateTimeConstraintException.class, DurationConstraintException.class, PeriodConstraintException.class)) {
+            assertEquals(int.class, accessor(type, "bound").getReturnType(), type.getSimpleName());
+        }
         assertEquals(Set.of(), publicMembers(DateTimeParserException.class));
         assertEquals(Set.of(), publicMembers(SpanParserException.class));
         for (Class<?> type : List.of(DateTimeTextException.class, SpanTextException.class,

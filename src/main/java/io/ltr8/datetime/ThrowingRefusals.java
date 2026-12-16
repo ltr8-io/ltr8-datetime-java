@@ -32,7 +32,9 @@ final class ThrowingRefusals {
         public Object constraint(CharSequence text, int from, int to, TimeParser<?> parser,
                 TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
                 int offsetSeconds, boolean unknownOffset) {
-            throw new TimeConstraintException(constraint, parser.bound(constraint));
+            throw constraint == TimeConstraintException.Constraint.FRACTION_DIGITS
+                    ? new TimeConstraintException(constraint, parser.digits())
+                    : new TimeConstraintException(constraint, parser.bound(constraint));
         }
 
         @Override
@@ -53,7 +55,9 @@ final class ThrowingRefusals {
         public Object constraint(CharSequence text, int from, int to, DateTimeParser<?> parser,
                 DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour, int minute,
                 int second, int nano, int offsetSeconds, boolean unknownOffset) {
-            throw new DateTimeConstraintException(constraint, parser.bound(constraint));
+            throw constraint == DateTimeConstraintException.Constraint.FRACTION_DIGITS
+                    ? new DateTimeConstraintException(constraint, parser.digits())
+                    : new DateTimeConstraintException(constraint, parser.bound(constraint));
         }
 
         @Override
@@ -79,7 +83,9 @@ final class ThrowingRefusals {
         @Override
         public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
-            throw new DurationConstraintException(constraint, parser.bound(constraint));
+            throw constraint == DurationConstraintException.Constraint.FRACTION_DIGITS
+                    ? new DurationConstraintException(constraint, parser.digits())
+                    : new DurationConstraintException(constraint, parser.bound(constraint));
         }
 
         @Override

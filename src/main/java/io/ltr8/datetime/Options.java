@@ -62,17 +62,17 @@ final class Options {
      * is asked for and not when the exception is thrown: a bound's {@code toString} is the JDK's, and what it
      * allocates differs from one JDK to the next. It states the option and nothing of what was refused.
      */
-    static String refusal(String subject, String constraint, Object bound) {
+    static String refusal(String subject, String constraint, String figure) {
         return switch (constraint) {
-            case "MIN_LENGTH" -> "the text is shorter than minLength, " + bound + " code points";
-            case "MAX_LENGTH" -> "the text is longer than maxLength, " + bound + " code points";
-            case "FRACTION_DIGITS" -> "the " + subject + " is not a whole number of 10^-" + bound
-                    + " seconds, as fractionDigits " + bound + " requires";
-            case "MIN" -> "the " + subject + " is before min " + bound;
-            case "EXCLUSIVE_MIN" -> "the " + subject + " is not after exclusiveMin " + bound;
-            case "MAX" -> "the " + subject + " is after max " + bound;
-            case "EXCLUSIVE_MAX" -> "the " + subject + " is not before exclusiveMax " + bound;
-            default -> "the " + subject + " is not a multiple of multipleOf " + bound;
+            case "MIN_LENGTH" -> "the text is shorter than minLength, " + figure + " code points";
+            case "MAX_LENGTH" -> "the text is longer than maxLength, " + figure + " code points";
+            case "FRACTION_DIGITS" -> "the " + subject + " is not a whole number of 10^-" + figure
+                    + " seconds, as fractionDigits " + figure + " requires";
+            case "MIN" -> "the " + subject + " is before min " + figure;
+            case "EXCLUSIVE_MIN" -> "the " + subject + " is not after exclusiveMin " + figure;
+            case "MAX" -> "the " + subject + " is after max " + figure;
+            case "EXCLUSIVE_MAX" -> "the " + subject + " is not before exclusiveMax " + figure;
+            default -> "the " + subject + " is not a multiple of multipleOf " + figure;
         };
     }
 

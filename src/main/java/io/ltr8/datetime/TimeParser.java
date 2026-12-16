@@ -247,13 +247,17 @@ public final class TimeParser<T> {
         return utc >= exclusiveMaxUtc ? Constraint.EXCLUSIVE_MAX : null;
     }
 
-    Object bound(Constraint constraint) {
+    int digits() {
+        return fractionDigits;
+    }
+
+    OffsetTime bound(Constraint constraint) {
         return switch (constraint) {
-            case FRACTION_DIGITS -> fractionDigits;
             case MIN -> min;
             case EXCLUSIVE_MIN -> exclusiveMin;
             case MAX -> max;
             case EXCLUSIVE_MAX -> exclusiveMax;
+            case FRACTION_DIGITS -> throw new IllegalArgumentException(constraint + " has no bound");
         };
     }
 

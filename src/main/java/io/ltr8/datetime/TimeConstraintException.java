@@ -1,5 +1,7 @@
 package io.ltr8.datetime;
 
+import java.time.OffsetTime;
+
 /**
  * Thrown by {@link TimeParser#parse} when the text is a time and the parser's options refuse it: a different type
  * from {@link DateTimeSyntaxException} so that text not of the form and a time outside the options are told apart.
@@ -32,25 +34,38 @@ public final class TimeConstraintException extends DateTimeParserException {
     }
 
     private final Constraint constraint;
-    /**
-     * The option's value, which the message states: an {@code Integer} of {@code fractionDigits}, or an
-     * {@code OffsetTime}.
-     */
-    private final Object bound;
+    private final int digits;
+    private final OffsetTime value;
 
-    TimeConstraintException(Constraint constraint, Object bound) {
+    TimeConstraintException(Constraint constraint, int digits) {
         super(null);
         this.constraint = constraint;
-        this.bound = bound;
+        this.digits = digits;
+        this.value = null;
+    }
+
+    TimeConstraintException(Constraint constraint, OffsetTime value) {
+        super(null);
+        this.constraint = constraint;
+        this.digits = -1;
+        this.value = value;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal("time", constraint.name(), bound);
+        return Options.refusal("time", constraint.name(), value == null ? Integer.toString(digits) : value.toString());
     }
 
     /** The option that refused the time. */
     public Constraint constraint() {
         return constraint;
+    }
+
+    /**
+     * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a time judges the
+     * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
+     */
+    public int bound() {
+        return -1;
     }
 }

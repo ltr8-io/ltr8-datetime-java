@@ -31,21 +31,29 @@ public final class DateConstraintException extends DateTimeParserException {
     }
 
     private final Constraint constraint;
-    private final LocalDate bound;
+    private final LocalDate value;
 
-    DateConstraintException(Constraint constraint, LocalDate bound) {
+    DateConstraintException(Constraint constraint, LocalDate value) {
         super(null);
         this.constraint = constraint;
-        this.bound = bound;
+        this.value = value;
     }
 
     @Override
     public String getMessage() {
-        return Options.refusal("date", constraint.name(), bound);
+        return Options.refusal("date", constraint.name(), value.toString());
     }
 
     /** The option that refused the date. */
     public Constraint constraint() {
         return constraint;
+    }
+
+    /**
+     * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a date judges the
+     * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
+     */
+    public int bound() {
+        return -1;
     }
 }
