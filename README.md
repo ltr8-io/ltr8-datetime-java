@@ -81,8 +81,8 @@ A span may be written with any number of leading zeros, so every read of one hol
 
 | What is read | Default `maxLength` | At most | What is counted |
 |---|---|---|---|
-| a duration, by every read of `Durations`, `DurationParser` and `DurationReader` | 64 | 512 | code points of the text |
-| a period, by every read of `Periods`, `PeriodParser` and `PeriodReader` | 64 | 512 | code points of the text |
+| a duration, by every read of `Durations` and `DurationParser` | 64 | 512 | code points of the text |
+| a period, by every read of `Periods` and `PeriodParser` | 64 | 512 | code points of the text |
 
 The limit is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
 zero included, or of the range where one is read. Every span is ASCII, a character a code point. A character beyond
@@ -101,13 +101,13 @@ longer than maxLength, 64 code points`.
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 
 **To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
-catch the one exception or the other, or give a read a `DurationRefusal` or a `PeriodRefusal` ([below](#use)): it is called
-at `length` for the one and at `syntax` for the other, and nothing is thrown.
+catch the one exception or the other, or build a parser reading a `DurationRefusal` or a `PeriodRefusal`
+([below](#use)): it is called at `length` for the one and at `syntax` for the other, and nothing is thrown.
 
 **To raise it**, a caller makes a parser:
 
 ```java
-DurationParser longer = Durations.parser().maxLength(128).build();
+DurationParser<Duration> longer = Durations.parser().maxLength(128).build();
 longer.parse("PT" + "0".repeat(80) + "90M");                             // 90 minutes, which Durations.parse refuses
 ```
 
@@ -146,11 +146,11 @@ format's constraint exception, `DateConstraintException` to `PeriodConstraintExc
 the option:
 
 ```java
-DurationParser slot = Durations.parser().min(Duration.ZERO).max(Duration.ofHours(8))
+DurationParser<Duration> slot = Durations.parser().min(Duration.ZERO).max(Duration.ofHours(8))
         .multipleOf(Duration.ofMinutes(15)).build();
 slot.parse("PT1H45M");                                                   // a Duration
 slot.tryParse("PT1H50M");                                                // Optional.empty(): off the step
-TimeParser millis = Times.parser().fractionDigits(3).build();
+TimeParser<OffsetTime> millis = Times.parser().fractionDigits(3).build();
 millis.isValid("10:15:30.0001Z");                                        // false: finer than a millisecond
 ```
 
@@ -161,22 +161,50 @@ bound above the upper or equal to it where either is exclusive, a step not above
 [lengths](#the-limit-on-a-spans-length) that admit nothing. It does not look for a value the options admit: a period's
 `min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which refuses every period.
 
-A caller that builds its own value, or answers a refusal without an exception, passes two functions: the value
-function receives the fields as primitives, and the refusal the reason and index, or the option broken and the fields.
-A refusal has a method for each kind, `syntax` and `constraint`, and a duration's and a period's a third, `length`,
-told the option and its limit; none has a default, since every one may be called, a span's `length` by every parser.
-`DateRefusal.of(syntax, constraint)` and its siblings make one of a lambda for each, and a kind the caller does not
-answer itself is passed on to `throwing()`'s, as `DateRefusal.<Day>throwing()::constraint`. A reader binds the two
-once. Text held as ASCII or UTF-8 octets is read in place from a `byte[]`, and the fields are written back into one:
+A caller that builds its own value, or answers a refusal without an exception, builds a parser with two functions:
+`reading(value, refusal)` on the builder, after any options. The value function receives the fields as primitives, and
+the refusal the reason and index, or the option broken and the fields. A refusal has a method for each kind, `syntax`
+and `constraint`, and a duration's and a period's a third, `length`, told the option and its limit; none has a
+default, since every one may be called, a span's `length` by every parser. `DateRefusal.of(syntax, constraint)` and its
+siblings make one of a lambda for each, and a kind the caller does not answer itself is passed on to `throwing()`'s,
+as `DateRefusal.<Day>throwing()::constraint`.
+
+`reading` returns a new builder of the options given so far, `DateParser.Builder<Day>` from a
+`DateParser.Builder<LocalDate>`, and leaves the one it is called on as it was. Without it, a parser makes the
+`java.time` value and refuses with `throwing()`. The parser's `parse` answers through the two functions, whole, over a
+range or over a range of a `byte[]`, whose octets the refusal is handed as a `CharSequence`, a character an octet, so
+that an index into it is an index into the array. `tryParse` makes its value with the value function and answers a
+refusal empty itself, never calling the refusal; `isValid` and `violation` call neither. A value function that returns
+null makes `parse` return null and `tryParse` empty. The fields are written back into a `byte[]` by `writeText`:
 
 ```java
 record Day(int year, int month, int day) {}
-DateReader<Day> days = DateParser.ANY.reader(Day::new, DateRefusal.of((text, from, to, reason, index) -> null,
-        DateRefusal.<Day>throwing()::constraint));
-Day day = days.read(octets, from, to);                                   // null where not a date
-long nanos = Durations.parse("PT1.5S", (seconds, nano) -> seconds * 1_000_000_000L + nano,
-        DurationRefusal.throwing());                                     // the exception parse throws
+DateParser<Day> days = Dates.parser().reading(Day::new, DateRefusal.of((text, from, to, reason, index) -> null,
+        DateRefusal.<Day>throwing()::constraint)).build();
+Day day = days.parse(octets, from, to);                                  // null where not a date
+DurationParser<Long> nanos = Durations.parser().reading((seconds, nano) -> seconds * 1_000_000_000L + nano,
+        DurationRefusal.throwing()).build();
+long elapsed = nanos.parse("PT1.5S");                                    // the exception parse throws, if not
 int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false, buffer, at);
+```
+
+A validating parser that says why answers `Boolean.TRUE` where `isValid` answers true and `Boolean.FALSE` where it
+answers false, its refusal keeping the reason and the index in a holder the caller owns. Neither answer allocates:
+
+```java
+final class Why { Enum<?> code; int index = -1; }
+Why why = new Why();
+DateTimeParser<Boolean> valid = DateTimes.parser().reading(
+        (year, month, day, hour, minute, second, nano, offset, unknown) -> Boolean.TRUE,
+        DateTimeRefusal.of((text, from, to, reason, index) -> {
+            why.code = reason;
+            why.index = index;
+            return Boolean.FALSE;
+        }, (text, from, to, parser, constraint, year, month, day, hour, minute, second, nano, offset, unknown) -> {
+            why.code = constraint;
+            return Boolean.FALSE;
+        })).build();
+valid.parse("2026-01-31T24:15:30Z");                                     // false: HOUR, at index 11
 ```
 
 | Format | Value function's fields |
@@ -187,11 +215,11 @@ int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false, buffer, at);
 | duration | `long seconds, int nano`, as `Duration` holds them: `-PT1.5S` is `-2` and `500000000` |
 | period | `int months` |
 
-`offsetSeconds` is the offset as written, to `±23:59`, and `unknownOffset` is set for `-00:00`. A leap second is
-refused whatever the functions, as `parse` refuses it. `Times.of`, `DateTimes.of` and `Periods.of` are the value
-functions `parse` uses; `LocalDate::of` and `Duration::ofSeconds` are the others. A writer refuses fields no read gives,
-and a `byte[]` too short, before it writes anything. There is no `StringBuilder` writer: one writing a character at a
-time measured slower than appending the value's `toString()`.
+`offsetSeconds` is the offset as written, to `±23:59`, and `unknownOffset` is set for `-00:00`. A leap second is refused
+whatever the functions, as `parse` refuses it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a
+parser built without `reading`; `LocalDate::of` and `Duration::ofSeconds` are the others. A writer refuses fields no
+read gives, and a `byte[]` too short, before it writes anything. There is no `StringBuilder` writer: one writing a
+character at a time measured slower than appending the value's `toString()`.
 
 ## What a parse allocates
 
@@ -235,8 +263,10 @@ figure in its row.
 | `Periods.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
 | a configured `PeriodParser`, `.parse` | `Period` (24) | 0 | 2,800, off its step | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
-| any format, `parse` with a caller's functions, or a reader's `read` | what they return | 0 | | 0, and 0 for a bound |
+| any format, a parser built `reading` a caller's functions, `.parse` | what they return | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
+| the same parser, `.tryParse` | `Optional` of what the value function returns | 16: the `Optional` | | 0 |
+| a validating parser, `Boolean.TRUE` and a refusal that records why | `Boolean` | 0 | | 0 |
 | a duration or a period past the limit on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
 | `writeText` of any format | the index after it | 0 | | |
 
@@ -254,9 +284,10 @@ back by the offset. Here the value is counted with its offset already made:
 | `2026-01-01T21:30:00+20:00` | 72: the first `OffsetDateTime`, its `LocalDate` shared with the second |
 | `2026-01-31T10:15:30+20:00` | 96: the first `OffsetDateTime`, the date at UTC being another |
 
-`isValid` and a caller's functions make no offset and no value, and allocate nothing for any of these.
+`isValid` and a parser reading a caller's functions make no offset and no value, and allocate nothing for any of these.
 
-The caller's functions measured capture nothing and build nothing. `text` allocates the `String` it returns and,
+The caller's functions measured capture nothing and build nothing; the validating parser's refusal writes its reason
+to a static field. `text` allocates the `String` it returns and,
 beyond it, the `byte[]` the text is built in: 32 bytes for the date, 40 for the time, 56 for the date-time, 48 for
 the duration and 24 for the period above.
 
@@ -289,13 +320,13 @@ fractions of 0 to 9 digits and offsets of `Z` and whole hours, JDK 25.0.2, Apple
 
 | | ns | `java.time`'s |
 |---|---|---|
-| `Dates.parse` / `isValid` / with a caller's functions / of a `byte[]` | 15 / 14 / 13 / 14 | `LocalDate.parse`: 73 |
-| `Times.parse` / with a caller's functions | 24 / 20 | `OffsetTime.parse`: 282 |
-| `DateTimes.parse` / `isValid` / with a caller's functions | 71 / 28 / 28 | `OffsetDateTime.parse`: 463 |
-| `DateTimes.parse` of a `byte[]`, with a caller's functions | 23 | |
+| `Dates.parse` / `isValid` / reading a caller's functions / of a `byte[]` | 15 / 14 / 13 / 14 | `LocalDate.parse`: 73 |
+| `Times.parse` / reading a caller's functions | 24 / 20 | `OffsetTime.parse`: 282 |
+| `DateTimes.parse` / `isValid` / reading a caller's functions | 71 / 28 / 28 | `OffsetDateTime.parse`: 463 |
+| `DateTimes.parse` of a `byte[]`, reading a caller's functions | 23 | |
 | `DateTimes.parse` of `Instant.toString()`'s texts | 69 | `Instant.parse`: 306 |
-| `Durations.parse` / with a caller's functions | 28 / 29 | `Duration.parse`: 151 |
-| `Periods.parse` / with a caller's functions | 17 / 17 | `Period.parse`: 99 |
+| `Durations.parse` / reading a caller's functions | 28 / 29 | `Duration.parse`: 151 |
+| `Periods.parse` / reading a caller's functions | 17 / 17 | `Period.parse`: 99 |
 | `Dates.text` / `writeText` | 8.9 / 4.1 | `LocalDate.toString()`: 22 |
 | `Times.text` / `writeText` | 19 / 13 | `OffsetTime.toString()`: 28 |
 | `DateTimes.text` / `writeText` | 23 / 23 | `OffsetDateTime.toString()`: 45 |

@@ -79,25 +79,25 @@ class RefusalHoldsNothingOfTheTextTest {
         String longest = "PT" + "13579".repeat(20) + "S";
         String period = "P" + "24680".repeat(20) + "M";
         List<Object[]> refused = List.of(
-                new Object[] {durations(DurationParser.ANY, true), longest},
-                new Object[] {durations(Durations.parser().minLength(20).build(), false), "PT13H47M"},
-                new Object[] {periods(PeriodParser.ANY, true), period},
-                new Object[] {periods(Periods.parser().minLength(20).build(), false), "P13Y6M"});
+                new Object[] {durations(Durations.parser(), true), longest},
+                new Object[] {durations(Durations.parser().minLength(20), false), "PT13H47M"},
+                new Object[] {periods(Periods.parser(), true), period},
+                new Object[] {periods(Periods.parser().minLength(20), false), "P13Y6M"});
         assertEquals(84, refusedByConstraint(refused));
     }
 
     @Test
     void noConstraintRefusalHoldsTheValue() {
         List<Object[]> refused = List.of(
-                new Object[] {dates(Dates.parser().min(LocalDate.of(2000, 1, 1)).build(), false), "1987-06-15"},
-                new Object[] {times(Times.parser().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)).build(), false),
+                new Object[] {dates(Dates.parser().min(LocalDate.of(2000, 1, 1)), false), "1987-06-15"},
+                new Object[] {times(Times.parser().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)), false),
                     "13:47:58Z"},
-                new Object[] {times(Times.parser().fractionDigits(2).build(), false), "13:47:58.135Z"},
+                new Object[] {times(Times.parser().fractionDigits(2), false), "13:47:58.135Z"},
                 new Object[] {dateTimes(DateTimes.parser().min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
-                        ZoneOffset.UTC)).build(), false), "1987-06-15T13:47:58Z"},
-                new Object[] {durations(Durations.parser().multipleOf(Duration.ofMinutes(15)).build(), false),
+                        ZoneOffset.UTC)), false), "1987-06-15T13:47:58Z"},
+                new Object[] {durations(Durations.parser().multipleOf(Duration.ofMinutes(15)), false),
                     "PT47M"},
-                new Object[] {periods(Periods.parser().min(Period.ofYears(20)).build(), false), "P13Y6M"});
+                new Object[] {periods(Periods.parser().min(Period.ofYears(20)), false), "P13Y6M"});
         assertEquals(108, refusedByConstraint(refused));
     }
 
@@ -211,29 +211,31 @@ class RefusalHoldsNothingOfTheTextTest {
 
     private static List<Parse> paths(List<String> texts) {
         if (texts == DATES) {
-            return dates(DateParser.ANY, true);
+            return dates(Dates.parser(), true);
         }
         if (texts == TIMES) {
-            return times(TimeParser.ANY, true);
+            return times(Times.parser(), true);
         }
         if (texts == DATE_TIMES) {
-            return dateTimes(DateTimeParser.ANY, true);
+            return dateTimes(DateTimes.parser(), true);
         }
-        return texts == DURATIONS ? durations(DurationParser.ANY, true) : periods(PeriodParser.ANY, true);
+        return texts == DURATIONS ? durations(Durations.parser(), true) : periods(Periods.parser(), true);
     }
 
-    /** Each way a text reaches {@code parser}, and with {@code facade} the static entries that use it. */
-    private static List<Parse> dates(DateParser parser, boolean facade) {
-        DateReader<LocalDate> reader = parser.reader(LocalDate::of, DateRefusal.throwing());
-        List<Parse> paths = new ArrayList<>(List.of(
-                (text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                        : parser.parse((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets ? reader.read(octets, from, to)
-                        : reader.read((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets
-                        ? parser.parse(octets, from, to, LocalDate::of, DateRefusal.of(
-                                DateRefusal.<LocalDate>throwing()::syntax, DateRefusal.<LocalDate>throwing()::constraint))
-                        : parser.parse((CharSequence) text, from, to, LocalDate::of, DateRefusal.throwing())));
+    /**
+     * Each way a text reaches a parser of {@code options}: as built, reading another value with {@code throwing()},
+     * and reading the default value with a refusal of lambdas that throw as {@code throwing()} does; and with
+     * {@code facade} the static entries.
+     */
+    private static List<Parse> dates(DateParser.Builder<LocalDate> options, boolean facade) {
+        List<Parse> paths = new ArrayList<>();
+        for (DateParser<?> parser : List.of(options.build(),
+                options.reading((year, month, day) -> "", DateRefusal.throwing()).build(),
+                options.reading(LocalDate::of, DateRefusal.of(DateRefusal.<LocalDate>throwing()::syntax,
+                        DateRefusal.<LocalDate>throwing()::constraint)).build())) {
+            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
+                    : parser.parse((CharSequence) text, from, to));
+        }
         if (facade) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? Dates.parse(octets, from, to)
                     : Dates.parse((CharSequence) text, from, to));
@@ -241,16 +243,15 @@ class RefusalHoldsNothingOfTheTextTest {
         return paths;
     }
 
-    private static List<Parse> times(TimeParser parser, boolean facade) {
-        TimeReader<OffsetTime> reader = parser.reader(Times::of, TimeRefusal.throwing());
-        List<Parse> paths = new ArrayList<>(List.of(
-                (text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                        : parser.parse((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets ? reader.read(octets, from, to)
-                        : reader.read((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets
-                        ? parser.parse(octets, from, to, Times::of, TimeRefusal.throwing())
-                        : parser.parse((CharSequence) text, from, to, Times::of, TimeRefusal.throwing())));
+    private static List<Parse> times(TimeParser.Builder<OffsetTime> options, boolean facade) {
+        List<Parse> paths = new ArrayList<>();
+        for (TimeParser<?> parser : List.of(options.build(),
+                options.reading((hour, minute, second, nano, offset, unknown) -> "", TimeRefusal.throwing()).build(),
+                options.reading(Times::of, TimeRefusal.of(TimeRefusal.<OffsetTime>throwing()::syntax,
+                        TimeRefusal.<OffsetTime>throwing()::constraint)).build())) {
+            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
+                    : parser.parse((CharSequence) text, from, to));
+        }
         if (facade) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? Times.parse(octets, from, to)
                     : Times.parse((CharSequence) text, from, to));
@@ -258,16 +259,16 @@ class RefusalHoldsNothingOfTheTextTest {
         return paths;
     }
 
-    private static List<Parse> dateTimes(DateTimeParser parser, boolean facade) {
-        DateTimeReader<OffsetDateTime> reader = parser.reader(DateTimes::of, DateTimeRefusal.throwing());
-        List<Parse> paths = new ArrayList<>(List.of(
-                (text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                        : parser.parse((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets ? reader.read(octets, from, to)
-                        : reader.read((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets
-                        ? parser.parse(octets, from, to, DateTimes::of, DateTimeRefusal.throwing())
-                        : parser.parse((CharSequence) text, from, to, DateTimes::of, DateTimeRefusal.throwing())));
+    private static List<Parse> dateTimes(DateTimeParser.Builder<OffsetDateTime> options, boolean facade) {
+        List<Parse> paths = new ArrayList<>();
+        for (DateTimeParser<?> parser : List.of(options.build(),
+                options.reading((year, month, day, hour, minute, second, nano, offset, unknown) -> "",
+                        DateTimeRefusal.throwing()).build(),
+                options.reading(DateTimes::of, DateTimeRefusal.of(DateTimeRefusal.<OffsetDateTime>throwing()::syntax,
+                        DateTimeRefusal.<OffsetDateTime>throwing()::constraint)).build())) {
+            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
+                    : parser.parse((CharSequence) text, from, to));
+        }
         if (facade) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? DateTimes.parse(octets, from, to)
                     : DateTimes.parse((CharSequence) text, from, to));
@@ -275,17 +276,16 @@ class RefusalHoldsNothingOfTheTextTest {
         return paths;
     }
 
-    private static List<Parse> durations(DurationParser parser, boolean facade) {
-        DurationReader<Duration> reader = parser.reader(Duration::ofSeconds, DurationRefusal.throwing());
-        List<Parse> paths = new ArrayList<>(List.of(
-                (text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                        : parser.parse((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets ? reader.read(octets, from, to)
-                        : reader.read((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets
-                        ? parser.parse(octets, from, to, Duration::ofSeconds, DurationRefusal.throwing())
-                        : parser.parse((CharSequence) text, from, to, Duration::ofSeconds,
-                                DurationRefusal.throwing())));
+    private static List<Parse> durations(DurationParser.Builder<Duration> options, boolean facade) {
+        List<Parse> paths = new ArrayList<>();
+        for (DurationParser<?> parser : List.of(options.build(),
+                options.reading((seconds, nano) -> "", DurationRefusal.throwing()).build(),
+                options.reading(Duration::ofSeconds, DurationRefusal.of(DurationRefusal.<Duration>throwing()::syntax,
+                        DurationRefusal.<Duration>throwing()::length,
+                        DurationRefusal.<Duration>throwing()::constraint)).build())) {
+            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
+                    : parser.parse((CharSequence) text, from, to));
+        }
         if (facade) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? Durations.parse(octets, from, to)
                     : Durations.parse((CharSequence) text, from, to));
@@ -293,16 +293,16 @@ class RefusalHoldsNothingOfTheTextTest {
         return paths;
     }
 
-    private static List<Parse> periods(PeriodParser parser, boolean facade) {
-        PeriodReader<Period> reader = parser.reader(Periods::of, PeriodRefusal.throwing());
-        List<Parse> paths = new ArrayList<>(List.of(
-                (text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                        : parser.parse((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets ? reader.read(octets, from, to)
-                        : reader.read((CharSequence) text, from, to),
-                (text, from, to) -> text instanceof byte[] octets
-                        ? parser.parse(octets, from, to, Periods::of, PeriodRefusal.throwing())
-                        : parser.parse((CharSequence) text, from, to, Periods::of, PeriodRefusal.throwing())));
+    private static List<Parse> periods(PeriodParser.Builder<Period> options, boolean facade) {
+        List<Parse> paths = new ArrayList<>();
+        for (PeriodParser<?> parser : List.of(options.build(),
+                options.reading(months -> "", PeriodRefusal.throwing()).build(),
+                options.reading(Periods::of, PeriodRefusal.of(PeriodRefusal.<Period>throwing()::syntax,
+                        PeriodRefusal.<Period>throwing()::length, PeriodRefusal.<Period>throwing()::constraint))
+                        .build())) {
+            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
+                    : parser.parse((CharSequence) text, from, to));
+        }
         if (facade) {
             paths.add((text, from, to) -> text instanceof byte[] octets ? Periods.parse(octets, from, to)
                     : Periods.parse((CharSequence) text, from, to));

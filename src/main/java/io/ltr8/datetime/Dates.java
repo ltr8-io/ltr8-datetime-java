@@ -45,26 +45,6 @@ public final class Dates {
         return DateParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * What {@code value} makes of the date {@code text} names, and otherwise what {@code refusal} answers:
-     * {@link DateParser#parse(CharSequence, DateValue, DateRefusal)} of {@link DateParser#ANY}, which refuses only
-     * text that is not a date.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, DateValue<T> value, DateRefusal<T> refusal) {
-        return DateParser.ANY.parse(text, value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, DateValue, DateRefusal)} of the text {@code text} holds over {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, int from, int to, DateValue<T> value, DateRefusal<T> refusal) {
-        return DateParser.ANY.parse(text, from, to, value, refusal);
-    }
 
     /** The date {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<LocalDate> tryParse(CharSequence text) {
@@ -107,16 +87,6 @@ public final class Dates {
         return DateParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * {@link DateParser#parse(byte[], int, int, DateValue, DateRefusal)} of {@link DateParser#ANY}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(byte[] text, int from, int to, DateValue<T> value, DateRefusal<T> refusal) {
-        return DateParser.ANY.parse(text, from, to, value, refusal);
-    }
-
     /** Whether {@link #parse(byte[], int, int)} would return a date. */
     public static boolean isValid(byte[] text, int from, int to) {
         return DateParser.ANY.isValid(text, from, to);
@@ -148,10 +118,12 @@ public final class Dates {
     }
 
     /**
-     * Makes a {@link DateParser} that admits only the dates within the bounds given. Each option is unset until
-     * given, and a parser with none set admits every date, as {@link DateParser#ANY} does.
+     * Makes a {@link DateParser} that admits only the dates within the bounds given. Each option is unset until given,
+     * and a parser with none set admits every date, as {@link DateParser#ANY} does. Its parser makes the value with
+     * {@code LocalDate::of} and refuses with {@link DateRefusal#throwing()}, unless {@link DateParser.Builder#reading}
+     * gives it other functions.
      */
-    public static DateParser.Builder parser() {
-        return new DateParser.Builder();
+    public static DateParser.Builder<LocalDate> parser() {
+        return new DateParser.Builder<>(LocalDate::of, DateRefusal.throwing());
     }
 }

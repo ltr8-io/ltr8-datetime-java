@@ -51,28 +51,6 @@ public final class DateTimes {
         return DateTimeParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * What {@code value} makes of the date-time {@code text} names, and otherwise what {@code refusal} answers:
-     * {@link DateTimeParser#parse(CharSequence, DateTimeValue, DateTimeRefusal)} of {@link DateTimeParser#ANY},
-     * which refuses only text that is not a date-time.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
-        return DateTimeParser.ANY.parse(text, value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, DateTimeValue, DateTimeRefusal)} of the text {@code text} holds over
-     * {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, int from, int to, DateTimeValue<T> value,
-            DateTimeRefusal<T> refusal) {
-        return DateTimeParser.ANY.parse(text, from, to, value, refusal);
-    }
 
     /** The date-time {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<OffsetDateTime> tryParse(CharSequence text) {
@@ -115,24 +93,15 @@ public final class DateTimes {
         return DateTimeParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * {@link DateTimeParser#parse(byte[], int, int, DateTimeValue, DateTimeRefusal)} of {@link DateTimeParser#ANY}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(byte[] text, int from, int to, DateTimeValue<T> value, DateTimeRefusal<T> refusal) {
-        return DateTimeParser.ANY.parse(text, from, to, value, refusal);
-    }
-
     /** Whether {@link #parse(byte[], int, int)} would return a date-time. */
     public static boolean isValid(byte[] text, int from, int to) {
         return DateTimeParser.ANY.isValid(text, from, to);
     }
 
     /**
-     * The date-time the fields state, as {@link DateTimeValue#of} receives them: the {@link DateTimeValue}
-     * {@code parse} uses. An offset {@link ZoneOffset} holds is kept, and one beyond it gives the same instant at UTC.
+     * The date-time the fields state, as {@link DateTimeValue#of} receives them: the {@link DateTimeValue} of a parser
+     * built without {@link DateTimeParser.Builder#reading}. An offset {@link ZoneOffset} holds is kept, and one beyond
+     * it gives the same instant at UTC.
      *
      * @throws java.time.DateTimeException if a field is outside its range
      */
@@ -172,11 +141,12 @@ public final class DateTimes {
     }
 
     /**
-     * Makes a {@link DateTimeParser} that admits only the date-times within the bounds and on the fraction grid
-     * given. Each option is unset until given, and a parser with none set admits every date-time, as
-     * {@link DateTimeParser#ANY} does.
+     * Makes a {@link DateTimeParser} that admits only the date-times within the bounds and on the fraction grid given.
+     * Each option is unset until given, and a parser with none set admits every date-time, as
+     * {@link DateTimeParser#ANY} does. Its parser makes the value with {@link #of} and refuses with
+     * {@link DateTimeRefusal#throwing()}, unless {@link DateTimeParser.Builder#reading} gives it other functions.
      */
-    public static DateTimeParser.Builder parser() {
-        return new DateTimeParser.Builder();
+    public static DateTimeParser.Builder<OffsetDateTime> parser() {
+        return new DateTimeParser.Builder<>(DateTimes::of, DateTimeRefusal.throwing());
     }
 }

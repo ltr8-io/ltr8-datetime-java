@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Period;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -25,8 +26,8 @@ import org.junit.jupiter.api.Test;
  */
 class LengthLimitTest {
 
-    private static final DurationParser LONG_DURATIONS = Durations.parser().maxLength(512).build();
-    private static final PeriodParser LONG_PERIODS = Periods.parser().maxLength(512).build();
+    private static final DurationParser<Duration> LONG_DURATIONS = Durations.parser().maxLength(512).build();
+    private static final PeriodParser<Period> LONG_PERIODS = Periods.parser().maxLength(512).build();
 
     private static String answer(int from, Supplier<?> parse) {
         try {
@@ -61,8 +62,8 @@ class LengthLimitTest {
             int max = Math.max(1, points + random.nextInt(-3, 4));
             int min = Math.clamp(points + random.nextInt(-3, 4), 0, max);
             String refused = points < min ? "MIN_LENGTH" : points > max ? "MAX_LENGTH" : null;
-            DurationParser durations = Durations.parser().minLength(min).maxLength(max).build();
-            PeriodParser periods = Periods.parser().minLength(min).maxLength(max).build();
+            DurationParser<Duration> durations = Durations.parser().minLength(min).maxLength(max).build();
+            PeriodParser<Period> periods = Periods.parser().minLength(min).maxLength(max).build();
             String duration = refused != null ? refused : answer(0, () -> LONG_DURATIONS.parse(text));
             String period = refused != null ? refused : answer(0, () -> LONG_PERIODS.parse(text));
             String of = Quote.of(text) + ", " + points + " code points, min " + min + ", max " + max;
@@ -155,7 +156,7 @@ class LengthLimitTest {
      */
     @Test
     void aTextIsCountedNoFurtherThanTells() {
-        DurationParser durations = Durations.parser().maxLength(64).build();
+        DurationParser<Duration> durations = Durations.parser().maxLength(64).build();
         for (String repeated : new String[] {"0", "\u20AC"}) {
             Watched text = new Watched(100, repeated);
             assertEquals("MAX_LENGTH", answer(0, () -> durations.parse(text)));
@@ -191,12 +192,12 @@ class LengthLimitTest {
 
     @Test
     void aRefusalStatesTheLimitInForceAndNothingOfTheText() {
-        DurationParser durations = Durations.parser().minLength(5).maxLength(6).build();
+        DurationParser<Duration> durations = Durations.parser().minLength(5).maxLength(6).build();
         assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M")).getMessage());
         assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
                 DurationConstraintException.class, () -> durations.parse("PT1H30M", 0, 4)).getMessage());
-        PeriodParser periods = Periods.parser().minLength(5).maxLength(6).build();
+        PeriodParser<Period> periods = Periods.parser().minLength(5).maxLength(6).build();
         assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
                 PeriodConstraintException.class, () -> periods.parse("P100Y6M")).getMessage());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
@@ -223,11 +224,11 @@ class LengthLimitTest {
                 .getMessage());
         assertEquals(message, assertThrows(IllegalArgumentException.class, Periods.parser().minLength(65)::build)
                 .getMessage());
-        DurationParser durations = Durations.parser().minLength(4).maxLength(4).build();
+        DurationParser<Duration> durations = Durations.parser().minLength(4).maxLength(4).build();
         assertEquals(List.of(4, 4), List.of(durations.minLength(), durations.maxLength()));
         assertEquals(List.of(false, true, false), List.of(durations.isValid("P1D"), durations.isValid("P10D"),
                 durations.isValid("P100D")));
-        PeriodParser periods = Periods.parser().minLength(4).maxLength(4).build();
+        PeriodParser<Period> periods = Periods.parser().minLength(4).maxLength(4).build();
         assertEquals(List.of(4, 4), List.of(periods.minLength(), periods.maxLength()));
         assertEquals(List.of(false, true, false), List.of(periods.isValid("P1Y"), periods.isValid("P10Y"),
                 periods.isValid("P100Y")));
@@ -246,7 +247,7 @@ class LengthLimitTest {
     /** No value's text is past the default, and a length is no option a value breaks. */
     @Test
     void aValueIsWrittenWhateverALimitSays() {
-        DurationParser durations = Durations.parser().maxLength(1).build();
+        DurationParser<Duration> durations = Durations.parser().maxLength(1).build();
         assertEquals(Optional.empty(), durations.violation(Durations.LONGEST));
         assertEquals(Optional.empty(), Periods.parser().maxLength(1).build().violation(Periods.of(18)));
         assertTrue(Durations.text(Durations.LONGEST.negated()).length() <= 64);
@@ -286,7 +287,7 @@ class LengthLimitTest {
     @Test
     void theReadmesExampleDoesWhatItSays() throws IOException {
         String readme = Files.readString(Path.of("README.md"));
-        assertTrue(readme.contains("DurationParser longer = Durations.parser().maxLength(128).build();"));
+        assertTrue(readme.contains("DurationParser<Duration> longer = Durations.parser().maxLength(128).build();"));
         assertTrue(readme.contains("longer.parse(\"PT\" + \"0\".repeat(80) + \"90M\");"));
         String text = "PT" + "0".repeat(80) + "90M";
         assertEquals(Duration.ofMinutes(90), Durations.parser().maxLength(128).build().parse(text));

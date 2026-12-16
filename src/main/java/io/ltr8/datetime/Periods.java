@@ -22,8 +22,8 @@ import java.util.Optional;
  * ({@link SpanSyntaxException.Reason#MONTHS_RANGE}).
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
- * {@link PeriodConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512 at
- * most. A period is written whatever its length.
+ * {@link PeriodConstraintException}: the limit is this library's, and {@link #parser()} makes a parser of another, 512
+ * at most. A period is written whatever its length.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
@@ -64,27 +64,6 @@ public final class Periods {
         return PeriodParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * What {@code value} makes of the period {@code text} names, and otherwise what {@code refusal} answers:
-     * {@link PeriodParser#parse(CharSequence, PeriodValue, PeriodRefusal)} of {@link PeriodParser#ANY}, which
-     * refuses only text that is not a period.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        return PeriodParser.ANY.parse(text, value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, PeriodValue, PeriodRefusal)} of the text {@code text} holds over
-     * {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        return PeriodParser.ANY.parse(text, from, to, value, refusal);
-    }
 
     /** The period {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Period> tryParse(CharSequence text) {
@@ -128,25 +107,16 @@ public final class Periods {
         return PeriodParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * {@link PeriodParser#parse(byte[], int, int, PeriodValue, PeriodRefusal)} of {@link PeriodParser#ANY}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(byte[] text, int from, int to, PeriodValue<T> value, PeriodRefusal<T> refusal) {
-        return PeriodParser.ANY.parse(text, from, to, value, refusal);
-    }
-
     /** Whether {@link #parse(byte[], int, int)} would return a period. */
     public static boolean isValid(byte[] text, int from, int to) {
         return PeriodParser.ANY.isValid(text, from, to);
     }
 
     /**
-     * The period of {@code months} in years and months, each of the sign of the whole: the {@link PeriodValue}
-     * {@code parse} uses. {@link Period#ofMonths} is another, which keeps the months as months, so
-     * {@code Period.ofMonths(18)} is {@code P18M} where this is {@code P1Y6M}, and the two are not equal.
+     * The period of {@code months} in years and months, each of the sign of the whole: the {@link PeriodValue} of a
+     * parser built without {@link PeriodParser.Builder#reading}. {@link Period#ofMonths} is another, which keeps the
+     * months as months, so {@code Period.ofMonths(18)} is {@code P18M} where this is {@code P1Y6M}, and the two are not
+     * equal.
      */
     public static Period of(int months) {
         return Period.of(months / MONTHS_PER_YEAR, months % MONTHS_PER_YEAR, 0);
@@ -180,9 +150,11 @@ public final class Periods {
     /**
      * Makes a {@link PeriodParser} that admits only the texts of the lengths given, and the periods within the bounds
      * and on the step given. Each option is unset until given but for {@code maxLength}, which is 64, and a parser with
-     * none set admits every period of such a text, as {@link PeriodParser#ANY} does.
+     * none set admits every period of such a text, as {@link PeriodParser#ANY} does. Its parser makes the value with
+     * {@link #of} and refuses with {@link PeriodRefusal#throwing()}, unless {@link PeriodParser.Builder#reading} gives
+     * it other functions.
      */
-    public static PeriodParser.Builder parser() {
-        return new PeriodParser.Builder();
+    public static PeriodParser.Builder<Period> parser() {
+        return new PeriodParser.Builder<>(Periods::of, PeriodRefusal.throwing());
     }
 }

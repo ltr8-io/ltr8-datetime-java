@@ -36,9 +36,9 @@ import org.junit.jupiter.api.TestFactory;
 /**
  * The hub's conformance suite ({@code ltr8-datetime/conformance/cases/}). A case of a read format is judged through
  * each entry point of its parser and, where it sets no option, of its facade: the value function, which receives the
- * fields as written, passed to a parse and bound to a reader, and the {@code java.time} value; whole and over a
- * range; as text and as UTF-8 octets. An accepted case's {@code written} is {@code writeText} of the fields read. A
- * case of a {@code value} is a host value written by {@code text}.
+ * fields as written, bound to a parser with its refusal and answered by {@code parse} and {@code tryParse}, and the
+ * {@code java.time} value; whole and over a range; as text and as UTF-8 octets. An accepted case's {@code written} is
+ * {@code writeText} of the fields read. A case of a {@code value} is a host value written by {@code text}.
  */
 class HubVectorsTest {
 
@@ -156,12 +156,16 @@ class HubVectorsTest {
         int to = from + text.length();
         IntUnaryOperator utf16 = index -> Case.utf16(text, index);
         String p = r.name();
-        for (Fields f : List.of(r.fields(), r.reader())) {
-            String q = p + f.name();
-            same(q + " of a text", f.text().whole(text), c, 0, utf16, differences);
-            same(q + " of a text's range", f.text().ranged(buffer, from, to), c, from, utf16, differences);
-            same(q + " of a CharBuffer's range", f.text().ranged(CharBuffer.wrap(buffer), from, to), c, from, utf16,
+        if (r.fields() != null) {
+            String q = p + " reading the fields";
+            same(q + " of a text", r.fields().whole(text), c, 0, utf16, differences);
+            same(q + " of a text's range", r.fields().ranged(buffer, from, to), c, from, utf16, differences);
+            same(q + " of a CharBuffer's range", r.fields().ranged(CharBuffer.wrap(buffer), from, to), c, from, utf16,
                     differences);
+            quiet(q + ", tryParse(text)", (Optional<?>) r.fieldsTryParse().whole(text), c.accepted(),
+                    c.accepted() != null, differences);
+            quiet(q + ", tryParse(text, from, to)", (Optional<?>) r.fieldsTryParse().ranged(buffer, from, to),
+                    c.accepted(), c.accepted() != null, differences);
         }
         sameHost(p + ".parse(text)", r.host().whole(text), c, host, 0, utf16, differences);
         sameHost(p + ".parse(text, from, to)", r.host().ranged(new StringBuilder(buffer), from, to), c, host, from,
@@ -187,10 +191,10 @@ class HubVectorsTest {
         int from = BEFORE.length();
         int to = from + octets.length;
         String p = r.name();
-        for (Fields f : List.of(r.fields(), r.reader())) {
-            String q = p + f.name();
-            same(q + " of a byte[]", f.octets().at(octets, 0, octets.length), c, 0, unit, differences);
-            same(q + " of a byte[]'s range", f.octets().at(buffer, from, to), c, from, unit, differences);
+        if (r.fields() != null) {
+            String q = p + " reading the fields";
+            same(q + " of a byte[]", r.fieldsOctets().at(octets, 0, octets.length), c, 0, unit, differences);
+            same(q + " of a byte[]'s range", r.fieldsOctets().at(buffer, from, to), c, from, unit, differences);
         }
         sameHost(p + ".parse(byte[], from, to)", r.hostOctets().at(buffer, from, to), c, host, from, unit,
                 differences);
@@ -264,21 +268,13 @@ class HubVectorsTest {
         Object at(byte[] text, int from, int to);
     }
 
-    /** Each entry point, the whole-text forms called as themselves so that each is judged. */
-    private record Reads(String name, Fields fields, Fields reader, Both host, Octets hostOctets, Both tryParse,
-            BothTest isValid, OctetsTest isValidOctets, Function<Object, Optional<String>> violation) {
-    }
-
-    /** One way to the value function and the refusal function, for text and for octets. */
-    private record Fields(String name, Both text, Octets octets) {
-
-        static Fields parse(Both text, Octets octets) {
-            return new Fields(".parse with functions", text, octets);
-        }
-
-        static Fields reader(Both text, Octets octets) {
-            return new Fields(".reader's read", text, octets);
-        }
+    /**
+     * Each entry point, the whole-text forms called as themselves so that each is judged. The three of the fields are a
+     * parser's built {@code reading} the fields and a refusal, and a facade, which binds no function, has none.
+     */
+    private record Reads(String name, Both fields, Octets fieldsOctets, Both fieldsTryParse, Both host,
+            Octets hostOctets, Both tryParse, BothTest isValid, OctetsTest isValidOctets,
+            Function<Object, Optional<String>> violation) {
     }
 
     private record Both(Whole w, Ranged r) {
@@ -316,58 +312,46 @@ class HubVectorsTest {
     private static Reads parser(Case c) {
         return switch (c.format()) {
             case "date" -> {
-                DateParser.Builder b = Dates.parser();
+                DateParser.Builder<LocalDate> b = Dates.parser();
                 bounds(c, Dates::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
-                DateParser p = b.build();
-                DateReader<Object> r = p.reader(DATE, DATE_REFUSAL);
-                yield new Reads("parser",
-                        Fields.parse(new Both(t -> p.parse(t, DATE, DATE_REFUSAL),
-                                (t, f, e) -> p.parse(t, f, e, DATE, DATE_REFUSAL)),
-                                (t, f, e) -> p.parse(t, f, e, DATE, DATE_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
+                DateParser<LocalDate> p = b.build();
+                DateParser<Object> r = b.reading(DATE, DATE_REFUSAL).build();
+                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
                         new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
                         (t, f, e) -> raising(() -> p.parse(t, f, e)),
                         new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
                         p::isValid, v -> p.violation((LocalDate) v).map(HubVectorsTest::name));
             }
             case "time" -> {
-                TimeParser.Builder b = Times.parser();
+                TimeParser.Builder<OffsetTime> b = Times.parser();
                 bounds(c, Times::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
                 if (c.option("fraction_digits") != null) {
                     b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
                 }
-                TimeParser p = b.build();
-                TimeReader<Object> r = p.reader(TIME, TIME_REFUSAL);
-                yield new Reads("parser",
-                        Fields.parse(new Both(t -> p.parse(t, TIME, TIME_REFUSAL),
-                                (t, f, e) -> p.parse(t, f, e, TIME, TIME_REFUSAL)),
-                                (t, f, e) -> p.parse(t, f, e, TIME, TIME_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
+                TimeParser<OffsetTime> p = b.build();
+                TimeParser<Object> r = b.reading(TIME, TIME_REFUSAL).build();
+                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
                         new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
                         (t, f, e) -> raising(() -> p.parse(t, f, e)),
                         new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
                         p::isValid, v -> p.violation((OffsetTime) v).map(HubVectorsTest::name));
             }
             case "date-time" -> {
-                DateTimeParser.Builder b = DateTimes.parser();
+                DateTimeParser.Builder<OffsetDateTime> b = DateTimes.parser();
                 bounds(c, DateTimes::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
                 if (c.option("fraction_digits") != null) {
                     b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
                 }
-                DateTimeParser p = b.build();
-                DateTimeReader<Object> r = p.reader(DATE_TIME, DATE_TIME_REFUSAL);
-                yield new Reads("parser",
-                        Fields.parse(new Both(t -> p.parse(t, DATE_TIME, DATE_TIME_REFUSAL),
-                                (t, f, e) -> p.parse(t, f, e, DATE_TIME, DATE_TIME_REFUSAL)),
-                                (t, f, e) -> p.parse(t, f, e, DATE_TIME, DATE_TIME_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
+                DateTimeParser<OffsetDateTime> p = b.build();
+                DateTimeParser<Object> r = b.reading(DATE_TIME, DATE_TIME_REFUSAL).build();
+                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
                         new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
                         (t, f, e) -> raising(() -> p.parse(t, f, e)),
                         new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
                         p::isValid, v -> p.violation((OffsetDateTime) v).map(HubVectorsTest::name));
             }
             case "duration" -> {
-                DurationParser.Builder b = Durations.parser();
+                DurationParser.Builder<Duration> b = Durations.parser();
                 bounds(c, Durations::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
                 length(c, "min_length", b::minLength);
                 length(c, "max_length", b::maxLength);
@@ -377,33 +361,25 @@ class HubVectorsTest {
                 if (c.option("multiple_of") != null) {
                     b.multipleOf(Durations.parse((String) c.option("multiple_of")));
                 }
-                DurationParser p = b.build();
-                DurationReader<Object> r = p.reader(DURATION, DURATION_REFUSAL);
-                yield new Reads("parser",
-                        Fields.parse(new Both(t -> p.parse(t, DURATION, DURATION_REFUSAL),
-                                (t, f, e) -> p.parse(t, f, e, DURATION, DURATION_REFUSAL)),
-                                (t, f, e) -> p.parse(t, f, e, DURATION, DURATION_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
+                DurationParser<Duration> p = b.build();
+                DurationParser<Object> r = b.reading(DURATION, DURATION_REFUSAL).build();
+                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
                         new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
                         (t, f, e) -> raising(() -> p.parse(t, f, e)),
                         new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
                         p::isValid, v -> p.violation((Duration) v).map(HubVectorsTest::name));
             }
             case "period" -> {
-                PeriodParser.Builder b = Periods.parser();
+                PeriodParser.Builder<Period> b = Periods.parser();
                 bounds(c, Periods::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
                 length(c, "min_length", b::minLength);
                 length(c, "max_length", b::maxLength);
                 if (c.option("multiple_of") != null) {
                     b.multipleOf(Periods.parse((String) c.option("multiple_of")));
                 }
-                PeriodParser p = b.build();
-                PeriodReader<Object> r = p.reader(PERIOD, PERIOD_REFUSAL);
-                yield new Reads("parser",
-                        Fields.parse(new Both(t -> p.parse(t, PERIOD, PERIOD_REFUSAL),
-                                (t, f, e) -> p.parse(t, f, e, PERIOD, PERIOD_REFUSAL)),
-                                (t, f, e) -> p.parse(t, f, e, PERIOD, PERIOD_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
+                PeriodParser<Period> p = b.build();
+                PeriodParser<Object> r = b.reading(PERIOD, PERIOD_REFUSAL).build();
+                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
                         new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
                         (t, f, e) -> raising(() -> p.parse(t, f, e)),
                         new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
@@ -415,72 +391,37 @@ class HubVectorsTest {
 
     private static Reads facade(String format) {
         return switch (format) {
-            case "date" -> {
-                DateReader<Object> r = DateParser.ANY.reader(DATE, DATE_REFUSAL);
-                yield new Reads("Dates",
-                        Fields.parse(new Both(t -> Dates.parse(t, DATE, DATE_REFUSAL),
-                                (t, f, e) -> Dates.parse(t, f, e, DATE, DATE_REFUSAL)),
-                                (t, f, e) -> Dates.parse(t, f, e, DATE, DATE_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
-                        new Both(t -> raising(() -> Dates.parse(t)), (t, f, e) -> raising(() -> Dates.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> Dates.parse(t, f, e)),
-                        new Both(Dates::tryParse, Dates::tryParse), new BothTest(Dates::isValid, Dates::isValid),
-                        Dates::isValid, v -> Optional.empty());
-            }
-            case "time" -> {
-                TimeReader<Object> r = TimeParser.ANY.reader(TIME, TIME_REFUSAL);
-                yield new Reads("Times",
-                        Fields.parse(new Both(t -> Times.parse(t, TIME, TIME_REFUSAL),
-                                (t, f, e) -> Times.parse(t, f, e, TIME, TIME_REFUSAL)),
-                                (t, f, e) -> Times.parse(t, f, e, TIME, TIME_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
-                        new Both(t -> raising(() -> Times.parse(t)), (t, f, e) -> raising(() -> Times.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> Times.parse(t, f, e)),
-                        new Both(Times::tryParse, Times::tryParse), new BothTest(Times::isValid, Times::isValid),
-                        Times::isValid, v -> Optional.empty());
-            }
-            case "date-time" -> {
-                DateTimeReader<Object> r = DateTimeParser.ANY.reader(DATE_TIME, DATE_TIME_REFUSAL);
-                yield new Reads("DateTimes",
-                        Fields.parse(new Both(t -> DateTimes.parse(t, DATE_TIME, DATE_TIME_REFUSAL),
-                                (t, f, e) -> DateTimes.parse(t, f, e, DATE_TIME, DATE_TIME_REFUSAL)),
-                                (t, f, e) -> DateTimes.parse(t, f, e, DATE_TIME, DATE_TIME_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
-                        new Both(t -> raising(() -> DateTimes.parse(t)),
-                                (t, f, e) -> raising(() -> DateTimes.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> DateTimes.parse(t, f, e)),
-                        new Both(DateTimes::tryParse, DateTimes::tryParse),
-                        new BothTest(DateTimes::isValid, DateTimes::isValid),
-                        DateTimes::isValid, v -> Optional.empty());
-            }
-            case "duration" -> {
-                DurationReader<Object> r = DurationParser.ANY.reader(DURATION, DURATION_REFUSAL);
-                yield new Reads("Durations",
-                        Fields.parse(new Both(t -> Durations.parse(t, DURATION, DURATION_REFUSAL),
-                                (t, f, e) -> Durations.parse(t, f, e, DURATION, DURATION_REFUSAL)),
-                                (t, f, e) -> Durations.parse(t, f, e, DURATION, DURATION_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
-                        new Both(t -> raising(() -> Durations.parse(t)),
-                                (t, f, e) -> raising(() -> Durations.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> Durations.parse(t, f, e)),
-                        new Both(Durations::tryParse, Durations::tryParse),
-                        new BothTest(Durations::isValid, Durations::isValid),
-                        Durations::isValid, v -> Optional.empty());
-            }
-            case "period" -> {
-                PeriodReader<Object> r = PeriodParser.ANY.reader(PERIOD, PERIOD_REFUSAL);
-                yield new Reads("Periods",
-                        Fields.parse(new Both(t -> Periods.parse(t, PERIOD, PERIOD_REFUSAL),
-                                (t, f, e) -> Periods.parse(t, f, e, PERIOD, PERIOD_REFUSAL)),
-                                (t, f, e) -> Periods.parse(t, f, e, PERIOD, PERIOD_REFUSAL)),
-                        Fields.reader(new Both(r::read, r::read), r::read),
-                        new Both(t -> raising(() -> Periods.parse(t)),
-                                (t, f, e) -> raising(() -> Periods.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> Periods.parse(t, f, e)),
-                        new Both(Periods::tryParse, Periods::tryParse),
-                        new BothTest(Periods::isValid, Periods::isValid),
-                        Periods::isValid, v -> Optional.empty());
-            }
+            case "date" -> new Reads("Dates", null, null, null,
+                    new Both(t -> raising(() -> Dates.parse(t)), (t, f, e) -> raising(() -> Dates.parse(t, f, e))),
+                    (t, f, e) -> raising(() -> Dates.parse(t, f, e)),
+                    new Both(Dates::tryParse, Dates::tryParse), new BothTest(Dates::isValid, Dates::isValid),
+                    Dates::isValid, v -> Optional.empty());
+            case "time" -> new Reads("Times", null, null, null,
+                    new Both(t -> raising(() -> Times.parse(t)), (t, f, e) -> raising(() -> Times.parse(t, f, e))),
+                    (t, f, e) -> raising(() -> Times.parse(t, f, e)),
+                    new Both(Times::tryParse, Times::tryParse), new BothTest(Times::isValid, Times::isValid),
+                    Times::isValid, v -> Optional.empty());
+            case "date-time" -> new Reads("DateTimes", null, null, null,
+                    new Both(t -> raising(() -> DateTimes.parse(t)),
+                            (t, f, e) -> raising(() -> DateTimes.parse(t, f, e))),
+                    (t, f, e) -> raising(() -> DateTimes.parse(t, f, e)),
+                    new Both(DateTimes::tryParse, DateTimes::tryParse),
+                    new BothTest(DateTimes::isValid, DateTimes::isValid),
+                    DateTimes::isValid, v -> Optional.empty());
+            case "duration" -> new Reads("Durations", null, null, null,
+                    new Both(t -> raising(() -> Durations.parse(t)),
+                            (t, f, e) -> raising(() -> Durations.parse(t, f, e))),
+                    (t, f, e) -> raising(() -> Durations.parse(t, f, e)),
+                    new Both(Durations::tryParse, Durations::tryParse),
+                    new BothTest(Durations::isValid, Durations::isValid),
+                    Durations::isValid, v -> Optional.empty());
+            case "period" -> new Reads("Periods", null, null, null,
+                    new Both(t -> raising(() -> Periods.parse(t)),
+                            (t, f, e) -> raising(() -> Periods.parse(t, f, e))),
+                    (t, f, e) -> raising(() -> Periods.parse(t, f, e)),
+                    new Both(Periods::tryParse, Periods::tryParse),
+                    new BothTest(Periods::isValid, Periods::isValid),
+                    Periods::isValid, v -> Optional.empty());
             default -> throw new IllegalStateException(format);
         };
     }
@@ -561,7 +502,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, DateParser parser,
+        public Object constraint(CharSequence text, int from, int to, DateParser<?> parser,
                 DateConstraintException.Constraint constraint, int year, int month, int day) {
             return HubVectorsTest.constraint(constraint);
         }
@@ -573,7 +514,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, TimeParser parser,
+        public Object constraint(CharSequence text, int from, int to, TimeParser<?> parser,
                 TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
                 int offsetSeconds, boolean unknownOffset) {
             return HubVectorsTest.constraint(constraint);
@@ -586,7 +527,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, DateTimeParser parser,
+        public Object constraint(CharSequence text, int from, int to, DateTimeParser<?> parser,
                 DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
                 int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
             return HubVectorsTest.constraint(constraint);
@@ -605,7 +546,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, DurationParser parser,
+        public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
             return HubVectorsTest.constraint(constraint);
         }
@@ -623,7 +564,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, PeriodParser parser,
+        public Object constraint(CharSequence text, int from, int to, PeriodParser<?> parser,
                 PeriodConstraintException.Constraint constraint, int months) {
             return HubVectorsTest.constraint(constraint);
         }

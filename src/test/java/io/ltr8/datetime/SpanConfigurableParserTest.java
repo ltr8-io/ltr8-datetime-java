@@ -29,13 +29,13 @@ class SpanConfigurableParserTest {
 
     @Test
     void theAccessorsAnswerTheOptionsGiven() {
-        DurationParser durations = Durations.parser().exclusiveMin(Duration.ZERO).max(Duration.ofHours(1))
+        DurationParser<Duration> durations = Durations.parser().exclusiveMin(Duration.ZERO).max(Duration.ofHours(1))
                 .fractionDigits(3).multipleOf(Duration.ofMinutes(1)).multipleOf(Duration.ofMinutes(15)).build();
         assertEquals(List.of(Optional.empty(), Optional.of(Duration.ZERO), Optional.of(Duration.ofHours(1)),
                 Optional.empty(), OptionalInt.of(3), Optional.of(Duration.ofMinutes(15))), List.of(durations.min(),
                 durations.exclusiveMin(), durations.max(), durations.exclusiveMax(), durations.fractionDigits(),
                 durations.multipleOf()));
-        PeriodParser periods = Periods.parser().min(Period.ofMonths(1)).exclusiveMax(Period.ofYears(2))
+        PeriodParser<Period> periods = Periods.parser().min(Period.ofMonths(1)).exclusiveMax(Period.ofYears(2))
                 .multipleOf(Period.ofMonths(3)).build();
         assertEquals(List.of(Optional.of(Period.ofMonths(1)), Optional.empty(), Optional.empty(),
                 Optional.of(Period.ofYears(2)), Optional.of(Period.ofMonths(3))), List.of(periods.min(),
@@ -45,10 +45,10 @@ class SpanConfigurableParserTest {
     @Test
     void eachDurationOptionRefusesAtItsEdge() {
         Duration hour = Duration.ofHours(1);
-        DurationParser min = Durations.parser().min(hour).build();
-        DurationParser exclusiveMin = Durations.parser().exclusiveMin(hour).build();
-        DurationParser max = Durations.parser().max(hour).build();
-        DurationParser exclusiveMax = Durations.parser().exclusiveMax(hour).build();
+        DurationParser<Duration> min = Durations.parser().min(hour).build();
+        DurationParser<Duration> exclusiveMin = Durations.parser().exclusiveMin(hour).build();
+        DurationParser<Duration> max = Durations.parser().max(hour).build();
+        DurationParser<Duration> exclusiveMax = Durations.parser().exclusiveMax(hour).build();
         assertEquals(hour, min.parse("PT60M"));
         assertDuration(min, "PT59M59.999999999S", DurationConstraintException.Constraint.MIN);
         assertDuration(min, "-PT2H", DurationConstraintException.Constraint.MIN);
@@ -63,14 +63,14 @@ class SpanConfigurableParserTest {
     /** {@code fractionDigits} constrains the value, {@code multipleOf} its magnitude, and each is judged in turn. */
     @Test
     void theGridAndTheStepJudgeTheValueInOrder() {
-        DurationParser tenths = Durations.parser().fractionDigits(1).build();
+        DurationParser<Duration> tenths = Durations.parser().fractionDigits(1).build();
         assertEquals(Duration.ofMillis(500), tenths.parse("PT0.50000S"));
         assertEquals(Duration.ofMillis(-500), tenths.parse("-PT0.5S"));
         assertDuration(tenths, "PT0.05S", DurationConstraintException.Constraint.FRACTION_DIGITS);
-        DurationParser quarters = Durations.parser().multipleOf(Duration.ofMinutes(15)).build();
+        DurationParser<Duration> quarters = Durations.parser().multipleOf(Duration.ofMinutes(15)).build();
         assertEquals(Duration.ofMinutes(-30), quarters.parse("-PT30M"));
         assertDuration(quarters, "PT20M", DurationConstraintException.Constraint.MULTIPLE_OF);
-        DurationParser all = Durations.parser().min(Duration.ofHours(1)).fractionDigits(0)
+        DurationParser<Duration> all = Durations.parser().min(Duration.ofHours(1)).fractionDigits(0)
                 .multipleOf(Duration.ofMinutes(15)).build();
         assertDuration(all, "PT1M0.5S", DurationConstraintException.Constraint.FRACTION_DIGITS);
         assertDuration(all, "PT1M", DurationConstraintException.Constraint.MIN);
@@ -81,7 +81,7 @@ class SpanConfigurableParserTest {
 
     @Test
     void eachPeriodOptionComparesTheMonths() {
-        PeriodParser atLeastAYear = Periods.parser().min(Period.ofMonths(12)).build();
+        PeriodParser<Period> atLeastAYear = Periods.parser().min(Period.ofMonths(12)).build();
         assertEquals(Period.ofYears(1), atLeastAYear.parse("P12M"));
         assertPeriod(atLeastAYear, "P11M", PeriodConstraintException.Constraint.MIN);
         assertPeriod(Periods.parser().exclusiveMin(Period.ofYears(1)).build(), "P12M",
@@ -89,7 +89,7 @@ class SpanConfigurableParserTest {
         assertPeriod(Periods.parser().max(Period.of(1, 6, 0)).build(), "P19M", PeriodConstraintException.Constraint.MAX);
         assertPeriod(Periods.parser().exclusiveMax(Period.ofMonths(-3)).build(), "-P3M",
                 PeriodConstraintException.Constraint.EXCLUSIVE_MAX);
-        PeriodParser quarters = Periods.parser().multipleOf(Period.ofMonths(3)).build();
+        PeriodParser<Period> quarters = Periods.parser().multipleOf(Period.ofMonths(3)).build();
         assertEquals(Period.of(-1, -6, 0), quarters.parse("-P18M"));
         assertPeriod(quarters, "P1Y1M", PeriodConstraintException.Constraint.MULTIPLE_OF);
         assertEquals(Optional.of(PeriodConstraintException.Constraint.MIN), atLeastAYear.violation(Period.ofMonths(11)));
@@ -146,7 +146,7 @@ class SpanConfigurableParserTest {
         assertEquals(message, assertThrows(IllegalArgumentException.class, build::run).getMessage());
     }
 
-    private static void assertDuration(DurationParser parser, String text,
+    private static void assertDuration(DurationParser<?> parser, String text,
             DurationConstraintException.Constraint constraint) {
         DurationConstraintException thrown = assertThrows(DurationConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
@@ -155,7 +155,7 @@ class SpanConfigurableParserTest {
         assertTrue(parser.tryParse(text).isEmpty());
     }
 
-    private static void assertPeriod(PeriodParser parser, String text, PeriodConstraintException.Constraint constraint) {
+    private static void assertPeriod(PeriodParser<?> parser, String text, PeriodConstraintException.Constraint constraint) {
         PeriodConstraintException thrown = assertThrows(PeriodConstraintException.class, () -> parser.parse(text));
         assertEquals(constraint, thrown.constraint());
         assertEquals(Optional.of(constraint), parser.violation(Periods.parse(text)));

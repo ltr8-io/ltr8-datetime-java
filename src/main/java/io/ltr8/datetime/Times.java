@@ -98,26 +98,6 @@ public final class Times {
         return TimeParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * What {@code value} makes of the time {@code text} names, and otherwise what {@code refusal} answers:
-     * {@link TimeParser#parse(CharSequence, TimeValue, TimeRefusal)} of {@link TimeParser#ANY}, which refuses only
-     * text that is not a time.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, TimeValue<T> value, TimeRefusal<T> refusal) {
-        return TimeParser.ANY.parse(text, value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, TimeValue, TimeRefusal)} of the text {@code text} holds over {@code [from, to)}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(CharSequence text, int from, int to, TimeValue<T> value, TimeRefusal<T> refusal) {
-        return TimeParser.ANY.parse(text, from, to, value, refusal);
-    }
 
     /** The time {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<OffsetTime> tryParse(CharSequence text) {
@@ -160,24 +140,15 @@ public final class Times {
         return TimeParser.ANY.parse(text, from, to);
     }
 
-    /**
-     * {@link TimeParser#parse(byte[], int, int, TimeValue, TimeRefusal)} of {@link TimeParser#ANY}.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if an argument is null
-     */
-    public static <T> T parse(byte[] text, int from, int to, TimeValue<T> value, TimeRefusal<T> refusal) {
-        return TimeParser.ANY.parse(text, from, to, value, refusal);
-    }
-
     /** Whether {@link #parse(byte[], int, int)} would return a time. */
     public static boolean isValid(byte[] text, int from, int to) {
         return TimeParser.ANY.isValid(text, from, to);
     }
 
     /**
-     * The time the fields state, as {@link TimeValue#of} receives them: the {@link TimeValue} {@code parse} uses. An
-     * offset {@link ZoneOffset} holds is kept, and one beyond it gives the same time of day at UTC.
+     * The time the fields state, as {@link TimeValue#of} receives them: the {@link TimeValue} of a parser built without
+     * {@link TimeParser.Builder#reading}. An offset {@link ZoneOffset} holds is kept, and one beyond it gives the same
+     * time of day at UTC.
      *
      * @throws java.time.DateTimeException if a field is outside its range
      */
@@ -216,9 +187,11 @@ public final class Times {
 
     /**
      * Makes a {@link TimeParser} that admits only the times within the bounds and on the fraction grid given. Each
-     * option is unset until given, and a parser with none set admits every time, as {@link TimeParser#ANY} does.
+     * option is unset until given, and a parser with none set admits every time, as {@link TimeParser#ANY} does. Its
+     * parser makes the value with {@link #of} and refuses with {@link TimeRefusal#throwing()}, unless
+     * {@link TimeParser.Builder#reading} gives it other functions.
      */
-    public static TimeParser.Builder parser() {
-        return new TimeParser.Builder();
+    public static TimeParser.Builder<OffsetTime> parser() {
+        return new TimeParser.Builder<>(Times::of, TimeRefusal.throwing());
     }
 }

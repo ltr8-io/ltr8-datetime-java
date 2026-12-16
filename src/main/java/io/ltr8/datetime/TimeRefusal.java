@@ -7,7 +7,8 @@ import io.ltr8.datetime.TimeConstraintException.Constraint;
 /**
  * Answers a parse's refusal of a time, given as arguments and not as an exception, as {@link DateRefusal} answers a
  * date's: each method returns the parse's result or throws, receives the sequence and the range the parse was given,
- * and must not retain the sequence past the call. {@link #throwing()} is the refusal {@code parse} uses.
+ * and must not retain the sequence past the call. {@link #throwing()} is the refusal a parser has unless it is built
+ * with another.
  *
  * @param <T> the value the parse returns
  */
@@ -29,7 +30,7 @@ public interface TimeRefusal<T> {
      *
      * @return the parse's result
      */
-    T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint constraint, int hour,
+    T constraint(CharSequence text, int from, int to, TimeParser<?> parser, Constraint constraint, int hour,
             int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
 
     /**
@@ -47,7 +48,7 @@ public interface TimeRefusal<T> {
             }
 
             @Override
-            public T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint option, int hour,
+            public T constraint(CharSequence text, int from, int to, TimeParser<?> parser, Constraint option, int hour,
                     int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
                 return constraint.constraint(text, from, to, parser, option, hour, minute, second, nano,
                         offsetSeconds, unknownOffset);
@@ -56,9 +57,10 @@ public interface TimeRefusal<T> {
     }
 
     /**
-     * The refusal {@link TimeParser#parse(CharSequence)} uses: it throws a {@link DateTimeSyntaxException} for text
-     * that is not a time and a {@link TimeConstraintException} for one the options refuse, each with the reason,
-     * index, constraint and message {@code parse} gives, and returns nothing, so it serves a parse of any value.
+     * The refusal of a parser built without {@link TimeParser.Builder#reading}: it throws a
+     * {@link DateTimeSyntaxException} for text that is not a time and a {@link TimeConstraintException} for one the
+     * options refuse, each with the reason, index, constraint and message {@code parse} gives, and returns nothing, so
+     * it serves a parser of any value.
      */
     @SuppressWarnings("unchecked")
     static <T> TimeRefusal<T> throwing() {
@@ -82,7 +84,7 @@ public interface TimeRefusal<T> {
     /** {@link TimeRefusal#constraint} as a function of its own, which {@link #of} takes. */
     @FunctionalInterface
     interface ConstraintFunction<T> {
-        T constraint(CharSequence text, int from, int to, TimeParser parser, Constraint constraint, int hour,
+        T constraint(CharSequence text, int from, int to, TimeParser<?> parser, Constraint constraint, int hour,
                 int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
     }
 }

@@ -10,7 +10,9 @@ questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; th
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
 `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`, through `Dates`, `Times`, `DateTimes`,
 `Durations` and `Periods`, and a configured parser of each that judges bounds, a grid of fractional seconds and a
-span's step. What the library answers is settled at the hub.
+span's step. A parser's builder binds the caller's functions, a value function that makes the result from the fields
+and a refusal that answers a refusal (`reading`), and the parser is generic in the value they make: a read takes them
+nowhere else. What the library answers is settled at the hub.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
 of its own.
@@ -172,10 +174,10 @@ and moves no other port's number. Only Gradle's own plugins take part; the uploa
 Each is easy to break silently; the test that holds it is named.
 
 - The port passes the project's conformance suite at the hub commit `SUITE_PIN` names, every case, skipping none: the
-  port declares no capability it lacks (`HubVectorsTest`). Each case is asked of every entry point that answers it:
-  the parser and, with no option, the facade; the value function, passed to a parse and bound to a reader, and the
-  `java.time` value; whole and over a range; as text and as UTF-8 octets. A failing case is a defect of the port or of
-  the case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a
+  port declares no capability it lacks (`HubVectorsTest`). Each case is asked of every entry point that answers it: the
+  parser and, with no option, the facade; the value function, bound by `reading` and answered by `parse` and `tryParse`,
+  and the `java.time` value; whole and over a range; as text and as UTF-8 octets. A failing case is a defect of the port
+  or of the case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a
   change like any other, from a hub issue, and moves the count of cases that `HubVectorsTest` asserts.
 - A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
   `java.time`'s parsers, which take ISO 8601's wider forms (`EquivalenceTest`, `ReasonTest`).
@@ -226,11 +228,25 @@ Each is easy to break silently; the test that holds it is named.
   (`RefusalHoldsNothingOfTheTextTest`).
 - No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do;
   `of` makes one of a function for each method (`PublicSurfaceTest`, `CallerFunctionsTest`).
+- The caller's two functions are bound by a builder's `reading` alone: no read takes them, and there is no reader
+  (`PublicSurfaceTest.noReadTakesAFunctionAndNoReaderBindsThem`). Every input hands them one type, a `CharSequence`,
+  octets as a view whose every character is an octet, so that a range and an index stay in the caller's own units
+  (`CallerFunctionsTest.theBoundFunctionsReceiveWhatEachInputHandsThem`).
+- Nothing is built for a refused value: the text and the options are judged before the value function is called.
+  `tryParse` calls the bound value function and never the bound refusal, which may throw, and answers a value
+  function's null empty; `isValid` and `violation` call neither
+  (`CallerFunctionsTest.tryParseMakesItsValueWithTheBoundFunctionAndNeverCallsTheBoundRefusal`,
+  `isValidAndViolationCallNeitherFunction`, `aValueReturningNullIsNullToParseAndEmptyToTryParse`).
+- `reading` copies the builder, every option given before it, and leaves the one it is called on as it was: a builder
+  changed in place to `Builder<U>` would leave a `Builder<T>` reference that builds a parser of `U`, unchecked
+  (`CallerFunctionsTest.readingLeavesTheBuilderItIsCalledOnAsItWas`, `readingKeepsTheOptionsGivenBeforeIt`). The
+  defaults, the `java.time` value and `throwing()`, are given by each facade's `parser()`, not held in a static field
+  of the parser: `ANY` is the parser's first static, built while the class initialises.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, with two limits, both an
   offset's: what the JDK allocates to make the value's `ZoneOffset`, which an offset of whole quarter hours costs
   once, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal that does not throw
-  allocates nothing, but for the view a refusal of octets is handed; and a caller's functions that capture nothing
-  make a parse that allocates nothing, whatever the offset (`DateTimeParseAllocationTest`,
-  `SpanParseAllocationTest`).
+  allocates nothing, but for the view a refusal of octets is handed; and a parser bound to a caller's functions that
+  capture nothing makes a parse that allocates nothing, whatever the offset: it captures nothing per call, its
+  `tryParse` function made once when it is built (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).

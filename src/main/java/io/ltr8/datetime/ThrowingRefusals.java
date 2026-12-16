@@ -15,7 +15,7 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, DateParser parser,
+        public Object constraint(CharSequence text, int from, int to, DateParser<?> parser,
                 DateConstraintException.Constraint constraint, int year, int month, int day) {
             throw new DateConstraintException(constraint, parser.limit(constraint));
         }
@@ -29,7 +29,7 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, TimeParser parser,
+        public Object constraint(CharSequence text, int from, int to, TimeParser<?> parser,
                 TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
                 int offsetSeconds, boolean unknownOffset) {
             throw new TimeConstraintException(constraint, parser.limit(constraint));
@@ -44,7 +44,7 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, DateTimeParser parser,
+        public Object constraint(CharSequence text, int from, int to, DateTimeParser<?> parser,
                 DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour, int minute,
                 int second, int nano, int offsetSeconds, boolean unknownOffset) {
             throw new DateTimeConstraintException(constraint, parser.limit(constraint));
@@ -65,7 +65,7 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, DurationParser parser,
+        public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
                 DurationConstraintException.Constraint constraint, long seconds, int nano) {
             throw new DurationConstraintException(constraint, parser.limit(constraint));
         }
@@ -85,7 +85,7 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, PeriodParser parser,
+        public Object constraint(CharSequence text, int from, int to, PeriodParser<?> parser,
                 PeriodConstraintException.Constraint constraint, int months) {
             throw new PeriodConstraintException(constraint, parser.limit(constraint));
         }
