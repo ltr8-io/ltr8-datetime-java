@@ -154,12 +154,13 @@ TimeParser<OffsetTime> millis = Times.parser().fractionDigits(3).build();
 millis.isValid("10:15:30.0001Z");                                        // false: finer than a millisecond
 ```
 
-`DateParser.ANY` and its siblings are the parsers with no option set. A parser is immutable and safe to share between
-threads. A builder refuses options that contradict each other or are out of range: both forms of one side, a lower
-bound above the upper or equal to it where either is exclusive, a step not above zero, a `fractionDigits` outside 0 to
-9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, a period's with days, and
-[lengths](#the-limit-on-a-spans-length) that admit nothing. It does not look for a value the options admit: a period's
-`min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which refuses every period.
+`DateParser.ANY` and its siblings are the parsers with no option set. A parser is immutable, and safe to share between
+threads where its two functions are, as the library's own are. A builder refuses options that contradict each other or
+are out of range: both forms of one side, a lower bound above the upper or equal to it where either is exclusive, a step
+not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, a
+period's with days, and [lengths](#the-limit-on-a-spans-length) that admit nothing. It does not look for a value the
+options admit: a period's `min` of `P1M`, `max` of `P2M` and `multipleOf` of `P3M` build a parser, which refuses every
+period.
 
 A caller that builds its own value, or answers a refusal without an exception, builds a parser with two functions:
 `reading(value, refusal)` on the builder, after any options. The value function receives the fields as primitives, and
