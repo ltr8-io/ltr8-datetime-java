@@ -179,6 +179,11 @@ public final class DateTimeParser<T> {
         return fractionDigits == null ? OptionalInt.empty() : OptionalInt.of(fractionDigits);
     }
 
+    /** What {@code Z} says of a date-time this parser reads: {@link ZReading#RFC_9557} unless the builder had another. */
+    public ZReading zReading() {
+        return zReading;
+    }
+
     private <R> R read(CharSequence text, int from, int to, DateTimeValue<R> value, DateTimeRefusal<R> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
         return judged(text, from, to, value, refusal);

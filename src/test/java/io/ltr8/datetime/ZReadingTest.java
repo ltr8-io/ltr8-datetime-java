@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -58,6 +59,13 @@ class ZReadingTest {
             assertEquals(read, dateTimes.parse("2026-01-31T10:15:30" + offset), offset);
             assertEquals(read, dateTimes.tryParse("2026-01-31T10:15:30" + offset).orElseThrow(), offset);
         });
+    }
+
+    @Test
+    void theParserAnswersItsReading() {
+        assertEquals(List.of(ZReading.RFC_9557, ZReading.RFC_3339, ZReading.RFC_9557, ZReading.RFC_3339), List.of(
+                TimeParser.ANY.zReading(), Times.parser().zReading(ZReading.RFC_3339).build().zReading(),
+                DateTimeParser.ANY.zReading(), DateTimes.parser().zReading(ZReading.RFC_3339).build().zReading()));
     }
 
     @Test

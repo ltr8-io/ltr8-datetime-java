@@ -24,8 +24,6 @@ final class RegexSpanReads {
 
     static final class Refused extends RuntimeException {
 
-        private static final long serialVersionUID = 1L;
-
         final Refusal refusal;
 
         Refused(Refusal refusal) {

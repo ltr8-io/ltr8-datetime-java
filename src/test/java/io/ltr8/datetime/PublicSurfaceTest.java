@@ -107,9 +107,9 @@ class PublicSurfaceTest {
                 "isValid(CharSequence,int,int)", "parse(byte[],int,int)", "isValid(byte[],int,int)", "min()",
                 "exclusiveMin()", "max()", "exclusiveMax()");
         assertEquals(union(common, "violation(LocalDate)"), publicMembers(DateParser.class));
-        assertEquals(union(common, "violation(OffsetTime)", "fractionDigits()"),
+        assertEquals(union(common, "violation(OffsetTime)", "fractionDigits()", "zReading()"),
                 publicMembers(TimeParser.class));
-        assertEquals(union(common, "violation(OffsetDateTime)", "fractionDigits()"),
+        assertEquals(union(common, "violation(OffsetDateTime)", "fractionDigits()", "zReading()"),
                 publicMembers(DateTimeParser.class));
         assertEquals(union(common, "violation(Duration)", "fractionDigits()", "multipleOf()",
                 "minLength()", "maxLength()"),
