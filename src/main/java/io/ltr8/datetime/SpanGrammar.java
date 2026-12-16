@@ -47,8 +47,8 @@ final class SpanGrammar {
     private static final int LIMIT = 0x10;
 
     /*
-     * A reason's ordinal at or past LIMIT would read as a limit, and a limit's past it would spill into the expected
-     * field: checked once, as the class loads, so that a scan pays nothing for it.
+     * A reason's ordinal at or past LIMIT would read as a limit, and a limit's as another limit: checked once, as the
+     * class loads, so that a scan pays nothing for it.
      */
     static {
         if (REASONS.length > LIMIT || LIMITS.length > LIMIT) {
