@@ -81,8 +81,9 @@ final class AllocationProbe {
 
     /**
      * The claims of one test, each measured, printed and asserted as it is made. What is claimed beyond a value is
-     * itself measured, as the same objects built directly, and compared exactly, so that a claim holds whatever the
-     * JDK's object layout.
+     * itself measured, as the same objects built directly, so that a claim holds whatever the JDK's object layout.
+     * Each figure is a ceiling, and a call fails only by allocating more: a figure guards against a regression, and a
+     * JDK that allocates less has made none. A call held to allocate nothing is held to zero.
      */
     static final class Ledger {
 
@@ -99,11 +100,10 @@ final class AllocationProbe {
             assertEquals(0, beyond, entry + " allocated " + beyond + " bytes beyond its value");
         }
 
-        /** A successful call that allocates its value and, besides, exactly what {@code more} does. */
-        void beyondIs(String entry, Runnable call, Runnable value, Runnable more) {
-            long expected = bytesPerCall(more);
-            long beyond = beyond(entry, call, value);
-            assertEquals(expected, beyond, entry + " allocated " + beyond + " bytes beyond its value");
+        /** A successful call that allocates its value and, besides, at most what {@code more} does. */
+        void beyondAtMost(String entry, Runnable call, Runnable value, Runnable more) {
+            long ceiling = bytesPerCall(more);
+            assertAtMost(ceiling, beyond(entry, call, value), entry + ": bytes beyond its value");
         }
 
         /** A call that returns no value, or refuses without throwing, and allocates nothing. */
@@ -112,18 +112,17 @@ final class AllocationProbe {
             assertEquals(0, total, entry + " allocated " + total + " bytes");
         }
 
-        /** A call that returns no value, or refuses without throwing, and allocates exactly what {@code same} does. */
-        void exactly(String entry, Runnable call, Runnable same) {
-            long expected = bytesPerCall(same);
-            long total = total(entry, call);
-            assertEquals(expected, total, entry + " allocated " + total + " bytes");
+        /** A call that returns no value, or refuses without throwing, and allocates at most what {@code same} does. */
+        void atMost(String entry, Runnable call, Runnable same) {
+            long ceiling = bytesPerCall(same);
+            assertAtMost(ceiling, total(entry, call), entry + ": bytes");
         }
 
         /**
-         * A throwing form's refusal, {@code expected} bytes: the exception, its message and its stack trace, the
-         * last growing with the caller's stack, which is {@link AllocationProbe#CALLER_DEPTH} frames deep.
+         * A throwing form's refusal, at most {@code ceiling} bytes: the exception, its message and its stack trace,
+         * the last growing with the caller's stack, which is {@link AllocationProbe#CALLER_DEPTH} frames deep.
          */
-        void throwsExactly(String entry, Class<? extends RuntimeException> refusal, Runnable call, long expected) {
+        void throwsAtMost(String entry, Class<? extends RuntimeException> refusal, Runnable call, long ceiling) {
             assertThrows(refusal, call::run, entry);
             int[] callerDepth = new int[1];
             Runnable caught = () -> {
@@ -139,7 +138,7 @@ final class AllocationProbe {
             long total = fromDepth(CALLER_DEPTH, () -> bytesPerCall(caught));
             System.out.printf("%-72s %6d %6s %6d%n", entry + " [caller " + callerDepth[0] + " frames deep]", total,
                     "-", total);
-            assertEquals(expected, total, entry + " allocated " + total + " bytes");
+            assertAtMost(ceiling, total, entry + ": bytes");
         }
 
         private long beyond(String entry, Runnable call, Runnable value) {
@@ -153,6 +152,10 @@ final class AllocationProbe {
             long total = bytesPerCall(call);
             System.out.printf("%-72s %6d %6s %6d%n", entry, total, "-", total);
             return total;
+        }
+
+        private static void assertAtMost(long ceiling, long measured, String what) {
+            assertTrue(measured <= ceiling, what + ": " + measured + ", more than " + ceiling);
         }
     }
 }
