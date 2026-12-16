@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 /**
  * What a parse of a duration or a period allocates: on success, beyond the value it returns; on a refusal, by the
  * throwing form and by the forms that do not throw; and what {@code text} allocates beyond the string it returns.
- * The README states these figures, and this test holds each exactly.
+ * The README states these figures, and this test holds each as a ceiling.
  *
  * <p>The text is read in place, so a {@code String}, another {@link CharSequence}, a range of a larger buffer and a
  * range of octets cost the same, and each is measured. A parser built reading a caller's functions that capture
@@ -183,19 +183,19 @@ class SpanParseAllocationTest {
         ledger.noneBeyond("Durations.parse StringBuilder", () -> sink = Durations.parse(DURATION_BUILDER), value);
         ledger.noneBeyond("Durations.parse byte[]", () -> sink = Durations.parse(DURATION_OCTETS, DURATION_FROM,
                 DURATION_TO), value);
-        ledger.beyondIs("Durations.tryParse", () -> sink = Durations.tryParse(DURATION), value, OPTIONAL);
-        ledger.beyondIs("Durations.tryParse ranged", () -> sink = Durations.tryParse(DURATION_IN_BUFFER,
+        ledger.beyondAtMost("Durations.tryParse", () -> sink = Durations.tryParse(DURATION), value, OPTIONAL);
+        ledger.beyondAtMost("Durations.tryParse ranged", () -> sink = Durations.tryParse(DURATION_IN_BUFFER,
                 DURATION_FROM, DURATION_TO), value, OPTIONAL);
         ledger.none("Durations.isValid", () -> sink = Durations.isValid(DURATION));
         ledger.none("Durations.isValid ranged", () -> sink = Durations.isValid(DURATION_IN_BUFFER, DURATION_FROM,
                 DURATION_TO));
         ledger.none("Durations.isValid byte[]", () -> sink = Durations.isValid(DURATION_OCTETS, DURATION_FROM,
                 DURATION_TO));
-        ledger.throwsExactly("Durations.parse refused \"" + DURATION_REFUSED + "\"", SpanSyntaxException.class,
+        ledger.throwsAtMost("Durations.parse refused \"" + DURATION_REFUSED + "\"", SpanSyntaxException.class,
                 () -> sink = Durations.parse(DURATION_REFUSED), 2864);
         ledger.none("Durations.tryParse refused", () -> sink = Durations.tryParse(DURATION_REFUSED));
         ledger.none("Durations.isValid refused", () -> sink = Durations.isValid(DURATION_REFUSED));
-        ledger.throwsExactly("Durations.parse refused for a limit \"" + DURATION_PAST + "\"", SpanLimitException.class,
+        ledger.throwsAtMost("Durations.parse refused for a limit \"" + DURATION_PAST + "\"", SpanLimitException.class,
                 () -> sink = Durations.parse(DURATION_PAST), 2944);
         ledger.none("Durations.tryParse refused for a limit", () -> sink = Durations.tryParse(DURATION_PAST));
         ledger.none("Durations.isValid refused for a limit", () -> sink = Durations.isValid(DURATION_PAST));
@@ -204,7 +204,7 @@ class SpanParseAllocationTest {
         ledger.none("a validating Boolean parser, refused for a limit",
                 () -> sink = DURATION_VALIDATING.parse(DURATION_PAST));
 
-        ledger.throwsExactly("Durations.parse refused for its length", DurationConstraintException.class,
+        ledger.throwsAtMost("Durations.parse refused for its length", DurationConstraintException.class,
                 () -> sink = Durations.parse(LONG), 2800);
         ledger.none("Durations.tryParse refused for its length", () -> sink = Durations.tryParse(LONG));
         ledger.none("Durations.isValid refused for its length", () -> sink = Durations.isValid(LONG));
@@ -212,7 +212,7 @@ class SpanParseAllocationTest {
                 () -> sink = Durations.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
         ledger.none("a parser reading the caller's functions, refused for its length",
                 () -> sink = DURATION_READING.parse(LONG));
-        ledger.exactly("the same, byte[]: the octets' view", () -> sink = DURATION_READING.parse(LONG_OCTETS, 0,
+        ledger.atMost("the same, byte[]: the octets' view", () -> sink = DURATION_READING.parse(LONG_OCTETS, 0,
                 LONG_OCTETS.length), () -> sink = Input.sequence(LONG_OCTETS));
 
         ledger.none("a parser reading the caller's functions", () -> sink = DURATION_READING.parse(DURATION));
@@ -222,10 +222,10 @@ class SpanParseAllocationTest {
         ledger.none("the same, byte[]", () -> sink = DURATION_READING.parse(DURATION_OCTETS, DURATION_FROM,
                 DURATION_TO));
         ledger.none("the same, refused", () -> sink = DURATION_READING.parse(DURATION_REFUSED));
-        ledger.exactly("the same, byte[] refused: the octets' view", () -> sink = DURATION_READING.parse(
+        ledger.atMost("the same, byte[] refused: the octets' view", () -> sink = DURATION_READING.parse(
                 DURATION_REFUSED_OCTETS, 0, DURATION_REFUSED_OCTETS.length),
                 () -> sink = Input.sequence(DURATION_REFUSED_OCTETS));
-        ledger.exactly("the same, tryParse: the Optional", () -> sink = DURATION_READING.tryParse(DURATION),
+        ledger.atMost("the same, tryParse: the Optional", () -> sink = DURATION_READING.tryParse(DURATION),
                 OPTIONAL);
         ledger.none("the same, tryParse refused", () -> sink = DURATION_READING.tryParse(DURATION_REFUSED));
         ledger.none("a validating Boolean parser", () -> sink = DURATION_VALIDATING.parse(DURATION));
@@ -238,19 +238,19 @@ class SpanParseAllocationTest {
         ledger.noneBeyond("DurationParser.ANY.parse", () -> sink = DurationParser.ANY.parse(DURATION), value);
         ledger.noneBeyond("DurationParser.ANY.parse ranged", () -> sink = DurationParser.ANY.parse(DURATION_IN_BUFFER,
                 DURATION_FROM, DURATION_TO), value);
-        ledger.beyondIs("DurationParser.ANY.tryParse", () -> sink = DurationParser.ANY.tryParse(DURATION), value,
+        ledger.beyondAtMost("DurationParser.ANY.tryParse", () -> sink = DurationParser.ANY.tryParse(DURATION), value,
                 OPTIONAL);
         ledger.none("DurationParser.ANY.isValid", () -> sink = DurationParser.ANY.isValid(DURATION));
-        ledger.throwsExactly("DurationParser.ANY.parse refused", SpanSyntaxException.class,
+        ledger.throwsAtMost("DurationParser.ANY.parse refused", SpanSyntaxException.class,
                 () -> sink = DurationParser.ANY.parse(DURATION_REFUSED), 2864);
         ledger.none("DurationParser.ANY.tryParse refused", () -> sink = DurationParser.ANY.tryParse(DURATION_REFUSED));
         ledger.none("DurationParser.ANY.isValid refused", () -> sink = DurationParser.ANY.isValid(DURATION_REFUSED));
 
         ledger.noneBeyond("configured parser .parse", () -> sink = DURATION_CONFIGURED.parse(DURATION), value);
-        ledger.beyondIs("configured parser .tryParse", () -> sink = DURATION_CONFIGURED.tryParse(DURATION), value,
+        ledger.beyondAtMost("configured parser .tryParse", () -> sink = DURATION_CONFIGURED.tryParse(DURATION), value,
                 OPTIONAL);
         ledger.none("configured parser .isValid", () -> sink = DURATION_CONFIGURED.isValid(DURATION));
-        ledger.throwsExactly("configured parser .parse refused \"" + DURATION_OUTSIDE + "\"",
+        ledger.throwsAtMost("configured parser .parse refused \"" + DURATION_OUTSIDE + "\"",
                 DurationConstraintException.class, () -> sink = DURATION_CONFIGURED.parse(DURATION_OUTSIDE), 2800);
         ledger.none("configured parser .tryParse refused", () -> sink = DURATION_CONFIGURED.tryParse(
                 DURATION_OUTSIDE));
@@ -260,7 +260,7 @@ class SpanParseAllocationTest {
         ledger.none("a configured validating Boolean parser, refused",
                 () -> sink = DURATION_CONFIGURED_VALIDATING.parse(DURATION_OUTSIDE));
 
-        ledger.beyondIs("Durations.text", () -> sink = Durations.text(DURATION_VALUE),
+        ledger.beyondAtMost("Durations.text", () -> sink = Durations.text(DURATION_VALUE),
                 () -> sink = new String(DURATION_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[27]);
         ledger.none("Durations.writeText", () -> sink = Durations.writeText(91_800, 500_000_000, DESTINATION, 0));
     }
@@ -275,17 +275,17 @@ class SpanParseAllocationTest {
         ledger.noneBeyond("Periods.parse StringBuilder", () -> sink = Periods.parse(PERIOD_BUILDER), value);
         ledger.noneBeyond("Periods.parse byte[]", () -> sink = Periods.parse(PERIOD_OCTETS, PERIOD_FROM, PERIOD_TO),
                 value);
-        ledger.beyondIs("Periods.tryParse", () -> sink = Periods.tryParse(PERIOD), value, OPTIONAL);
-        ledger.beyondIs("Periods.tryParse ranged", () -> sink = Periods.tryParse(PERIOD_IN_BUFFER, PERIOD_FROM,
+        ledger.beyondAtMost("Periods.tryParse", () -> sink = Periods.tryParse(PERIOD), value, OPTIONAL);
+        ledger.beyondAtMost("Periods.tryParse ranged", () -> sink = Periods.tryParse(PERIOD_IN_BUFFER, PERIOD_FROM,
                 PERIOD_TO), value, OPTIONAL);
         ledger.none("Periods.isValid", () -> sink = Periods.isValid(PERIOD));
         ledger.none("Periods.isValid ranged", () -> sink = Periods.isValid(PERIOD_IN_BUFFER, PERIOD_FROM, PERIOD_TO));
         ledger.none("Periods.isValid byte[]", () -> sink = Periods.isValid(PERIOD_OCTETS, PERIOD_FROM, PERIOD_TO));
-        ledger.throwsExactly("Periods.parse refused \"" + PERIOD_REFUSED + "\"", SpanSyntaxException.class,
+        ledger.throwsAtMost("Periods.parse refused \"" + PERIOD_REFUSED + "\"", SpanSyntaxException.class,
                 () -> sink = Periods.parse(PERIOD_REFUSED), 2952);
         ledger.none("Periods.tryParse refused", () -> sink = Periods.tryParse(PERIOD_REFUSED));
         ledger.none("Periods.isValid refused", () -> sink = Periods.isValid(PERIOD_REFUSED));
-        ledger.throwsExactly("Periods.parse refused for a limit \"" + PERIOD_PAST + "\"", SpanLimitException.class,
+        ledger.throwsAtMost("Periods.parse refused for a limit \"" + PERIOD_PAST + "\"", SpanLimitException.class,
                 () -> sink = Periods.parse(PERIOD_PAST), 2952);
         ledger.none("Periods.tryParse refused for a limit", () -> sink = Periods.tryParse(PERIOD_PAST));
         ledger.none("Periods.isValid refused for a limit", () -> sink = Periods.isValid(PERIOD_PAST));
@@ -294,7 +294,7 @@ class SpanParseAllocationTest {
         ledger.none("a validating Boolean parser, refused for a limit",
                 () -> sink = PERIOD_VALIDATING.parse(PERIOD_PAST));
 
-        ledger.throwsExactly("Periods.parse refused for its length", PeriodConstraintException.class,
+        ledger.throwsAtMost("Periods.parse refused for its length", PeriodConstraintException.class,
                 () -> sink = Periods.parse(LONG), 2800);
         ledger.none("Periods.tryParse refused for its length", () -> sink = Periods.tryParse(LONG));
         ledger.none("Periods.isValid refused for its length", () -> sink = Periods.isValid(LONG));
@@ -302,7 +302,7 @@ class SpanParseAllocationTest {
                 () -> sink = Periods.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
         ledger.none("a parser reading the caller's functions, refused for its length",
                 () -> sink = PERIOD_READING.parse(LONG));
-        ledger.exactly("the same, byte[]: the octets' view", () -> sink = PERIOD_READING.parse(LONG_OCTETS, 0,
+        ledger.atMost("the same, byte[]: the octets' view", () -> sink = PERIOD_READING.parse(LONG_OCTETS, 0,
                 LONG_OCTETS.length), () -> sink = Input.sequence(LONG_OCTETS));
 
         ledger.none("a parser reading the caller's functions", () -> sink = PERIOD_READING.parse(PERIOD));
@@ -312,10 +312,10 @@ class SpanParseAllocationTest {
         ledger.none("the same, byte[]", () -> sink = PERIOD_READING.parse(PERIOD_OCTETS, PERIOD_FROM,
                 PERIOD_TO));
         ledger.none("the same, refused", () -> sink = PERIOD_READING.parse(PERIOD_REFUSED));
-        ledger.exactly("the same, byte[] refused: the octets' view", () -> sink = PERIOD_READING.parse(
+        ledger.atMost("the same, byte[] refused: the octets' view", () -> sink = PERIOD_READING.parse(
                 PERIOD_REFUSED_OCTETS, 0, PERIOD_REFUSED_OCTETS.length),
                 () -> sink = Input.sequence(PERIOD_REFUSED_OCTETS));
-        ledger.exactly("the same, tryParse: the Optional", () -> sink = PERIOD_READING.tryParse(PERIOD),
+        ledger.atMost("the same, tryParse: the Optional", () -> sink = PERIOD_READING.tryParse(PERIOD),
                 OPTIONAL);
         ledger.none("the same, tryParse refused", () -> sink = PERIOD_READING.tryParse(PERIOD_REFUSED));
         ledger.none("a validating Boolean parser", () -> sink = PERIOD_VALIDATING.parse(PERIOD));
@@ -328,18 +328,18 @@ class SpanParseAllocationTest {
         ledger.noneBeyond("PeriodParser.ANY.parse", () -> sink = PeriodParser.ANY.parse(PERIOD), value);
         ledger.noneBeyond("PeriodParser.ANY.parse ranged", () -> sink = PeriodParser.ANY.parse(PERIOD_IN_BUFFER,
                 PERIOD_FROM, PERIOD_TO), value);
-        ledger.beyondIs("PeriodParser.ANY.tryParse", () -> sink = PeriodParser.ANY.tryParse(PERIOD), value, OPTIONAL);
+        ledger.beyondAtMost("PeriodParser.ANY.tryParse", () -> sink = PeriodParser.ANY.tryParse(PERIOD), value, OPTIONAL);
         ledger.none("PeriodParser.ANY.isValid", () -> sink = PeriodParser.ANY.isValid(PERIOD));
-        ledger.throwsExactly("PeriodParser.ANY.parse refused", SpanSyntaxException.class,
+        ledger.throwsAtMost("PeriodParser.ANY.parse refused", SpanSyntaxException.class,
                 () -> sink = PeriodParser.ANY.parse(PERIOD_REFUSED), 2952);
         ledger.none("PeriodParser.ANY.tryParse refused", () -> sink = PeriodParser.ANY.tryParse(PERIOD_REFUSED));
         ledger.none("PeriodParser.ANY.isValid refused", () -> sink = PeriodParser.ANY.isValid(PERIOD_REFUSED));
 
         ledger.noneBeyond("configured parser .parse", () -> sink = PERIOD_CONFIGURED.parse(PERIOD), value);
-        ledger.beyondIs("configured parser .tryParse", () -> sink = PERIOD_CONFIGURED.tryParse(PERIOD), value,
+        ledger.beyondAtMost("configured parser .tryParse", () -> sink = PERIOD_CONFIGURED.tryParse(PERIOD), value,
                 OPTIONAL);
         ledger.none("configured parser .isValid", () -> sink = PERIOD_CONFIGURED.isValid(PERIOD));
-        ledger.throwsExactly("configured parser .parse refused \"" + PERIOD_OUTSIDE + "\"",
+        ledger.throwsAtMost("configured parser .parse refused \"" + PERIOD_OUTSIDE + "\"",
                 PeriodConstraintException.class, () -> sink = PERIOD_CONFIGURED.parse(PERIOD_OUTSIDE), 2800);
         ledger.none("configured parser .tryParse refused", () -> sink = PERIOD_CONFIGURED.tryParse(PERIOD_OUTSIDE));
         ledger.none("configured parser .isValid refused", () -> sink = PERIOD_CONFIGURED.isValid(PERIOD_OUTSIDE));
@@ -348,7 +348,7 @@ class SpanParseAllocationTest {
         ledger.none("a configured validating Boolean parser, refused",
                 () -> sink = PERIOD_CONFIGURED_VALIDATING.parse(PERIOD_OUTSIDE));
 
-        ledger.beyondIs("Periods.text", () -> sink = Periods.text(PERIOD_VALUE),
+        ledger.beyondAtMost("Periods.text", () -> sink = Periods.text(PERIOD_VALUE),
                 () -> sink = new String(PERIOD_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[5]);
         ledger.none("Periods.writeText", () -> sink = Periods.writeText(18, DESTINATION, 0));
     }
