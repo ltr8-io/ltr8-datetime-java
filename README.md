@@ -318,8 +318,11 @@ and fail without it: `scripts/fetch-suite.sh` fetches it.
 
 ## Issues and contributions
 
-Every port of the project answers the same questions, and the same version number means the same answers in each, but
-for the [differences the hub lists](https://github.com/ltr8-io/ltr8-datetime/blob/main/docs/differences.md).
+Every port of the project answers the same questions, and the ports agree on a version's `MAJOR.MINOR`, which means the
+same answers in each, but for the
+[differences the hub lists](https://github.com/ltr8-io/ltr8-datetime/blob/main/docs/differences.md). The patch is each
+port's own: a fix to that port alone, which changes no answer the suite asks for and moves no other port's number. The
+project's conformance suite at version `MAJOR.MINOR` is the hub at the tag `vMAJOR.MINOR.0`.
 
 A problem with this library, or with the project, is reported at the hub's
 [issues](https://github.com/ltr8-io/ltr8-datetime/issues), whichever port it concerns. Pull requests are not accepted
