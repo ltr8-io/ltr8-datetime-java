@@ -6,8 +6,8 @@ import java.util.Optional;
 
 /**
  * RFC 3339's {@code full-time} read strictly to an {@link OffsetTime}: {@code HH:MM:SS}, an optional fraction of a
- * second of one to nine digits after a {@code .}, and an offset, {@code Z} or {@code z} for UTC, or {@code +HH:MM}
- * or {@code -HH:MM}, its hour {@code 00} to {@code 23} and its minute {@code 00} to {@code 59}. The offset is
+ * second of one to nine digits after a {@code .}, and an offset, {@code Z} or {@code z}, or {@code +HH:MM} or
+ * {@code -HH:MM}, its hour {@code 00} to {@code 23} and its minute {@code 00} to {@code 59}. The offset is
  * required.
  *
  * <p><b>The offset is kept as written where {@link java.time.ZoneOffset} holds it, to {@code -18:00} and
@@ -26,9 +26,11 @@ import java.util.Optional;
  *       than rounded, for a limit that no option moves ({@link DateTimeLimitException.Limit#FRACTION_LENGTH}).</li>
  * </ul>
  *
- * <p>{@code -00:00}, which RFC 3339 §4.3 reserves for a time whose local offset is unknown, is read as
- * {@code +00:00}: {@link java.time.ZoneOffset} has one offset of zero. A caller's {@link TimeValue} is told it was
- * written.
+ * <p><b>An {@link OffsetTime} holds no mark of the unknown offset</b>, a time known in UTC whose local offset is
+ * not: {@code Z}, {@code z}, {@code +00:00} and {@code -00:00} are each read as {@link java.time.ZoneOffset#UTC}.
+ * Which of them is the unknown offset is the parser's {@link ZReading}, and a caller's {@link TimeValue} is told it
+ * as {@code unknownOffset}; {@link #writeText} writes it back. {@link #text} asks the caller what a zero offset
+ * means ({@link ZeroOffset}).
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
@@ -162,30 +164,36 @@ public final class Times {
     }
 
     /**
-     * {@code time} as RFC 3339's {@code full-time}, which {@link #parse(CharSequence)} reads to an equal time: the
-     * seconds always written, a fraction in the fewest digits that state it ({@code 12:00:00.5}, never
-     * {@code 12:00:00.500}) and none for a whole second, and an offset of zero written {@code Z}.
+     * {@code time} as RFC 3339's {@code full-time}, under {@link ZReading#RFC_9557}, which {@link #parse(CharSequence)}
+     * reads to an equal time: the seconds always written, a fraction in the fewest digits that state it
+     * ({@code 12:00:00.5}, never {@code 12:00:00.500}) and none for a whole second. An offset of zero is written as
+     * {@code zeroOffset} says it is, {@code Z} where it is {@link ZeroOffset#UNKNOWN} and {@code +00:00} where it is
+     * {@link ZeroOffset#KNOWN}; any other offset is written {@code +HH:MM} or {@code -HH:MM}, whichever is given.
      *
      * @throws DateTimeTextException if its offset has a seconds component, which the form cannot spell
+     * @throws NullPointerException if an argument is null
      */
-    public static String text(OffsetTime time) {
-        return DateTimeText.time(time);
+    public static String text(OffsetTime time, ZeroOffset zeroOffset) {
+        return DateTimeText.time(time, zeroOffset);
     }
 
     /**
      * Writes the text of the time the fields state, as {@link TimeValue#of} receives them, into {@code destination}
-     * from {@code offset}: ASCII octets, written as {@link #text} writes a time, and {@code -00:00} where
-     * {@code unknownOffset} is set.
+     * from {@code offset}: ASCII octets, written as {@link #text} writes a time, but for an offset of zero, which is
+     * written under {@code zReading}. The unknown offset, {@code unknownOffset} set, is {@code Z} under
+     * {@link ZReading#RFC_9557} and {@code -00:00} under {@link ZReading#RFC_3339}; a known 0 is {@code +00:00} under
+     * the first and {@code Z} under the second. The reading a parser was built with writes back what its text said.
      *
      * @return the index after the last octet written
      * @throws IllegalArgumentException if a field is outside the range a read gives it
      * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
      *         anything is written
-     * @throws NullPointerException if {@code destination} is null
+     * @throws NullPointerException if {@code zReading} or {@code destination} is null
      */
     public static int writeText(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
-            byte[] destination, int offset) {
-        return DateTimeText.writeTime(hour, minute, second, nano, offsetSeconds, unknownOffset, destination, offset);
+            ZReading zReading, byte[] destination, int offset) {
+        return DateTimeText.writeTime(hour, minute, second, nano, offsetSeconds, unknownOffset, zReading, destination,
+                offset);
     }
 
     /**

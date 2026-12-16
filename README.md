@@ -49,8 +49,34 @@ What lies outside the library's range is refused, never approximated:
 
 **An offset is kept as written to `-18:00` and `+18:00`, the range `ZoneOffset` holds.** RFC 3339 admits any offset
 to `±23:59`; one beyond eighteen hours is read to the same instant at UTC, losing only its spelling:
-`21:30:00+20:00` is `01:30:00Z`. `-00:00`, which RFC 3339 reserves for an unknown local offset, reads as `+00:00`;
-a caller's own value function is told the offset as written and whether it was `-00:00`.
+`21:30:00+20:00` is `01:30:00Z`.
+
+**A trailing `Z` is read as [RFC 9557](https://www.rfc-editor.org/rfc/rfc9557#section-2.2) reads it, by default**:
+the time is known in UTC and the offset to local time is not, which `-00:00` says too, while `+00:00` says that UTC is
+the preferred reference. RFC 3339 as first written read `Z` as `+00:00`, and that reading is an option of the parser
+of a time and a date-time, `zReading(ZReading.RFC_3339)`; `ZReading.RFC_9557` is the default. The instant is the same
+under both, and so is every bound's answer.
+
+| Text | `RFC_9557`, the default | `RFC_3339` |
+|---|---|---|
+| `Z`, `z` | the unknown offset | a known 0 |
+| `+00:00` | a known 0 | a known 0 |
+| `-00:00` | the unknown offset | the unknown offset |
+
+**`OffsetTime` and `OffsetDateTime` cannot hold the unknown offset.** Each of `Z`, `z`, `+00:00` and `-00:00` is read
+to the one `ZoneOffset.UTC`, so the value read does not say which the text was, and `text` cannot tell them apart. A
+caller who needs the mark builds the parser with its own value function, `reading(value, refusal)`, which is told it
+as `unknownOffset`, and writes the fields back with `writeText` under the same reading:
+
+```java
+record Stamp(OffsetDateTime at, boolean unknownOffset) {}
+DateTimeParser<Stamp> stamps = DateTimes.parser().reading(
+        (year, month, day, hour, minute, second, nano, offset, unknown) -> new Stamp(
+                DateTimes.of(year, month, day, hour, minute, second, nano, offset, unknown), unknown),
+        DateTimeRefusal.throwing()).build();
+stamps.parse("2026-01-31T10:15:30Z").unknownOffset();                    // true
+stamps.parse("2026-01-31T10:15:30+00:00").unknownOffset();               // false
+```
 
 **A span is one of the two cuts XML Schema 1.1 Part 2 makes of ISO 8601's duration**, because a month has no fixed
 number of seconds:
@@ -177,10 +203,24 @@ period is the exception. It is written by its months, and reads back as its `nor
 | Value | Written | Refused with a `…TextException`, the value having no text of the form |
 |---|---|---|
 | `LocalDate` | `2026-01-31` | a year outside `0000` to `9999` |
-| `OffsetTime` | `10:15:30.25+05:30`; an offset of zero as `Z` | an offset with a seconds component |
-| `OffsetDateTime` | `2026-01-31T10:15:30.25Z` | either of the above |
+| `OffsetTime` | `10:15:30.25+05:30`; an offset of zero as the caller says, below | an offset with a seconds component |
+| `OffsetDateTime` | `2026-01-31T10:15:30.25+05:30`; the same | either of the above |
 | `Duration` | `PT25H30M0.5S`: hours carry the days, so `P3W` is `PT504H`; zero is `PT0S` | a magnitude past 2<sup>63</sup> - 1 ns |
 | `Period` | `P1Y6M`: years carry every twelve months; zero is `P0M` | days, or months outside 32 bits |
+
+**A zero offset of an `OffsetTime` or an `OffsetDateTime` is the caller's to say**, since the value cannot: `Times.text`
+and `DateTimes.text` take a `ZeroOffset`, with no default, and write under `RFC_9557`. `ZeroOffset.UNKNOWN` is written
+`Z` and `ZeroOffset.KNOWN` `+00:00`; a value at any other offset names it, and is written so whichever is given. An
+`Instant` names no offset, and is the unknown offset:
+
+```java
+DateTimes.text(OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC), ZeroOffset.KNOWN);   // "…30+00:00"
+DateTimes.text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN);                               // "…30Z"
+```
+
+`Times.writeText` and `DateTimes.writeText` write the fields under the reading they are given: the unknown offset
+`Z` under `RFC_9557` and `-00:00` under `RFC_3339`, a known 0 `+00:00` under the first and `Z` under the second. A
+text read and written under one reading says what it said; written under the other, it says something else.
 
 ## Use
 
@@ -239,7 +279,7 @@ Day day = days.parse(octets, from, to);                                  // null
 DurationParser<Long> nanos = Durations.parser().reading((seconds, nano) -> seconds * 1_000_000_000L + nano,
         DurationRefusal.throwing()).build();
 long elapsed = nanos.parse("PT1.5S");                                    // the exception parse throws, if not
-int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false, buffer, at);
+int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false, ZReading.RFC_9557, buffer, at);
 ```
 
 A validating parser that says why answers `Boolean.TRUE` where `isValid` answers true and `Boolean.FALSE` where it
@@ -273,10 +313,11 @@ valid.parse("2026-01-31T24:15:30Z");                                     // fals
 | duration | `long seconds, int nano`, as `Duration` holds them: `-PT1.5S` is `-2` and `500000000` |
 | period | `int months` |
 
-`offsetSeconds` is the offset as written, to `±23:59`, and `unknownOffset` is set for `-00:00`. A leap second is refused
-whatever the functions, as `parse` refuses it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a
-parser built without `reading`; `LocalDate::of` and `Duration::ofSeconds` are the others. A writer refuses fields no
-read gives, and a `byte[]` too short, before it writes anything. There is no `StringBuilder` writer: one writing a
+`offsetSeconds` is the offset as written, to `±23:59`, and `unknownOffset` is set for the unknown offset, which is
+`-00:00`, and `Z` or `z` under the default reading. A leap second is refused whatever the functions, as `parse` refuses
+it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a parser built without `reading`;
+`LocalDate::of` and `Duration::ofSeconds` are the others. A writer refuses fields no read gives, and a `byte[]` too
+short, before it writes anything. There is no `StringBuilder` writer: one writing a
 character at a time measured slower than appending the value's `toString()`.
 
 ## What a parse allocates

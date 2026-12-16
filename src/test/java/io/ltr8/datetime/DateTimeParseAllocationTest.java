@@ -331,10 +331,10 @@ class DateTimeParseAllocationTest {
         ledger.none("a bounded validating Boolean parser, refused", () -> sink = TIME_CONFIGURED_VALIDATING.parse(
                 TIME_OUTSIDE));
 
-        ledger.beyondAtMost("Times.text", () -> sink = Times.text(TIME_VALUE),
+        ledger.beyondAtMost("Times.text", () -> sink = Times.text(TIME_VALUE, ZeroOffset.KNOWN),
                 () -> sink = new String(TIME_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[24]);
         ledger.none("Times.writeText", () -> sink = Times.writeText(10, 15, 30, 250_000_000, 19_800, false,
-                DESTINATION, 0));
+                ZReading.RFC_9557, DESTINATION, 0));
     }
 
     @Test
@@ -413,10 +413,10 @@ class DateTimeParseAllocationTest {
         ledger.none("a bounded validating Boolean parser, refused", () -> sink = DATE_TIME_CONFIGURED_VALIDATING.parse(
                 DATE_TIME_OUTSIDE));
 
-        ledger.beyondAtMost("DateTimes.text", () -> sink = DateTimes.text(DATE_TIME_VALUE),
+        ledger.beyondAtMost("DateTimes.text", () -> sink = DateTimes.text(DATE_TIME_VALUE, ZeroOffset.KNOWN),
                 () -> sink = new String(DATE_TIME_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[35]);
         ledger.none("DateTimes.writeText", () -> sink = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 250_000_000,
-                19_800, false, DESTINATION, 0));
+                19_800, false, ZReading.RFC_9557, DESTINATION, 0));
     }
 
     /**

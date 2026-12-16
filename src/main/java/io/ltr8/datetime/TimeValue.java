@@ -18,9 +18,10 @@ public interface TimeValue<T> {
      * The value of the time the fields state: {@code hour} {@code 0} to {@code 23}, {@code minute} and
      * {@code second} {@code 0} to {@code 59}, {@code nano} the fraction in nanoseconds, {@code 0} to
      * {@code 999999999}, and {@code offsetSeconds} the offset as written, east of UTC positive, a whole number of
-     * minutes within {@code -23:59} to {@code +23:59}. {@code unknownOffset} is true for {@code -00:00}, RFC 3339
-     * §4.3's unknown local offset, whose {@code offsetSeconds} is 0. What it returns, null included, is the parse's
-     * result, and {@code tryParse} answers a null empty.
+     * minutes within {@code -23:59} to {@code +23:59}. {@code unknownOffset} is true for the unknown offset, a time
+     * known in UTC whose local offset is not, whose {@code offsetSeconds} is 0: {@code -00:00}, and {@code Z} or
+     * {@code z} under the parser's {@link ZReading#RFC_9557}, the default. What it returns, null included, is the
+     * parse's result, and {@code tryParse} answers a null empty.
      */
     T of(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
 }

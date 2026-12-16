@@ -15,6 +15,12 @@ import java.util.Optional;
  * {@code 2026-01-01T20:00:00+20:00} is {@code 2026-01-01T00:00:00Z}. Its date is then the UTC date, which can lie
  * outside {@code 0000} to {@code 9999}: {@code 0000-01-01T00:00:00+20:00} is {@code -0001-12-31T04:00:00Z}.
  *
+ * <p><b>An {@link OffsetDateTime} holds no mark of the unknown offset</b>, as {@link Times} says of a time: the
+ * parser's {@link ZReading} says which offset of zero is the unknown offset, a caller's {@link DateTimeValue} is told it
+ * as {@code unknownOffset}, and {@link #writeText} writes it back. {@link #text} asks the caller what a zero offset
+ * means ({@link ZeroOffset}). An {@link java.time.Instant} names no offset, and is the unknown offset:
+ * {@code text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN)}.
+ *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
  * throws a refusal, and every form also takes a range {@code [from, to)} of a larger buffer. Text held as ASCII or
@@ -116,31 +122,34 @@ public final class DateTimes {
     }
 
     /**
-     * {@code dateTime} as RFC 3339's {@code date-time}, which {@link #parse(CharSequence)} reads to an equal
-     * date-time: its date as {@link Dates#text} writes one, {@code T}, and its time as {@link Times#text} does.
+     * {@code dateTime} as RFC 3339's {@code date-time}, under {@link ZReading#RFC_9557}, which
+     * {@link #parse(CharSequence)} reads to an equal date-time: its date as {@link Dates#text} writes one, {@code T},
+     * and its time as {@link Times#text} does, an offset of zero {@code Z} where {@code zeroOffset} is
+     * {@link ZeroOffset#UNKNOWN} and {@code +00:00} where it is {@link ZeroOffset#KNOWN}.
      *
      * @throws DateTimeTextException if its year is outside {@code 0000} to {@code 9999}, or its offset has a seconds
      *     component
+     * @throws NullPointerException if an argument is null
      */
-    public static String text(OffsetDateTime dateTime) {
-        return DateTimeText.dateTime(dateTime);
+    public static String text(OffsetDateTime dateTime, ZeroOffset zeroOffset) {
+        return DateTimeText.dateTime(dateTime, zeroOffset);
     }
 
     /**
      * Writes the text of the date-time the fields state, as {@link DateTimeValue#of} receives them, into
-     * {@code destination} from {@code offset}: ASCII octets, written as {@link #text} writes a date-time, and
-     * {@code -00:00} where {@code unknownOffset} is set.
+     * {@code destination} from {@code offset}: ASCII octets, written as {@link #text} writes a date-time, but for an
+     * offset of zero, which is written under {@code zReading}, as {@link Times#writeText} writes it.
      *
      * @return the index after the last octet written
      * @throws IllegalArgumentException if a field is outside the range a read gives it
      * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
      *         anything is written
-     * @throws NullPointerException if {@code destination} is null
+     * @throws NullPointerException if {@code zReading} or {@code destination} is null
      */
     public static int writeText(int year, int month, int day, int hour, int minute, int second, int nano,
-            int offsetSeconds, boolean unknownOffset, byte[] destination, int offset) {
+            int offsetSeconds, boolean unknownOffset, ZReading zReading, byte[] destination, int offset) {
         return DateTimeText.writeDateTime(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
-                destination, offset);
+                zReading, destination, offset);
     }
 
     /**

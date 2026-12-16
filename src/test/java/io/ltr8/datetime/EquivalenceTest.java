@@ -164,13 +164,14 @@ class EquivalenceTest {
     /** What is accepted is written as text read back to it, unless its UTC year has left 0000 to 9999. */
     private static void writtenBack(String text) {
         Dates.tryParse(text).ifPresent(date -> assertEquals(date, Dates.parse(Dates.text(date)), text));
-        Times.tryParse(text).ifPresent(time -> assertEquals(time, Times.parse(Times.text(time)), text));
+        Times.tryParse(text).ifPresent(time -> assertEquals(time, Times.parse(Times.text(time, ZeroOffset.KNOWN)), text));
         DateTimes.tryParse(text).ifPresent(dateTime -> {
             if (dateTime.getYear() < 0 || dateTime.getYear() > 9999) {
                 assertEquals(DateTimeTextException.Reason.YEAR,
-                        assertThrows(DateTimeTextException.class, () -> DateTimes.text(dateTime)).reason(), text);
+                        assertThrows(DateTimeTextException.class, () -> DateTimes.text(dateTime, ZeroOffset.KNOWN)).reason(),
+                        text);
             } else {
-                assertEquals(dateTime, DateTimes.parse(DateTimes.text(dateTime)), text);
+                assertEquals(dateTime, DateTimes.parse(DateTimes.text(dateTime, ZeroOffset.KNOWN)), text);
             }
         });
     }

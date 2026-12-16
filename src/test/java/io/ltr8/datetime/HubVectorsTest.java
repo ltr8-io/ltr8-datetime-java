@@ -48,7 +48,9 @@ import org.junit.jupiter.api.TestFactory;
  * each entry point of its parser and, where it sets no option, of its facade: the value function, which receives the
  * fields as written, bound to a parser with its refusal and answered by {@code parse} and {@code tryParse}, and the
  * {@code java.time} value; whole and over a range; as text and as UTF-8 octets. An accepted case's {@code written} is
- * {@code writeText} of the fields read. A case of a {@code value} is a host value written by {@code text}.
+ * {@code writeText} of the fields read, under the case's {@code z_reading}. A case of a {@code value} is a host value
+ * written by {@code text}, given the value's {@code unknown_offset} as the caller's word for a zero offset, and its
+ * fields by {@code writeText}; {@code text} writes under {@code rfc9557} alone.
  */
 class HubVectorsTest {
 
@@ -69,13 +71,14 @@ class HubVectorsTest {
         Map<String, Boolean> span = indexed(SpanSyntaxException.Reason.values(), true);
         span.putAll(indexed(SpanLimitException.Limit.values(), true));
         Set<String> fraction = with(BOUNDS, "fraction_digits");
+        Set<String> offset = with(fraction, "z_reading");
         Set<String> step = with(fraction, "multiple_of", "min_length", "max_length");
         Set<String> periodOptions = with(BOUNDS, "multiple_of", "min_length", "max_length");
         Set<String> limits = Set.of("max_length");
         return Map.of(
                 "date", new Format(BOUNDS, writes(dateTime, "YEAR"), BOUNDS),
-                "time", new Format(fraction, dateTime, fraction),
-                "date-time", new Format(fraction, writes(dateTime, "YEAR"), fraction),
+                "time", new Format(offset, dateTime, fraction),
+                "date-time", new Format(offset, writes(dateTime, "YEAR"), fraction),
                 "duration", new Format(step, span, step, limits),
                 "period", new Format(periodOptions, span, periodOptions, limits));
     }
@@ -117,7 +120,7 @@ class HubVectorsTest {
             "FRACTION_LENGTH", Set.of(9L));
 
     /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(4552, Map.of());
+    private static final Counts COUNTS = new Counts(5364, Map.of());
 
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
@@ -195,12 +198,12 @@ class HubVectorsTest {
         }
         if (c.accepted() != null) {
             Map<String, Object> fields = fields(c.accepted());
-            String writes = writeText(c.format(), fields);
+            String writes = writeText(c.format(), fields, zReading(c));
             if (!writes.equals(c.written())) {
                 differences.add(HubSuite.differs("writeText", c.written(), writes));
             }
-            if (exact(fields)) {
-                String text = text(host);
+            if (exact(fields) && zReading(c) == ZReading.RFC_9557) {
+                String text = text(host, fields);
                 if (!text.equals(c.written())) {
                     differences.add(HubSuite.differs("text of the value read", c.written(), text));
                 }
@@ -396,6 +399,9 @@ class HubVectorsTest {
                 if (c.option("fraction_digits") != null) {
                     b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
                 }
+                if (c.option("z_reading") != null) {
+                    b.zReading(zReading(c));
+                }
                 TimeParser<OffsetTime> p = b.build();
                 TimeParser<Object> r = b.reading(TIME, TIME_REFUSAL).build();
                 yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
@@ -409,6 +415,9 @@ class HubVectorsTest {
                 bounds(c, DateTimes::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
                 if (c.option("fraction_digits") != null) {
                     b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
+                }
+                if (c.option("z_reading") != null) {
+                    b.zReading(zReading(c));
                 }
                 DateTimeParser<OffsetDateTime> p = b.build();
                 DateTimeParser<Object> r = b.reading(DATE_TIME, DATE_TIME_REFUSAL).build();
@@ -735,34 +744,59 @@ class HubVectorsTest {
         return Duration.ofSeconds(split[0].longValueExact(), split[1].intValueExact());
     }
 
-    /** Whether the value read holds the fields as written, so that its text is the text written from them. */
-    private static boolean exact(Map<String, Object> f) {
-        return !f.containsKey("offset_minutes") || !Boolean.TRUE.equals(f.get("unknown_offset"))
-                && Math.abs(field(f, "offset_minutes")) <= MOST_OFFSET;
+    /**
+     * The case's {@code z_reading}, {@code rfc9557} where it names none. The suite's names are each constant's in
+     * lower case without its underscore.
+     */
+    private static ZReading zReading(Case c) {
+        Object named = c.option("z_reading");
+        if (named == null) {
+            return ZReading.RFC_9557;
+        }
+        for (ZReading reading : ZReading.values()) {
+            if (reading.name().replace("_", "").toLowerCase(Locale.ROOT).equals(named)) {
+                return reading;
+            }
+        }
+        throw new IllegalArgumentException("z_reading " + named + " is no reading of this port");
     }
 
-    private static String text(Object value) {
+    /**
+     * Whether the value read holds the fields as written, so that its text is the text written from them: its offset
+     * is within what a {@code ZoneOffset} holds. The mark of the unknown offset, which it does not hold, is given to
+     * the writer as the caller's word.
+     */
+    private static boolean exact(Map<String, Object> f) {
+        return !f.containsKey("offset_minutes") || Math.abs(field(f, "offset_minutes")) <= MOST_OFFSET;
+    }
+
+    /** The caller's word for a zero offset, which a {@code java.time} value cannot hold: the case's own. */
+    private static ZeroOffset zeroOffset(Map<String, Object> f) {
+        return Boolean.TRUE.equals(f.get("unknown_offset")) ? ZeroOffset.UNKNOWN : ZeroOffset.KNOWN;
+    }
+
+    private static String text(Object value, Map<String, Object> f) {
         return switch (value) {
             case LocalDate date -> Dates.text(date);
-            case OffsetTime time -> Times.text(time);
-            case OffsetDateTime dateTime -> DateTimes.text(dateTime);
+            case OffsetTime time -> Times.text(time, zeroOffset(f));
+            case OffsetDateTime dateTime -> DateTimes.text(dateTime, zeroOffset(f));
             case Duration duration -> Durations.text(duration);
             case Period period -> Periods.text(period);
             default -> throw new IllegalStateException(String.valueOf(value));
         };
     }
 
-    private static String writeText(String format, Map<String, Object> f) {
+    private static String writeText(String format, Map<String, Object> f, ZReading zReading) {
         byte[] destination = new byte[64];
         int at = 3;
         int end = switch (format) {
             case "date" -> Dates.writeText(field(f, "year"), field(f, "month"), field(f, "day"), destination, at);
             case "time" -> Times.writeText(field(f, "hour"), field(f, "minute"), field(f, "second"),
                     field(f, "nanosecond"), field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset"),
-                    destination, at);
+                    zReading, destination, at);
             case "date-time" -> DateTimes.writeText(field(f, "year"), field(f, "month"), field(f, "day"),
                     field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
-                    field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset"), destination, at);
+                    field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset"), zReading, destination, at);
             case "duration" -> {
                 Duration d = duration(f);
                 yield Durations.writeText(d.getSeconds(), d.getNano(), destination, at);
@@ -775,11 +809,23 @@ class HubVectorsTest {
 
     /**
      * A case of a {@code value}: the host value its fields make, written by {@code text}, the writer that meets a
-     * value wider than its form. A period's months past an {@code int} are years and months, as a {@code Period}
-     * holds them.
+     * value wider than its form, and which writes under {@code rfc9557} alone; and, of a time and a date-time the form
+     * writes, the fields written by {@code writeText} under the case's {@code z_reading}. A period's months past an
+     * {@code int} are years and months, as a {@code Period} holds them.
      */
     private static List<String> written(Case c) {
         Map<String, Object> f = fields(c.value());
+        ZReading zReading = zReading(c);
+        List<String> differences = new ArrayList<>();
+        if (c.written() != null && (c.format().equals("time") || c.format().equals("date-time"))) {
+            String writes = writeText(c.format(), f, zReading);
+            if (!writes.equals(c.written())) {
+                differences.add(HubSuite.differs("writeText", c.written(), writes));
+            }
+        }
+        if (zReading != ZReading.RFC_9557) {
+            return differences;
+        }
         Object value = switch (c.format()) {
             case "date" -> date(f);
             case "time" -> OffsetTime.of(clock(f), offset(f));
@@ -793,16 +839,20 @@ class HubVectorsTest {
         };
         String text;
         try {
-            text = text(value);
+            text = text(value, f);
         } catch (DateTimeTextException e) {
-            return refusedText(c, e.reason().name());
+            differences.addAll(refusedText(c, e.reason().name()));
+            return differences;
         } catch (SpanTextException e) {
-            return refusedText(c, e.reason().name());
+            differences.addAll(refusedText(c, e.reason().name()));
+            return differences;
         }
         if (c.written() == null) {
-            return List.of("text wrote " + HubSuite.show(text) + ", expected " + HubSuite.expected(c.refused()));
+            differences.add("text wrote " + HubSuite.show(text) + ", expected " + HubSuite.expected(c.refused()));
+        } else if (!text.equals(c.written())) {
+            differences.add(HubSuite.differs("text", c.written(), text));
         }
-        return text.equals(c.written()) ? List.of() : List.of(HubSuite.differs("text", c.written(), text));
+        return differences;
     }
 
     private static List<String> refusedText(Case c, String reason) {

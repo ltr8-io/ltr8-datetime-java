@@ -594,10 +594,11 @@ class CallerFunctionsTest {
     void aWriterWritesWhatAReadGivesTheFieldsOf() {
         byte[] destination = new byte[40];
         Arrays.fill(destination, (byte) '#');
-        int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 250_000_000, -19_800, false, destination, 2);
+        int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 250_000_000, -19_800, false, ZReading.RFC_9557,
+                destination, 2);
         assertEquals("##2026-01-31T10:15:30.25-05:30#", new String(destination, 0, end + 1,
                 StandardCharsets.US_ASCII));
-        end = Times.writeText(12, 0, 0, 0, 0, true, destination, 0);
+        end = Times.writeText(12, 0, 0, 0, 0, true, ZReading.RFC_3339, destination, 0);
         assertEquals("12:00:00-00:00", new String(destination, 0, end, StandardCharsets.US_ASCII));
         assertEquals("12:0:0.0 0 true", Times.parser().reading((h, m, s, n, o, u) -> h + ":" + m + ":" + s + "." + n
                 + " " + o + " " + u, TimeRefusal.throwing()).build().parse(destination, 0, end));
@@ -619,14 +620,14 @@ class CallerFunctionsTest {
         byte[] untouched = destination.clone();
         assertThrows(IndexOutOfBoundsException.class, () -> Dates.writeText(2026, 1, 31, destination, 21));
         assertThrows(IndexOutOfBoundsException.class, () -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false,
-                destination, 11));
-        assertThrows(IndexOutOfBoundsException.class, () -> Times.writeText(10, 15, 30, 1, 3600, false, destination,
-                10));
+                ZReading.RFC_9557, destination, 11));
+        assertThrows(IndexOutOfBoundsException.class, () -> Times.writeText(10, 15, 30, 1, 3600, false,
+                ZReading.RFC_9557, destination, 10));
         assertThrows(IndexOutOfBoundsException.class, () -> Durations.writeText(1, 1, destination, 20));
         assertThrows(IndexOutOfBoundsException.class, () -> Durations.writeText(1, 0, destination, -1));
         assertThrows(IndexOutOfBoundsException.class, () -> Periods.writeText(18, destination, 26));
         assertArrayEquals(untouched, destination);
-        assertEquals(30, Times.writeText(10, 15, 30, 0, 0, false, destination, 21));
+        assertEquals(30, Times.writeText(10, 15, 30, 0, 0, false, ZReading.RFC_3339, destination, 21));
         assertEquals(30, Durations.writeText(1, 1, destination, 16));
     }
 
@@ -635,12 +636,14 @@ class CallerFunctionsTest {
     void aWriterNeedsExactlyTheRoomItsTextTakes() {
         List<Writer> writers = new ArrayList<>(List.of((d, at) -> Dates.writeText(2026, 1, 31, d, at)));
         for (int nano : new int[] {0, 500_000_000, 250_000_000, 123_000_000, 100_010_000, 123_456_780, 1}) {
-            for (int offset : new int[] {0, 3600, -19_800, 86_340}) {
-                writers.add((d, at) -> Times.writeText(10, 15, 30, nano, offset, false, d, at));
-                writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, offset, false, d, at));
+            for (ZReading z : ZReading.values()) {
+                for (int offset : new int[] {0, 3600, -19_800, 86_340}) {
+                    writers.add((d, at) -> Times.writeText(10, 15, 30, nano, offset, false, z, d, at));
+                    writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, offset, false, z, d, at));
+                }
+                writers.add((d, at) -> Times.writeText(10, 15, 30, nano, 0, true, z, d, at));
+                writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, 0, true, z, d, at));
             }
-            writers.add((d, at) -> Times.writeText(10, 15, 30, nano, 0, true, d, at));
-            writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, 0, true, d, at));
             for (long seconds : new long[] {0, 5, 59, 60, 600, 3600, 3605, 36_000, 91_815, 9_223_372_035L, -1, -2, -60,
                 -61, -3600, -3601, -36_011, -9_223_372_036L}) {
                 writers.add((d, at) -> Durations.writeText(seconds, nano, d, at));
@@ -679,7 +682,8 @@ class CallerFunctionsTest {
         for (int i = 0; i < dates.length; i++) {
             int[] f = dates[i];
             refuses(dateMessages[i], (d, at) -> Dates.writeText(f[0], f[1], f[2], d, at));
-            refuses(dateMessages[i], (d, at) -> DateTimes.writeText(f[0], f[1], f[2], 10, 15, 30, 0, 0, false, d, at));
+            refuses(dateMessages[i], (d, at) -> DateTimes.writeText(f[0], f[1], f[2], 10, 15, 30, 0, 0, false,
+                    ZReading.RFC_9557, d, at));
         }
         int[][] times = {{-1, 0, 0, 0, 0}, {24, 0, 0, 0, 0}, {0, -1, 0, 0, 0}, {0, 60, 0, 0, 0}, {0, 0, -1, 0, 0},
             {0, 0, 60, 0, 0}, {0, 0, 0, -1, 0}, {0, 0, 0, 1_000_000_000, 0}, {0, 0, 0, 0, -86_400}, {0, 0, 0, 0, 86_400},
@@ -692,13 +696,15 @@ class CallerFunctionsTest {
             "offsetSeconds -3601 is not a whole number of minutes, where the form's offset is hours and minutes"};
         for (int i = 0; i < times.length; i++) {
             int[] f = times[i];
-            refuses(timeMessages[i], (d, at) -> Times.writeText(f[0], f[1], f[2], f[3], f[4], false, d, at));
-            refuses(timeMessages[i], (d, at) -> DateTimes.writeText(2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false, d,
-                    at));
+            refuses(timeMessages[i], (d, at) -> Times.writeText(f[0], f[1], f[2], f[3], f[4], false,
+                    ZReading.RFC_9557, d, at));
+            refuses(timeMessages[i], (d, at) -> DateTimes.writeText(2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false,
+                    ZReading.RFC_9557, d, at));
         }
-        String unknown = "unknownOffset is set with offsetSeconds 3600, where the unknown local offset, -00:00, is 0";
-        refuses(unknown, (d, at) -> Times.writeText(0, 0, 0, 0, 3600, true, d, at));
-        refuses(unknown, (d, at) -> DateTimes.writeText(2026, 1, 31, 0, 0, 0, 0, 3600, true, d, at));
+        String unknown = "unknownOffset is set with offsetSeconds 3600, where the unknown offset is 0";
+        refuses(unknown, (d, at) -> Times.writeText(0, 0, 0, 0, 3600, true, ZReading.RFC_9557, d, at));
+        refuses(unknown, (d, at) -> DateTimes.writeText(2026, 1, 31, 0, 0, 0, 0, 3600, true, ZReading.RFC_3339, d,
+                at));
         refuses("nano -1 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, -1, d, at));
         refuses("nano 1000000000 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, 1_000_000_000, d, at));
         for (long[] f : new long[][] {{9_223_372_036L, 854_775_808}, {9_223_372_037L, 0}, {Long.MAX_VALUE, 0},

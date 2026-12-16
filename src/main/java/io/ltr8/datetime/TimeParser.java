@@ -58,6 +58,7 @@ public final class TimeParser<T> {
     private final OffsetTime exclusiveMax;
     private final Integer fractionDigits;
     private final int fractionStep;
+    private final ZReading zReading;
     /** Each bound as {@link #utcNanoOfDay} orders it, so that a time read is judged on its fields. */
     private final long minUtc;
     private final long exclusiveMinUtc;
@@ -76,6 +77,7 @@ public final class TimeParser<T> {
         this.exclusiveMax = builder.exclusiveMax;
         this.fractionDigits = builder.fractionDigits;
         this.fractionStep = fractionStep;
+        this.zReading = builder.zReading;
         this.minUtc = min == null ? Long.MIN_VALUE : utcNanoOfDay(min);
         this.exclusiveMinUtc = exclusiveMin == null ? Long.MIN_VALUE : utcNanoOfDay(exclusiveMin);
         this.maxUtc = max == null ? Long.MAX_VALUE : utcNanoOfDay(max);
@@ -212,7 +214,7 @@ public final class TimeParser<T> {
         int second = DateTimeGrammar.number(text, from + 6, 2);
         int nano = DateTimeGrammar.nano(text, from, offset);
         int offsetSeconds = DateTimeGrammar.offsetSeconds(text, offset);
-        boolean unknownOffset = DateTimeGrammar.unknownOffset(text, offset, offsetSeconds);
+        boolean unknownOffset = DateTimeGrammar.unknownOffset(text, offset, offsetSeconds, zReading);
         Constraint broken = judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
         if (broken == null) {
             return value.of(hour, minute, second, nano, offsetSeconds, unknownOffset);
@@ -305,6 +307,7 @@ public final class TimeParser<T> {
         private OffsetTime max;
         private OffsetTime exclusiveMax;
         private Integer fractionDigits;
+        private ZReading zReading = ZReading.RFC_9557;
 
         private final TimeValue<T> value;
         private final TimeRefusal<T> refusal;
@@ -329,6 +332,7 @@ public final class TimeParser<T> {
             reading.max = max;
             reading.exclusiveMax = exclusiveMax;
             reading.fractionDigits = fractionDigits;
+            reading.zReading = zReading;
             return reading;
         }
 
@@ -362,6 +366,17 @@ public final class TimeParser<T> {
          */
         public Builder<T> fractionDigits(int fractionDigits) {
             this.fractionDigits = fractionDigits;
+            return this;
+        }
+
+        /**
+         * What {@code Z} says of a time read, {@link ZReading#RFC_9557} until given: whether its offset is known,
+         * which the value function is told as {@code unknownOffset}. It is no constraint, and admits every time.
+         *
+         * @throws NullPointerException if {@code zReading} is null
+         */
+        public Builder<T> zReading(ZReading zReading) {
+            this.zReading = Objects.requireNonNull(zReading, "zReading");
             return this;
         }
 

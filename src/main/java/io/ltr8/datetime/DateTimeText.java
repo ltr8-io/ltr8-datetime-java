@@ -37,22 +37,31 @@ final class DateTimeText {
         return new String(text, StandardCharsets.ISO_8859_1);
     }
 
-    static String time(OffsetTime time) {
+    static String time(OffsetTime time, ZeroOffset zeroOffset) {
         Objects.requireNonNull(time, "time");
+        Objects.requireNonNull(zeroOffset, "zeroOffset");
         int offset = offsetSeconds(time.getOffset());
         byte[] text = new byte[LONGEST_TIME];
-        int end = writeTime(text, 0, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset, false);
+        int end = writeTime(text, 0, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset,
+                unknown(offset, zeroOffset), ZReading.RFC_9557);
         return new String(text, 0, end, StandardCharsets.ISO_8859_1);
     }
 
-    static String dateTime(OffsetDateTime dateTime) {
+    static String dateTime(OffsetDateTime dateTime, ZeroOffset zeroOffset) {
         Objects.requireNonNull(dateTime, "dateTime");
+        Objects.requireNonNull(zeroOffset, "zeroOffset");
         checkYear(dateTime.getYear());
         int offset = offsetSeconds(dateTime.getOffset());
         byte[] text = new byte[DATE + 1 + LONGEST_TIME];
         int end = writeDateTime(text, 0, dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth(),
-                dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), dateTime.getNano(), offset, false);
+                dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), dateTime.getNano(), offset,
+                unknown(offset, zeroOffset), ZReading.RFC_9557);
         return new String(text, 0, end, StandardCharsets.ISO_8859_1);
+    }
+
+    /** The caller's word is asked only of an offset of zero: a value at any other names its offset. */
+    private static boolean unknown(int offsetSeconds, ZeroOffset zeroOffset) {
+        return offsetSeconds == 0 && zeroOffset == ZeroOffset.UNKNOWN;
     }
 
     static int writeDate(int year, int month, int day, byte[] destination, int offset) {
@@ -62,19 +71,21 @@ final class DateTimeText {
     }
 
     static int writeTime(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
-            byte[] destination, int offset) {
+            ZReading zReading, byte[] destination, int offset) {
         checkTime(hour, minute, second, nano, offsetSeconds, unknownOffset);
-        checkRoom(destination, offset, 0, nano, offsetSeconds, unknownOffset);
-        return writeTime(destination, offset, hour, minute, second, nano, offsetSeconds, unknownOffset);
+        Objects.requireNonNull(zReading, "zReading");
+        checkRoom(destination, offset, 0, nano, letter(offsetSeconds, unknownOffset, zReading));
+        return writeTime(destination, offset, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
     }
 
     static int writeDateTime(int year, int month, int day, int hour, int minute, int second, int nano,
-            int offsetSeconds, boolean unknownOffset, byte[] destination, int offset) {
+            int offsetSeconds, boolean unknownOffset, ZReading zReading, byte[] destination, int offset) {
         checkDate(year, month, day);
         checkTime(hour, minute, second, nano, offsetSeconds, unknownOffset);
-        checkRoom(destination, offset, DATE + 1, nano, offsetSeconds, unknownOffset);
+        Objects.requireNonNull(zReading, "zReading");
+        checkRoom(destination, offset, DATE + 1, nano, letter(offsetSeconds, unknownOffset, zReading));
         return writeDateTime(destination, offset, year, month, day, hour, minute, second, nano, offsetSeconds,
-                unknownOffset);
+                unknownOffset, zReading);
     }
 
     private static void checkYear(int year) {
@@ -83,7 +94,6 @@ final class DateTimeText {
         }
     }
 
-    /** {@code -00:00} is RFC 3339 §4.3's unknown offset, which a value never is: zero is written {@code Z}. */
     private static int offsetSeconds(ZoneOffset offset) {
         int seconds = offset.getTotalSeconds();
         if (seconds % 60 != 0) {
@@ -112,7 +122,7 @@ final class DateTimeText {
         }
         if (unknownOffset && offsetSeconds != 0) {
             throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
-                    + ", where the unknown local offset, -00:00, is 0");
+                    + ", where the unknown offset is 0");
         }
     }
 
@@ -126,18 +136,25 @@ final class DateTimeText {
      * Refuses {@code destination} where it has too little room from {@code offset} for {@code before} octets and a
      * time: counted only where the room might be short, counting a fraction costing as much as writing it.
      */
-    private static void checkRoom(byte[] destination, int offset, int before, int nano, int offsetSeconds,
-            boolean unknownOffset) {
+    private static void checkRoom(byte[] destination, int offset, int before, int nano, boolean letter) {
         int size = Objects.requireNonNull(destination, "destination").length;
         if (offset < 0 || size - offset < before + LONGEST_TIME) {
-            Objects.checkFromIndexSize(offset, before + timeLength(nano, offsetSeconds, unknownOffset), size);
+            Objects.checkFromIndexSize(offset, before + timeLength(nano, letter), size);
         }
     }
 
-    private static int timeLength(int nano, int offsetSeconds, boolean unknownOffset) {
+    private static int timeLength(int nano, boolean letter) {
         int fraction = fractionDigits(nano);
-        return TIME + (fraction == 0 ? 0 : 1 + fraction) + (offsetSeconds == 0 && !unknownOffset ? 1
-                : NUMERIC_OFFSET);
+        return TIME + (fraction == 0 ? 0 : 1 + fraction) + (letter ? 1 : NUMERIC_OFFSET);
+    }
+
+    /**
+     * Whether the offset is written {@code Z}: the unknown offset under {@link ZReading#RFC_9557}, and a known 0
+     * under {@link ZReading#RFC_3339}. Every other offset is written in digits, the unknown one under RFC 3339 as
+     * {@code -00:00}.
+     */
+    private static boolean letter(int offsetSeconds, boolean unknownOffset, ZReading zReading) {
+        return offsetSeconds == 0 && unknownOffset == (zReading == ZReading.RFC_9557);
     }
 
     /** The fewest digits that state {@code nano}: {@code .500} is {@code .5}, and a whole second has none. */
@@ -163,14 +180,14 @@ final class DateTimeText {
     }
 
     private static int writeDateTime(byte[] text, int at, int year, int month, int day, int hour, int minute,
-            int second, int nano, int offsetSeconds, boolean unknownOffset) {
+            int second, int nano, int offsetSeconds, boolean unknownOffset, ZReading zReading) {
         writeDate(text, at, year, month, day);
         text[at + DATE] = 'T';
-        return writeTime(text, at + DATE + 1, hour, minute, second, nano, offsetSeconds, unknownOffset);
+        return writeTime(text, at + DATE + 1, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
     }
 
     private static int writeTime(byte[] text, int at, int hour, int minute, int second, int nano, int offsetSeconds,
-            boolean unknownOffset) {
+            boolean unknownOffset, ZReading zReading) {
         pair(text, at, hour);
         text[at + 2] = ':';
         pair(text, at + 3, minute);
@@ -183,7 +200,7 @@ final class DateTimeText {
             fraction(text, end + 1, nano, fraction);
             end += 1 + fraction;
         }
-        if (offsetSeconds == 0 && !unknownOffset) {
+        if (letter(offsetSeconds, unknownOffset, zReading)) {
             text[end] = 'Z';
             return end + 1;
         }

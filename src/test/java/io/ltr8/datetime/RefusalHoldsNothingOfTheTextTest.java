@@ -127,9 +127,9 @@ class RefusalHoldsNothingOfTheTextTest {
         for (Object[] each : List.<Object[]>of(
                 new Object[] {(Executable) () -> Dates.text(LocalDate.of(12_345, 6, 15)), "+12345-06-15"},
                 new Object[] {(Executable) () -> Times.text(OffsetTime.of(13, 47, 58, 0,
-                        ZoneOffset.ofHoursMinutesSeconds(5, 0, 37))), "13:47:58+05:00:37"},
+                        ZoneOffset.ofHoursMinutesSeconds(5, 0, 37)), ZeroOffset.KNOWN), "13:47:58+05:00:37"},
                 new Object[] {(Executable) () -> DateTimes.text(OffsetDateTime.of(12_345, 6, 15, 13, 47, 58, 0,
-                        ZoneOffset.UTC)), "+12345-06-15T13:47:58Z"},
+                        ZoneOffset.UTC), ZeroOffset.UNKNOWN), "+12345-06-15T13:47:58Z"},
                 new Object[] {(Executable) () -> Durations.text(Durations.LONGEST.plusNanos(1)),
                     "PT2562047H47M16.854775808S"},
                 new Object[] {(Executable) () -> Periods.text(Period.of(13, 6, 15)), "P13Y6M15D"},

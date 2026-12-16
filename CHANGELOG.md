@@ -7,6 +7,38 @@ port; its patch is this port's own.
 
 ### What breaks
 
+A trailing `Z` is read as RFC 9557 section 2.2 reads it, by default, and RFC 3339's first reading
+is an option (ltr8-io/ltr8-datetime#24). Under `ZReading.RFC_9557`, the default, `Z`, `z` and
+`-00:00` are the unknown offset, a time known in UTC whose local offset is not, and `+00:00` is a
+known 0; under `ZReading.RFC_3339`, `Z`, `z` and `+00:00` are a known 0 and `-00:00` alone the
+unknown offset. The instant, every bound and every refusal are the same under both. `OffsetTime`
+and `OffsetDateTime` hold no mark of the unknown offset: a value function is told it as
+`unknownOffset`, the writers from fields write it under the reading they are given, and the
+writers of a value take the caller's word for an offset of zero. A bare `Instant` is the unknown
+offset, written `DateTimes.text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN)`.
+
+```java
+String t = Times.text(time, ZeroOffset.KNOWN);          // "10:15:30+00:00" at offset 0; UNKNOWN, "10:15:30Z"
+int end = DateTimes.writeText(/* fields */, unknownOffset, ZReading.RFC_9557, destination, at);
+```
+
+Added:
+
+- `ZReading { RFC_9557, RFC_3339 }`, and `zReading(ZReading)` on `TimeParser.Builder` and
+  `DateTimeParser.Builder`, `RFC_9557` until given and kept by `reading`.
+- `ZeroOffset { KNOWN, UNKNOWN }`.
+
+Changed:
+
+- `Times.text(OffsetTime, ZeroOffset)` and `DateTimes.text(OffsetDateTime, ZeroOffset)`, in place of
+  the writers of one argument: they write under `RFC_9557`, an offset of zero `+00:00` where it is
+  `KNOWN` and `Z` where it is `UNKNOWN`, and any other offset as it is.
+- `Times.writeText` and `DateTimes.writeText` take a `ZReading` after `unknownOffset`: the unknown
+  offset is written `Z` under `RFC_9557` and `-00:00` under `RFC_3339`, and a known 0 `+00:00`
+  under the first and `Z` under the second.
+- `unknownOffset`, given to a `TimeValue`, a `DateTimeValue` and a constraint refusal, is true for
+  the unknown offset under the parser's reading.
+
 A limit is its own kind of refusal, and each family of refusals has a sealed base
 (ltr8-io/ltr8-datetime#43, after ltr8-io/ltr8-io-standards `docs/limits.md`). A refusal's kind says
 what its receiver must do: syntax, change the text; a constraint, move an option; a limit, store the
