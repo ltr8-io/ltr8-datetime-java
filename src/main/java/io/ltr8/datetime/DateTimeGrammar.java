@@ -33,6 +33,16 @@ final class DateTimeGrammar {
     private static final Limit[] LIMITS = Limit.values();
     /** The bit of a refusal's code that makes it a limit's, above every reason's ordinal. */
     private static final int LIMIT = 0x10;
+
+    /*
+     * A reason's ordinal at or past LIMIT would read as a limit, and a limit's past it would spill into the expected
+     * field: checked once, as the class loads, so that a scan pays nothing for it.
+     */
+    static {
+        if (REASONS.length > LIMIT || LIMITS.length > LIMIT) {
+            throw new IllegalStateException("a reason's or a limit's ordinal reaches the limit bit of a refusal's code");
+        }
+    }
     static final int NANO_DIGITS = 9;
     private static final int FRACTION = TIME.length() + 1;
     /** Where a date-time's time begins, after its date and {@code T}. */

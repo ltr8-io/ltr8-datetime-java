@@ -110,8 +110,10 @@ new kind, a new permitted subclass of a base, is a change a caller sees: it brea
 writer's refusal, `DateTimeTextException` or `SpanTextException`, is none of them. Refusals are not meant to be
 serialized; no serialized form is kept between versions.
 
-The limits are the library's own, the same in every port, and each is judged after the form and before the fields'
-ranges or the options. A limit refusal carries its `limit()`, its figure as `bound()` and its `index()`:
+The limits are the library's own, the same in every port. Each is judged after the form and before the fields' ranges
+or the options, but a span's length against its `minLength` and `maxLength`, which is judged first of all: a duration
+of 80 digits of hours is refused for `MAX_LENGTH`, not `MAGNITUDE`. A limit refusal carries its `limit()`, its figure
+as `bound()` and its `index()`:
 
 | Limit | Of | What it counts | `bound()` | `index()` |
 |---|---|---|---|---|

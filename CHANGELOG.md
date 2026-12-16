@@ -39,8 +39,9 @@ Added:
   `limit()`, `bound()` (a `long`: 9, 2^63 - 1, or the end of a signed 32-bit count the months are
   past) and `index()`.
 - `limit(text, from, to, limit, bound, index)` on `TimeRefusal`, `DateTimeRefusal`,
-  `DurationRefusal` and `PeriodRefusal`, with no default, its `LimitFunction`, and a fourth (or
-  fifth) argument to each one's `of`. A date meets no limit, and `DateRefusal` is unchanged.
+  `DurationRefusal` and `PeriodRefusal`, with no default, and its `LimitFunction`, the last
+  argument to each one's `of`: the third of `TimeRefusal.of` and `DateTimeRefusal.of`, the fourth
+  of `DurationRefusal.of` and `PeriodRefusal.of`. A date meets no limit, and `DateRefusal` is unchanged.
 - `bound()`, an `int`, on each constraint exception: of a duration or a period, the `minLength` or
   `maxLength` a text was held to; and -1 for every other constraint, a `min`, a `max`, a
   `fractionDigits` or a `multipleOf` among them, and for every constraint of a date, a time or a
