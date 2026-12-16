@@ -96,7 +96,7 @@ publishing {
                 description.set(
                     "An implementation of the dates and times of RFC 3339, and the durations and periods of its Appendix A"
                 )
-                url.set("https://github.com/ltr8-io/ltr8-datetime-java")
+                url.set("https://ltr8.io/datetime/java/")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
