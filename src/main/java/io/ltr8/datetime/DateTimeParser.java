@@ -57,6 +57,7 @@ public final class DateTimeParser<T> {
     private final OffsetDateTime exclusiveMax;
     private final Integer fractionDigits;
     private final int fractionStep;
+    private final ZReading zReading;
 
     private final DateTimeValue<T> value;
     private final DateTimeRefusal<T> refusal;
@@ -70,6 +71,7 @@ public final class DateTimeParser<T> {
         this.exclusiveMax = builder.exclusiveMax;
         this.fractionDigits = builder.fractionDigits;
         this.fractionStep = fractionStep;
+        this.zReading = builder.zReading;
         DateTimeValue<T> value = builder.value;
         this.value = value;
         this.refusal = builder.refusal;
@@ -177,6 +179,11 @@ public final class DateTimeParser<T> {
         return fractionDigits == null ? OptionalInt.empty() : OptionalInt.of(fractionDigits);
     }
 
+    /** What {@code Z} says of a date-time this parser reads: {@link ZReading#RFC_9557} unless the builder had another. */
+    public ZReading zReading() {
+        return zReading;
+    }
+
     private <R> R read(CharSequence text, int from, int to, DateTimeValue<R> value, DateTimeRefusal<R> refusal) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
         return judged(text, from, to, value, refusal);
@@ -206,7 +213,7 @@ public final class DateTimeParser<T> {
         int second = DateTimeGrammar.number(text, at + 6, 2);
         int nano = DateTimeGrammar.nano(text, at, offset);
         int offsetSeconds = DateTimeGrammar.offsetSeconds(text, offset);
-        boolean unknownOffset = DateTimeGrammar.unknownOffset(text, offset, offsetSeconds);
+        boolean unknownOffset = DateTimeGrammar.unknownOffset(text, offset, offsetSeconds, zReading);
         Constraint broken = judge(epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano);
         if (broken == null) {
             return value.of(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset);
@@ -309,6 +316,7 @@ public final class DateTimeParser<T> {
         private OffsetDateTime max;
         private OffsetDateTime exclusiveMax;
         private Integer fractionDigits;
+        private ZReading zReading = ZReading.RFC_9557;
 
         private final DateTimeValue<T> value;
         private final DateTimeRefusal<T> refusal;
@@ -333,6 +341,7 @@ public final class DateTimeParser<T> {
             reading.max = max;
             reading.exclusiveMax = exclusiveMax;
             reading.fractionDigits = fractionDigits;
+            reading.zReading = zReading;
             return reading;
         }
 
@@ -366,6 +375,17 @@ public final class DateTimeParser<T> {
          */
         public Builder<T> fractionDigits(int fractionDigits) {
             this.fractionDigits = fractionDigits;
+            return this;
+        }
+
+        /**
+         * What {@code Z} says of a date-time read, {@link ZReading#RFC_9557} until given: whether its offset is known,
+         * which the value function is told as {@code unknownOffset}. It is no constraint, and admits every date-time.
+         *
+         * @throws NullPointerException if {@code zReading} is null
+         */
+        public Builder<T> zReading(ZReading zReading) {
+            this.zReading = Objects.requireNonNull(zReading, "zReading");
             return this;
         }
 

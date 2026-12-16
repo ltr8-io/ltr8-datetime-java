@@ -312,7 +312,7 @@ final class DateTimeGrammar {
         return nano;
     }
 
-    /** East of UTC is positive; {@code -00:00}, RFC 3339 §4.3's unknown local offset, is 0 as {@code Z} is. */
+    /** East of UTC is positive; {@code Z}, {@code +00:00} and {@code -00:00} are each 0. */
     static int offsetSeconds(Object text, int offset) {
         char sign = Input.charAt(text, offset);
         if (sign == 'Z' || sign == 'z') {
@@ -322,9 +322,16 @@ final class DateTimeGrammar {
         return sign == '-' ? -seconds : seconds;
     }
 
-    /** Whether the offset at {@code offset}, of {@code offsetSeconds}, is {@code -00:00}. */
-    static boolean unknownOffset(Object text, int offset, int offsetSeconds) {
-        return offsetSeconds == 0 && Input.charAt(text, offset) == '-';
+    /**
+     * Whether the offset at {@code offset}, of {@code offsetSeconds}, is the unknown offset: {@code -00:00}, and
+     * under {@link ZReading#RFC_9557} {@code Z} as well.
+     */
+    static boolean unknownOffset(Object text, int offset, int offsetSeconds, ZReading zReading) {
+        if (offsetSeconds != 0) {
+            return false;
+        }
+        char sign = Input.charAt(text, offset);
+        return sign == '-' || zReading == ZReading.RFC_9557 && sign != '+';
     }
 
     /** The proleptic Gregorian calendar's, as {@link java.time.chrono.IsoChronology}'s. */

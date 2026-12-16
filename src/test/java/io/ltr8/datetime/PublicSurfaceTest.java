@@ -76,7 +76,7 @@ class PublicSurfaceTest {
                 "PeriodRefusal$LengthFunction", "PeriodRefusal$ConstraintFunction", "DateTimeParserException",
                 "DateTimeLimitException", "DateTimeLimitException$Limit", "SpanParserException", "SpanLimitException",
                 "SpanLimitException$Limit", "TimeRefusal$LimitFunction", "DateTimeRefusal$LimitFunction",
-                "DurationRefusal$LimitFunction", "PeriodRefusal$LimitFunction")), exported);
+                "DurationRefusal$LimitFunction", "PeriodRefusal$LimitFunction", "ZReading", "ZeroOffset")), exported);
     }
 
     @Test
@@ -84,8 +84,9 @@ class PublicSurfaceTest {
         for (Class<?> type : FORMATTED) {
             String value = type == Dates.class ? "LocalDate" : type == Times.class ? "OffsetTime"
                     : type == DateTimes.class ? "OffsetDateTime" : type == Durations.class ? "Duration" : "Period";
-            Set<String> expected = union(STATIC_ENTRY, "text(" + value + ")",
-                    "writeText(" + fields(type) + ",byte[],int)");
+            boolean offset = type == Times.class || type == DateTimes.class;
+            Set<String> expected = union(STATIC_ENTRY, "text(" + value + (offset ? ",ZeroOffset)" : ")"),
+                    "writeText(" + fields(type) + (offset ? ",ZReading" : "") + ",byte[],int)");
             if (type == Times.class || type == DateTimes.class || type == Periods.class) {
                 expected.add("of(" + fields(type) + ")");
             }
@@ -106,9 +107,9 @@ class PublicSurfaceTest {
                 "isValid(CharSequence,int,int)", "parse(byte[],int,int)", "isValid(byte[],int,int)", "min()",
                 "exclusiveMin()", "max()", "exclusiveMax()");
         assertEquals(union(common, "violation(LocalDate)"), publicMembers(DateParser.class));
-        assertEquals(union(common, "violation(OffsetTime)", "fractionDigits()"),
+        assertEquals(union(common, "violation(OffsetTime)", "fractionDigits()", "zReading()"),
                 publicMembers(TimeParser.class));
-        assertEquals(union(common, "violation(OffsetDateTime)", "fractionDigits()"),
+        assertEquals(union(common, "violation(OffsetDateTime)", "fractionDigits()", "zReading()"),
                 publicMembers(DateTimeParser.class));
         assertEquals(union(common, "violation(Duration)", "fractionDigits()", "multipleOf()",
                 "minLength()", "maxLength()"),
@@ -119,10 +120,12 @@ class PublicSurfaceTest {
         assertEquals(Set.of("min(LocalDate)", "exclusiveMin(LocalDate)", "max(LocalDate)", "exclusiveMax(LocalDate)",
                 "reading(DateValue,DateRefusal)", "build()"), publicMembers(DateParser.Builder.class));
         assertEquals(Set.of("min(OffsetTime)", "exclusiveMin(OffsetTime)", "max(OffsetTime)",
-                "exclusiveMax(OffsetTime)", "fractionDigits(int)", "reading(TimeValue,TimeRefusal)", "build()"),
+                "exclusiveMax(OffsetTime)", "fractionDigits(int)", "zReading(ZReading)", "reading(TimeValue,TimeRefusal)",
+                "build()"),
                 publicMembers(TimeParser.Builder.class));
         assertEquals(Set.of("min(OffsetDateTime)", "exclusiveMin(OffsetDateTime)", "max(OffsetDateTime)",
-                "exclusiveMax(OffsetDateTime)", "fractionDigits(int)", "reading(DateTimeValue,DateTimeRefusal)",
+                "exclusiveMax(OffsetDateTime)", "fractionDigits(int)", "zReading(ZReading)",
+                "reading(DateTimeValue,DateTimeRefusal)",
                 "build()"), publicMembers(DateTimeParser.Builder.class));
         assertEquals(Set.of("min(Duration)", "exclusiveMin(Duration)", "max(Duration)", "exclusiveMax(Duration)",
                 "fractionDigits(int)", "multipleOf(Duration)", "minLength(int)", "maxLength(int)",
@@ -305,6 +308,12 @@ class PublicSurfaceTest {
                 Arrays.stream(DurationConstraintException.Constraint.values()).map(Enum::name).toList());
         assertEquals(List.of("MIN_LENGTH", "MAX_LENGTH", "MIN", "EXCLUSIVE_MIN", "MAX", "EXCLUSIVE_MAX", "MULTIPLE_OF"),
                 Arrays.stream(PeriodConstraintException.Constraint.values()).map(Enum::name).toList());
+    }
+
+    @Test
+    void theReadingsOfZAndTheMeaningsOfAZeroOffsetAreTheSettled() {
+        assertEquals(List.of("RFC_9557", "RFC_3339"), Arrays.stream(ZReading.values()).map(Enum::name).toList());
+        assertEquals(List.of("KNOWN", "UNKNOWN"), Arrays.stream(ZeroOffset.values()).map(Enum::name).toList());
     }
 
     @Test

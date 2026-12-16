@@ -20,8 +20,15 @@
  * own, and a fraction finer than a nanosecond, a limit ({@link io.ltr8.datetime.DateTimeLimitException});
  * {@link io.ltr8.datetime.Times} says why. An offset beyond
  * {@code -18:00} to {@code +18:00}, which RFC 3339 admits and {@link java.time.ZoneOffset} does not hold, loses
- * only its spelling: the value is returned at UTC, the same instant. {@code -00:00} reads as {@code +00:00}, a caller's
- * {@link io.ltr8.datetime.TimeValue} being told it was written, and a space in place of {@code T} is refused.
+ * only its spelling: the value is returned at UTC, the same instant. A space in place of {@code T} is refused.
+ *
+ * <p><b>A trailing {@code Z} is read as RFC 9557 §2.2 reads it, by default</b>: the time is known in UTC and the local
+ * offset is not, as {@code -00:00} says, where {@code +00:00} says that UTC is the preferred reference. RFC 3339's
+ * reading as first written, {@code Z} the same as {@code +00:00}, is an option ({@link io.ltr8.datetime.ZReading}).
+ * {@link java.time.OffsetTime} and {@link java.time.OffsetDateTime} hold no mark of the unknown offset: a caller's
+ * {@link io.ltr8.datetime.TimeValue} and {@link io.ltr8.datetime.DateTimeValue} are told it, and the writers from
+ * fields write it, and the writers of a value take the caller's word for a zero offset
+ * ({@link io.ltr8.datetime.ZeroOffset}).
  *
  * <p><b>The two spans are the two cuts XML Schema 1.1 makes of ISO 8601's duration</b>: a duration is a number of
  * seconds, {@code dayTimeDuration}'s cut, and a period a number of months, {@code yearMonthDuration}'s, because a

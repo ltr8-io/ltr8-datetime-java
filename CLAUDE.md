@@ -196,9 +196,12 @@ Each is easy to break silently; the test that holds it is named.
   bound and index by every entry point (`LimitTest`). The hub's cases README lists the limits, and the port's limit
   kinds are that list (`HubVectorsTest.theReadmesLimitsAreThisPortsLimitKinds`).
 - An offset beyond `ZoneOffset`'s `±18:00`, which RFC 3339 admits to `±23:59`, is read as the same instant at UTC; a
-  caller's value function is given the offset as written, and whether it was `-00:00` (`CallerFunctionsTest`,
-  `ReasonTest`). It is the one difference of `docs/differences.md` that changes an answer, and the suite's rule
-  allows it and nothing wider.
+  caller's value function is given the offset as written, and whether it is the unknown offset under the parser's
+  reading of `Z` (`CallerFunctionsTest`, `ReasonTest`, `ZReadingTest`). It is the one difference of
+  `docs/differences.md` that changes an answer, and the suite's rule allows it and nothing wider.
+- The JDK's values hold no mark of the unknown offset, and the library decides no zero offset of one: `Times.text`
+  and `DateTimes.text` take the caller's `ZeroOffset`, with no default, and write under `RFC_9557`; the writers from
+  fields take the `ZReading` (`ZReadingTest`).
 - A span's text has its length judged before anything else of it, and the length is its code points, a pair one and
   a lone surrogate one; of octets, one a character of their UTF-8 and one a maximal subpart of an ill-formed sequence.
   The bounds are the library's own, so they count code points, as the hub rules. ltr8-unicode-units'

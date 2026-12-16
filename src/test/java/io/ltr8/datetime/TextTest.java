@@ -65,10 +65,11 @@ class TextTest {
 
     @Test
     void aTextReadIsWrittenInItsShortestSpelling() {
-        assertEquals("12:00:00.5Z", Times.text(Times.parse("12:00:00.500z")));
-        assertEquals("12:00:00Z", Times.text(Times.parse("12:00:00.000000000-00:00")));
-        assertEquals("01:30:00Z", Times.text(Times.parse("21:30:00+20:00")));
-        assertEquals("2026-01-01T00:00:00Z", DateTimes.text(DateTimes.parse("2026-01-01t20:00:00+20:00")));
+        assertEquals("12:00:00.5Z", Times.text(Times.parse("12:00:00.500z"), ZeroOffset.UNKNOWN));
+        assertEquals("12:00:00Z", Times.text(Times.parse("12:00:00.000000000-00:00"), ZeroOffset.UNKNOWN));
+        assertEquals("01:30:00Z", Times.text(Times.parse("21:30:00+20:00"), ZeroOffset.UNKNOWN));
+        assertEquals("2026-01-01T00:00:00Z", DateTimes.text(DateTimes.parse("2026-01-01t20:00:00+20:00"),
+                ZeroOffset.UNKNOWN));
     }
 
     static Stream<Arguments> unwritable() {
@@ -96,14 +97,20 @@ class TextTest {
                 assertThrows(DateTimeTextException.class, () -> Dates.text(LocalDate.of(-1, 12, 31))).getMessage());
         assertEquals("the value has no RFC 3339 text: its offset has seconds, where the form's offset is hours "
                 + "and minutes", assertThrows(DateTimeTextException.class,
-                        () -> Times.text(OffsetTime.of(10, 0, 0, 0, WITH_SECONDS))).getMessage());
+                        () -> Times.text(OffsetTime.of(10, 0, 0, 0, WITH_SECONDS), ZeroOffset.KNOWN)).getMessage());
     }
 
     @Test
     void aNullValueIsRefusedByName() {
         assertEquals("date", assertThrows(NullPointerException.class, () -> Dates.text(null)).getMessage());
-        assertEquals("time", assertThrows(NullPointerException.class, () -> Times.text(null)).getMessage());
-        assertEquals("dateTime", assertThrows(NullPointerException.class, () -> DateTimes.text(null)).getMessage());
+        assertEquals("time", assertThrows(NullPointerException.class,
+                () -> Times.text(null, ZeroOffset.KNOWN)).getMessage());
+        assertEquals("dateTime", assertThrows(NullPointerException.class,
+                () -> DateTimes.text(null, ZeroOffset.KNOWN)).getMessage());
+        assertEquals("zeroOffset", assertThrows(NullPointerException.class,
+                () -> Times.text(OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC), null)).getMessage());
+        assertEquals("zeroOffset", assertThrows(NullPointerException.class,
+                () -> DateTimes.text(OffsetDateTime.of(2026, 1, 1, 10, 0, 0, 0, ZoneOffset.UTC), null)).getMessage());
     }
 
     @Test
@@ -120,16 +127,17 @@ class TextTest {
                     nano, random.nextInt(4) == 0 ? ZoneOffset.UTC : offset);
             OffsetDateTime dateTime = OffsetDateTime.of(date, time.toLocalTime(), time.getOffset());
             assertEquals(date, Dates.parse(Dates.text(date)));
-            assertEquals(time, Times.parse(Times.text(time)));
-            assertEquals(dateTime, DateTimes.parse(DateTimes.text(dateTime)));
+            ZeroOffset zero = random.nextBoolean() ? ZeroOffset.KNOWN : ZeroOffset.UNKNOWN;
+            assertEquals(time, Times.parse(Times.text(time, zero)));
+            assertEquals(dateTime, DateTimes.parse(DateTimes.text(dateTime, zero)));
         }
     }
 
     private static String text(TemporalAccessor value) {
         return switch (value) {
             case LocalDate date -> Dates.text(date);
-            case OffsetTime time -> Times.text(time);
-            case OffsetDateTime dateTime -> DateTimes.text(dateTime);
+            case OffsetTime time -> Times.text(time, ZeroOffset.UNKNOWN);
+            case OffsetDateTime dateTime -> DateTimes.text(dateTime, ZeroOffset.UNKNOWN);
             default -> throw new AssertionError(value);
         };
     }

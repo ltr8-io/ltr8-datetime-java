@@ -123,7 +123,7 @@ class ConstraintEquivalenceTest {
             LocalTime time = LocalTime.ofSecondOfDay(random.nextInt(86_400));
             int offsetMinutes = random.nextInt(-1439, 1440);
             int end = DateTimes.writeText(date.getYear(), date.getMonthValue(), date.getDayOfMonth(), time.getHour(),
-                    time.getMinute(), time.getSecond(), 0, offsetMinutes * 60, false, text, 0);
+                    time.getMinute(), time.getSecond(), 0, offsetMinutes * 60, false, ZReading.RFC_9557, text, 0);
             OffsetDateTime instant = OffsetDateTime.of(LocalDateTime.of(date, time).minusMinutes(offsetMinutes),
                     ZoneOffset.UTC);
             assertTrue(DateTimes.parser().min(instant).max(instant).build().isValid(text, 0, end),
