@@ -18,8 +18,6 @@ It is the Java port of the ltr8-datetime project, one library in several languag
 [ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). The documentation of the ltr8 libraries is
 published at https://ltr8.io.
 
-Nothing is released yet.
-
 ## Requirements
 
 - Java 21 or later: the jar is compiled with `--release 21`.
@@ -27,7 +25,20 @@ Nothing is released yet.
   (`io.ltr8:ltr8-unicode-units` 1.0.0, module `io.ltr8.unicode.units`), which counts a span's code points, and none
   outside the ltr8 libraries.
 
-The coordinates are `io.ltr8:ltr8-datetime`, and the JPMS module is `io.ltr8.datetime`, exporting `io.ltr8.datetime`.
+The JPMS module is `io.ltr8.datetime`, exporting `io.ltr8.datetime`.
+The coordinates are `io.ltr8:ltr8-datetime:1.0.0`, on Maven Central:
+
+```kotlin
+implementation("io.ltr8:ltr8-datetime:1.0.0")
+```
+
+```xml
+<dependency>
+    <groupId>io.ltr8</groupId>
+    <artifactId>ltr8-datetime</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
 
 ## What it reads, and what it refuses
 
@@ -443,7 +454,7 @@ Most of a date-time's `parse` is making the `OffsetDateTime`: the text is read i
 ```
 scripts/fetch-suite.sh           # the hub's conformance suite, at the commit SUITE_PIN names, into .suite/
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
-./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-datetime:1.0.0 in ~/.m2
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-datetime:1.0.1-SNAPSHOT in ~/.m2
 ```
 
 The build compiles for Java 21 on whichever JDK runs it, 21 or later, and the tests run on that JDK. To test on
