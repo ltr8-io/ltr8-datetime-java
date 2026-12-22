@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.StringJoiner;
@@ -125,8 +126,9 @@ class PublicSurfaceTest {
             assertTrue(Modifier.isPrivate(constructor.getModifiers()), constructor::toString);
         }
         assertEquals(union(reads, "field ANY", "violation(long)", "allowLeadingZeros()", "minLength()", "maxLength()",
-                "min()", "exclusiveMin()", "max()", "exclusiveMax()"), publicMembers(EpochSecondsParser.class));
-        assertEquals(Set.of("allowLeadingZeros(boolean)", "minLength(int)", "maxLength(int)", "min(long)",
+                "maxDigits()", "min()", "exclusiveMin()", "max()", "exclusiveMax()"),
+                publicMembers(EpochSecondsParser.class));
+        assertEquals(Set.of("allowLeadingZeros(boolean)", "minLength(int)", "maxLength(int)", "maxDigits(int)", "min(long)",
                 "exclusiveMin(long)", "max(long)", "exclusiveMax(long)",
                 "reading(EpochSecondsValue,EpochSecondsRefusal)", "build()"),
                 publicMembers(EpochSecondsParser.Builder.class));
@@ -138,6 +140,7 @@ class PublicSurfaceTest {
         for (String bound : List.of("min", "exclusiveMin", "max", "exclusiveMax")) {
             assertEquals(OptionalLong.class, accessor(EpochSecondsParser.class, bound).getReturnType(), bound);
         }
+        assertEquals(OptionalInt.class, accessor(EpochSecondsParser.class, "maxDigits").getReturnType());
 
         assertEquals(Set.of("of(long)"), publicMembers(EpochSecondsValue.class));
         String syntax = "syntax(CharSequence,int,int,Reason,int)";

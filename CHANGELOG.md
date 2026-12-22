@@ -5,6 +5,12 @@ port; its patch is this port's own.
 
 ## Unreleased
 
+- **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsParser.Builder.maxDigits(int)`, unset
+  unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the
+  sign not, as RFC 9651 counts an Integer's. A digit past it is refused for `DateTimeSyntaxException.Reason.DIGIT` at
+  its place, after the lengths and before the bounds on the count. `EpochSecondsParser.maxDigits()` answers it, an
+  `OptionalInt`. A parser of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds reads RFC 9651's Date
+  after its `@`. With it unset every read answers as before.
 - **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSeconds` and
   `EpochSecondsParser` read `["-"] 1*DIGIT`, the seconds from 1970-01-01T00:00:00Z, leap seconds
   not counted, and answer each count three ways: `parse` as an `Instant`, or what a parser's

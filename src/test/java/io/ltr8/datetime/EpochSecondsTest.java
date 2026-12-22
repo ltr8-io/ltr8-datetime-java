@@ -22,6 +22,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Random;
 import java.util.Set;
@@ -65,7 +66,12 @@ class EpochSecondsTest {
 
     /** The options a sweep is asked under, as the oracle reads them. */
     private record Options(boolean leadingZeros, int minLength, int maxLength, Long min, Long exclusiveMin, Long max,
-            Long exclusiveMax) {
+            Long exclusiveMax, int maxDigits) {
+
+        Options(boolean leadingZeros, int minLength, int maxLength, Long min, Long exclusiveMin, Long max,
+                Long exclusiveMax) {
+            this(leadingZeros, minLength, maxLength, min, exclusiveMin, max, exclusiveMax, 0);
+        }
 
         static Options none() {
             return new Options(false, 0, 64, null, null, null, null);
@@ -94,6 +100,9 @@ class EpochSecondsTest {
             if (exclusiveMax != null) {
                 builder.exclusiveMax(exclusiveMax);
             }
+            if (maxDigits != 0) {
+                builder.maxDigits(maxDigits);
+            }
             return builder;
         }
 
@@ -115,6 +124,10 @@ class EpochSecondsTest {
             }
             if (!leadingZeros && digits.charAt(0) == '0' && text.length() > sign + 1) {
                 return Answer.digit(sign + 1);
+            }
+            // Every digit written is counted, leading zeros among them, and the sign is not.
+            if (maxDigits != 0 && digits.length() > maxDigits) {
+                return Answer.digit(sign + maxDigits);
             }
             if (m.end() < text.length()) {
                 return Answer.digit(m.end());
@@ -164,6 +177,16 @@ class EpochSecondsTest {
             sets.add(new Options(zeros, 0, 64, null, 5L, null, 6L));
             sets.add(new Options(zeros, 0, 64, LEAST - 1, null, null, null));
             sets.add(new Options(zeros, 0, 64, null, null, GREATEST + 1, null));
+            sets.add(new Options(zeros, 0, 64, null, null, null, null, 1));
+            sets.add(new Options(zeros, 0, 64, null, null, null, null, 2));
+            sets.add(new Options(zeros, 0, 64, -WIDEST, null, WIDEST, null, 15));
+            sets.add(new Options(zeros, 0, 64, -WIDEST, null, WIDEST, null, 16));
+            sets.add(new Options(zeros, 0, 512, null, null, null, null, 64));
+            sets.add(new Options(zeros, 0, 64, null, null, 5L, null, 2));
+            sets.add(new Options(zeros, 0, 512, -WIDEST, null, WIDEST, null, 512));
+            sets.add(new Options(zeros, 0, 5, null, null, null, null, 100));
+            // Admit no count: a text of three code points has two digits at most.
+            sets.add(new Options(zeros, 3, 64, null, null, null, null, 1));
         }
         return sets;
     }
@@ -178,7 +201,11 @@ class EpochSecondsTest {
                 "-9223372036854775808", "-9223372036854775809", "18446744073709551616", "1" + "0".repeat(63),
                 "-" + "9".repeat(63), "9".repeat(64), "9".repeat(65), "0".repeat(63) + "1", "0".repeat(64) + "1",
                 "0".repeat(511) + "7", "0".repeat(512) + "7", "-" + "0".repeat(510) + "7", "1".repeat(512),
-                "1".repeat(513), "0".repeat(511) + "x", "12", "123", "1234", "12345", "123456", "-1234", "-12345"));
+                "1".repeat(513), "0".repeat(511) + "x", "12", "123", "1234", "12345", "123456", "-1234", "-12345",
+                "1" + "0".repeat(14), "1" + "0".repeat(15), "-1" + "0".repeat(14), "-1" + "0".repeat(15),
+                "0".repeat(15) + "1", "0".repeat(14) + "1", "-" + "0".repeat(14) + "1", "-" + "0".repeat(15) + "1",
+                "9".repeat(15) + "x", "9".repeat(16) + "x", "9".repeat(14) + "x9", "0".repeat(63) + "x",
+                "1".repeat(64), "0".repeat(64), "-" + "0".repeat(511), "1x", "12x", "0x", "-0x", "00x"));
         for (long edge : List.of(0L, 5L, 6L, 7L, 10L, -10L, 1_659_578_233L, -1_659_578_233L, LEAST, GREATEST,
                 LEAST - 1, GREATEST + 1, WIDEST, -WIDEST, WIDEST + 1, -WIDEST - 1, PAST.longValueExact(),
                 -PAST.longValueExact(), Long.MAX_VALUE, Long.MIN_VALUE + 1)) {
@@ -227,7 +254,8 @@ class EpochSecondsTest {
         }
         assertEquals(EnumSet.allOf(Constraint.class), constraints);
         assertTrue(accepted > 5_000 && digits > 5_000, accepted + " accepted, " + digits + " refused for DIGIT");
-        assertEquals(36 * texts.size(), asked / ASKED_OF_EACH);
+        assertEquals(optionSets().size() * texts.size(), asked / ASKED_OF_EACH);
+        assertEquals(54, optionSets().size());
     }
 
     @Test
@@ -258,7 +286,8 @@ class EpochSecondsTest {
         for (CharSequence holder : holders) {
             String what = text + " as " + holder.getClass().getSimpleName() + " under " + parser.minLength() + ","
                     + parser.maxLength() + "," + parser.allowLeadingZeros() + "," + parser.min() + ","
-                    + parser.exclusiveMin() + "," + parser.max() + "," + parser.exclusiveMax();
+                    + parser.exclusiveMin() + "," + parser.max() + "," + parser.exclusiveMax() + ","
+                    + parser.maxDigits();
             assertRead(expected, 0, what, () -> parser.parse(holder), () -> parser.parseLong(holder),
                     () -> parser.parseText(holder), parser.tryParse(holder), parser.tryParseLong(holder),
                     parser.tryParseText(holder), parser.isValid(holder));
@@ -380,6 +409,7 @@ class EpochSecondsTest {
         parser.exclusiveMin().ifPresent(builder::exclusiveMin);
         parser.max().ifPresent(builder::max);
         parser.exclusiveMax().ifPresent(builder::exclusiveMax);
+        parser.maxDigits().ifPresent(builder::maxDigits);
         return builder.reading(seconds -> seconds, EpochSecondsRefusal.<Object>of(
                 (text, from, to, reason, index) -> List.of("syntax", reason, index),
                 (text, from, to, constraint, bound) -> List.of("length", constraint, bound),
@@ -484,6 +514,60 @@ class EpochSecondsTest {
         assertDigit(1, () -> EpochSeconds.parser().maxLength(2).build().parse(emoji, 0, emoji.length));
     }
 
+    /** RFC 9651's Date, section 4.2.4: at most fifteen digits, leading zeros among them, and the sign not. */
+    @Test
+    void theDigitBoundCountsEveryDigitWrittenAndNotTheSign() {
+        EpochSecondsParser<Instant> date = EpochSeconds.parser().allowLeadingZeros(true).maxDigits(15)
+                .min(-WIDEST).max(WIDEST).build();
+        assertEquals(WIDEST, date.parseLong("9".repeat(15)));
+        assertEquals(-WIDEST, date.parseLong("-" + "9".repeat(15)));
+        assertEquals(1, date.parseLong("0".repeat(14) + "1"));
+        assertEquals(-1, date.parseLong("-" + "0".repeat(14) + "1"));
+        assertDigit(15, () -> date.parse("1" + "0".repeat(15)));
+        assertDigit(16, () -> date.parse("-1" + "0".repeat(15)));
+        assertDigit(15, () -> date.parse("0".repeat(15) + "1"));
+        assertDigit(16, () -> date.parse("-" + "0".repeat(15) + "1"));
+        // Past the bound is refused there, a digit or any other character, and before the count is judged.
+        assertDigit(15, () -> date.parse("9".repeat(15) + "x"));
+        assertDigit(15, () -> date.parseLong("9".repeat(15) + "."));
+        assertDigit(14, () -> date.parseText("9".repeat(14) + "x9"));
+        assertFalse(date.isValid("1" + "0".repeat(15)));
+        assertEquals(OptionalLong.empty(), date.tryParseLong("1" + "0".repeat(15)));
+        byte[] octets = ("ab" + "1" + "0".repeat(15)).getBytes(StandardCharsets.US_ASCII);
+        assertDigit(17, () -> date.parse(octets, 2, octets.length));
+        assertDigit(17, () -> date.parse("ab" + "1" + "0".repeat(15) + "yz", 2, 18));
+        EpochSecondsParser<Instant> two = EpochSeconds.parser().maxDigits(2).max(5).build();
+        assertDigit(2, () -> two.parse("123"));
+        assertConstraint(Constraint.MAX, () -> two.parse("12"));
+        assertEquals(Optional.of(Constraint.MAX), two.violation(123));
+        assertConstraint(Constraint.MAX_LENGTH, 64, () -> two.parse("1".repeat(65)));
+        assertDigit(1, () -> two.parse("1x3"));
+        // A leading zero's refusal is at the first place the bound reaches, so the two are one answer under 1.
+        for (boolean zeros : List.of(false, true)) {
+            EpochSecondsParser<Instant> one = EpochSeconds.parser().allowLeadingZeros(zeros).maxDigits(1).build();
+            assertDigit(1, () -> one.parse("00"));
+            assertDigit(2, () -> one.parse("-00"));
+            assertDigit(1, () -> one.parse("10"));
+            assertEquals(0, one.parseLong("-0"));
+            assertEquals(9, one.parseLong("9"));
+        }
+        assertDigit(2, () -> EpochSeconds.parser().allowLeadingZeros(true).maxDigits(2).build().parse("007"));
+        assertDigit(1, () -> EpochSeconds.parser().maxDigits(2).build().parse("007"));
+        // A bound the length never lets a text reach refuses nothing; one that admits no count refuses every text.
+        EpochSecondsParser<Instant> above = EpochSeconds.parser().allowLeadingZeros(true).maxDigits(100).build();
+        assertEquals(7, above.parseLong("0".repeat(63) + "7"));
+        EpochSecondsParser<Instant> nothing = EpochSeconds.parser().maxDigits(1).minLength(3).build();
+        assertConstraint(Constraint.MIN_LENGTH, 3, () -> nothing.parse("-1"));
+        assertDigit(1, () -> nothing.parse("123"));
+        assertDigit(2, () -> nothing.parse("-12"));
+        EpochSecondsParser<Object> reading = EpochSeconds.parser().maxDigits(3).reading(t -> t,
+                EpochSecondsRefusal.<Object>of((t, f, e, r, i) -> r + " " + i, (t, f, e, c, b) -> fail(),
+                        (t, f, e, p, c, seconds) -> fail())).build();
+        assertEquals("DIGIT 3", reading.parse("1234"));
+        assertEquals(123L, reading.parse("123"));
+        assertEquals(Optional.empty(), reading.tryParse("1234"));
+    }
+
     @Test
     void aBuilderRefusesTheOptionsThatMakeNoParser() {
         List<EpochSecondsParser.Builder<Instant>> refused = List.of(
@@ -508,7 +592,12 @@ class EpochSecondsTest {
                 EpochSeconds.parser().maxLength(0),
                 EpochSeconds.parser().maxLength(513),
                 EpochSeconds.parser().minLength(65),
-                EpochSeconds.parser().minLength(3).maxLength(2));
+                EpochSeconds.parser().minLength(3).maxLength(2),
+                EpochSeconds.parser().maxDigits(0),
+                EpochSeconds.parser().maxDigits(-1),
+                EpochSeconds.parser().maxDigits(513),
+                EpochSeconds.parser().maxDigits(Integer.MIN_VALUE),
+                EpochSeconds.parser().maxDigits(Integer.MAX_VALUE));
         for (EpochSecondsParser.Builder<Instant> builder : refused) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class, builder::build);
             assertFalse(e instanceof DateTimeParserException, e::toString);
@@ -525,7 +614,11 @@ class EpochSecondsTest {
                 EpochSeconds.parser().minLength(64),
                 EpochSeconds.parser().maxLength(512).minLength(512),
                 // Admit nothing, and yet are no contradiction of a bound: as a date's, the parser refuses every count.
-                EpochSeconds.parser().exclusiveMin(5).exclusiveMax(6));
+                EpochSeconds.parser().exclusiveMin(5).exclusiveMax(6),
+                EpochSeconds.parser().maxDigits(1),
+                EpochSeconds.parser().maxDigits(512),
+                EpochSeconds.parser().maxDigits(512).maxLength(1),
+                EpochSeconds.parser().maxDigits(1).minLength(3));
         for (EpochSecondsParser.Builder<Instant> builder : built) {
             builder.build();
         }
@@ -551,6 +644,11 @@ class EpochSecondsTest {
                 List.of(upper.min(), upper.exclusiveMin(), upper.max(), upper.exclusiveMax()));
         assertFalse(EpochSeconds.parser().allowLeadingZeros(true).allowLeadingZeros(false).build()
                 .allowLeadingZeros());
+        assertEquals(OptionalInt.empty(), any.maxDigits());
+        assertEquals(OptionalInt.of(15), EpochSeconds.parser().maxDigits(9).maxDigits(15).build().maxDigits());
+        assertEquals(OptionalInt.of(512), EpochSeconds.parser().maxDigits(512).build().maxDigits());
+        assertDigit(2, () -> EpochSeconds.parser().maxDigits(2).reading(t -> t, EpochSecondsRefusal.throwing()).build()
+                .parse("123"));
     }
 
     @Test
@@ -577,8 +675,17 @@ class EpochSecondsTest {
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("-")).getMessage());
         assertEquals("unexpected character at index 4",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("ab-1xy", 2, 5)).getMessage());
-        assertEquals("the digit at index 1 follows a leading 0, which only allowLeadingZeros admits",
+        assertEquals("the digit at index 1 follows a leading 0, which allowLeadingZeros admits where maxDigits is not 1",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("007")).getMessage());
+        assertEquals("the digit at index 2 follows a leading 0, which allowLeadingZeros admits where maxDigits is not 1",
+                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parser().allowLeadingZeros(true)
+                        .maxDigits(1).build().parse("-00")).getMessage());
+        assertEquals("digit past maxDigits at index 15",
+                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parser().maxDigits(15).build()
+                        .parse("1" + "0".repeat(15))).getMessage());
+        assertEquals("digit past maxDigits at index 3",
+                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parser().allowLeadingZeros(true)
+                        .maxDigits(2).build().parse("-007")).getMessage());
         assertEquals("unexpected character at index 1",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("0x")).getMessage());
     }

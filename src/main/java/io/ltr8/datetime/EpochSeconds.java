@@ -11,8 +11,9 @@ import java.util.OptionalLong;
  * A count of seconds from the epoch, 1970-01-01T00:00:00Z, leap seconds not counted, as POSIX counts them, read
  * strictly and answered three ways: as an {@link Instant}, by {@link #parse}; as the count, a {@code long}, by
  * {@link #parseLong}; and as the count's text, by {@link #parseText}. RFC 9651's Date after its {@code @}, and RFC
- * 7519's NumericDate without a fraction, are of this form. A caller reading RFC 9651's Date sets the options the README
- * names, and, until this format has a bound on its digits, counts the digits itself, which RFC 9651 holds to fifteen.
+ * 7519's NumericDate without a fraction, are of this form. A parser of {@code allowLeadingZeros(true)},
+ * {@code maxDigits(15)} and the widest bounds reads RFC 9651's Date after its {@code @}, its fifteen digits counted by
+ * {@link EpochSecondsParser.Builder#maxDigits}.
  *
  * <p><b>The form is {@code ["-"] 1*DIGIT}</b>: an optional {@code -}, then one or more of {@code 0} to {@code 9}, and
  * nothing else: no {@code +}, no fraction, no exponent, no space, and no leading {@code 0} unless a parser allows

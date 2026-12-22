@@ -47,13 +47,20 @@ final class HubEpochSeconds {
         constraints.addAll(LENGTHS);
         Set<String> options = new HashSet<>(constraints);
         options.add("allow_leading_zeros");
+        options.add("max_digits");
         return new Format(options, Map.of("DIGIT", true, "FRACTION", false), constraints,
                 Set.of("min", "max", "max_length"));
     }
 
-    /** The hub's own capability, which every case of the format marks. */
+    /**
+     * The hub's own capabilities: {@code epoch_seconds}, which every case of the format marks, and {@code max_digits},
+     * which a case of it whose options hold {@code max_digits} marks too. The port lacks neither.
+     */
     static List<String> marks(Case c) {
-        return c.format().equals("epoch-seconds") ? List.of("epoch_seconds") : List.of();
+        if (!c.format().equals("epoch-seconds")) {
+            return List.of();
+        }
+        return c.option("max_digits") != null ? List.of("epoch_seconds", "max_digits") : List.of("epoch_seconds");
     }
 
     /** What one case asked, and what differed. */
@@ -142,6 +149,9 @@ final class HubEpochSeconds {
         }
         if (c.option("max_length") != null) {
             b.maxLength(HubSuite.integer(c.option("max_length")));
+        }
+        if (c.option("max_digits") != null) {
+            b.maxDigits(HubSuite.integer(c.option("max_digits")));
         }
         if (!bounds) {
             return b.min(-WIDEST).max(WIDEST);

@@ -32,7 +32,8 @@ public final class DateTimeSyntaxException extends DateTimeParserException {
         /**
          * A character where a digit belongs that is not {@code 0} to {@code 9}; the index is that character. Of a
          * count of seconds, where a digit belongs and the text ends, the index is its end; and where leading zeros
-         * are not allowed, it is the character after a {@code 0} that leads more, a digit among them.
+         * are not allowed, it is the character after a {@code 0} that leads more, a digit among them; and where
+         * {@code maxDigits} is set, it is the character after that many digits, a digit among them.
          */
         DIGIT,
 
