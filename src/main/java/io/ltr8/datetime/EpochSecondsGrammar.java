@@ -76,7 +76,7 @@ final class EpochSecondsGrammar {
         if (index > from && isDigit(Input.charAt(text, index))) {
             return "the digit at index " + index + " follows a leading 0, which only allowLeadingZeros admits";
         }
-        return "expected a digit at index " + index;
+        return "unexpected character at index " + index;
     }
 
     /**

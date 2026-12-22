@@ -575,11 +575,11 @@ class EpochSecondsTest {
                         () -> EpochSeconds.parser().minLength(3).build().parse("1")).getMessage());
         assertEquals("expected a digit at index 1, where the text ends",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("-")).getMessage());
-        assertEquals("expected a digit at index 4",
+        assertEquals("unexpected character at index 4",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("ab-1xy", 2, 5)).getMessage());
         assertEquals("the digit at index 1 follows a leading 0, which only allowLeadingZeros admits",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("007")).getMessage());
-        assertEquals("expected a digit at index 1",
+        assertEquals("unexpected character at index 1",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("0x")).getMessage());
     }
 
