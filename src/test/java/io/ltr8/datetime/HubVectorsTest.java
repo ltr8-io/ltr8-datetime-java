@@ -80,7 +80,8 @@ class HubVectorsTest {
                 "time", new Format(offset, dateTime, fraction),
                 "date-time", new Format(offset, writes(dateTime, "YEAR"), fraction),
                 "duration", new Format(step, span, step, limits),
-                "period", new Format(periodOptions, span, periodOptions, limits));
+                "period", new Format(periodOptions, span, periodOptions, limits),
+                "epoch-seconds", HubEpochSeconds.format());
     }
 
     /** {@code reasons} with those only a writer gives. */
@@ -120,11 +121,11 @@ class HubVectorsTest {
             "FRACTION_LENGTH", Set.of(9L));
 
     /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(5364, Map.of());
+    private static final Counts COUNTS = new Counts(6455, Map.of());
 
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
-        return HubSuite.tests("ltr8-datetime", FORMATS, Set.of(), COUNTS, HubVectorsTest::judge);
+        return HubSuite.tests("ltr8-datetime", FORMATS, HubEpochSeconds::marks, Set.of(), COUNTS, HubVectorsTest::judge);
     }
 
     /**
@@ -171,6 +172,9 @@ class HubVectorsTest {
     }
 
     private static List<String> judge(Case c) {
+        if (c.format().equals("epoch-seconds")) {
+            return HubEpochSeconds.judge(c);
+        }
         if (c.value() != null) {
             return written(c);
         }

@@ -182,7 +182,9 @@ Each is easy to break silently; the test that holds it is named.
 - The port passes the project's conformance suite at the hub commit `SUITE_PIN` names, every case, skipping none: the
   port declares no capability it lacks (`HubVectorsTest`). Each case is asked of every entry point that answers it: the
   parser and, with no option, the facade; the value function, bound by `reading` and answered by `parse` and `tryParse`,
-  and the `java.time` value; whole and over a range; as text and as UTF-8 octets. A failing case is a defect of the port
+  and the `java.time` value; whole and over a range; as text and as UTF-8 octets. A count of seconds is asked for each of
+  its three answers, the `Instant`, the `long` and the text, and a case that leaves a kind of question unasked fails
+  (`HubEpochSeconds`). A failing case is a defect of the port
   or of the case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a
   change like any other, from a hub issue, and moves the count of cases that `HubVectorsTest` asserts.
 - A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
