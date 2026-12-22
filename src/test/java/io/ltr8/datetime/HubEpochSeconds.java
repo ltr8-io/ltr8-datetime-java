@@ -390,13 +390,16 @@ final class HubEpochSeconds {
                 : !expected.constraint().toUpperCase(Locale.ROOT).equals(refusal.constraint())) {
             q.differences.add(name + " refused " + answered + ", expected " + HubSuite.expected(expected)
                     + (expected.index() == null ? "" : " (" + units.applyAsInt(expected.index()) + " in its units)"));
-        } else if (refusal.constraint() != null && refusal.index() != null) {
-            // A caller's length refusal is handed the figure the length was held to: the option's, or the default.
+        } else if (expected.constraint() != null && LENGTHS.contains(expected.constraint())) {
+            // A length refusal, thrown or handed to a caller, holds the figure the length was held to: the option's,
+            // or the default. A refusal of a bound holds none.
             Object option = c.option(expected.constraint());
             int figure = option != null ? HubSuite.integer(option) : MAX_LENGTH;
-            if (refusal.index() != figure) {
-                q.differences.add(name + " was handed the bound " + refusal.index() + ", expected " + figure);
+            if (refusal.index() == null || refusal.index() != figure) {
+                q.differences.add(name + " held the bound " + refusal.index() + ", expected " + figure);
             }
+        } else if (expected.constraint() != null && refusal.index() != null) {
+            q.differences.add(name + " held the bound " + refusal.index() + ", expected none");
         }
     }
 
@@ -521,7 +524,9 @@ final class HubEpochSeconds {
         } catch (DateTimeSyntaxException e) {
             return new Refusal(e.reason().name(), e.index(), null, false);
         } catch (EpochSecondsConstraintException e) {
-            return new Refusal(null, e.bound() < 0 ? null : e.bound(), e.constraint().name(), false);
+            boolean length = e.constraint() == EpochSecondsConstraintException.Constraint.MIN_LENGTH
+                    || e.constraint() == EpochSecondsConstraintException.Constraint.MAX_LENGTH;
+            return new Refusal(null, length || e.bound() != -1 ? e.bound() : null, e.constraint().name(), false);
         }
     }
 }
