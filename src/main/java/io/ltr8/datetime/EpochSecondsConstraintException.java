@@ -1,0 +1,74 @@
+package io.ltr8.datetime;
+
+/**
+ * Thrown by {@link EpochSecondsParser#parse} and its siblings, and by {@link EpochSecondsRefusal#throwing()}, when the
+ * parser's options refuse a text for its length, or the count of seconds it is: a different type from
+ * {@link DateTimeSyntaxException}, so that text not of the form and what is outside the options are told apart.
+ * {@link #constraint()} names the option, and {@link #bound()} the figure a length was held to. The message states
+ * the option and its value, the parser's own, and nothing of the text or the count refused, so that a refusal is
+ * safe to log; it is for reading, and may change.
+ */
+public final class EpochSecondsConstraintException extends DateTimeParserException {
+
+    /**
+     * The option that refused the text or the count, in the order a parser judges them. A bound compares the count
+     * of seconds. A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A
+     * new kind of refusal is a change a caller sees too (see {@link DateTimeParserException}).
+     */
+    public enum Constraint {
+
+        /** The text has fewer code points than {@code minLength}. It may be no count. */
+        MIN_LENGTH,
+
+        /** The text has more code points than {@code maxLength}. It may be no count. */
+        MAX_LENGTH,
+
+        /**
+         * The count is less than {@code min}, which is {@code -62167219200}, {@code 0000-01-01T00:00:00Z}, where
+         * neither {@code min} nor {@code exclusiveMin} is set.
+         */
+        MIN,
+
+        /** The count is not more than {@code exclusiveMin}. */
+        EXCLUSIVE_MIN,
+
+        /**
+         * The count is more than {@code max}, which is {@code 253402300799}, {@code 9999-12-31T23:59:59Z}, where
+         * neither {@code max} nor {@code exclusiveMax} is set.
+         */
+        MAX,
+
+        /** The count is not less than {@code exclusiveMax}. */
+        EXCLUSIVE_MAX
+    }
+
+    private final Constraint constraint;
+    /** The option's figure: a length, or a count of seconds. */
+    private final long figure;
+
+    EpochSecondsConstraintException(Constraint constraint, long figure) {
+        super(null);
+        this.constraint = constraint;
+        this.figure = figure;
+    }
+
+    @Override
+    public String getMessage() {
+        return Options.refusal("instant", constraint.name(), Long.toString(figure));
+    }
+
+    /** The option that refused the text or the count. */
+    public Constraint constraint() {
+        return constraint;
+    }
+
+    /**
+     * The figure {@link #constraint()} held the text to, in code points: the parser's {@code minLength} for
+     * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}; and -1 for any other
+     * constraint, which judges the count and not its text. A {@code maxLength} of 512, the most it may be set to, is
+     * one no option moves further.
+     */
+    public int bound() {
+        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? (int) figure : -1;
+    }
+}

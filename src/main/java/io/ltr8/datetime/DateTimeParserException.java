@@ -1,13 +1,14 @@
 package io.ltr8.datetime;
 
 /**
- * Every refusal of a text by a read of {@link Dates}, {@link Times} and {@link DateTimes} and their parsers, of one
- * of three kinds, each asking its receiver for a different remedy:
+ * Every refusal of a text by a read of {@link Dates}, {@link Times}, {@link DateTimes} and {@link EpochSeconds} and
+ * their parsers, of one of three kinds, each asking its receiver for a different remedy:
  * <ul>
  * <li>{@link DateTimeSyntaxException}: the text is not of the form, or a field is out of its range, and the text
  * must change;</li>
- * <li>{@link DateConstraintException}, {@link TimeConstraintException} and {@link DateTimeConstraintException}: an
- * option of the parser refuses the value, and the option can be moved;</li>
+ * <li>{@link DateConstraintException}, {@link TimeConstraintException}, {@link DateTimeConstraintException} and
+ * {@link EpochSecondsConstraintException}: an option of the parser refuses the value, or the length of a count's
+ * text, and the option can be moved;</li>
  * <li>{@link DateTimeLimitException}: the text passes a limit of this library's that no option moves, and the value
  * needs another reader.</li>
  * </ul>
@@ -20,7 +21,7 @@ package io.ltr8.datetime;
  */
 public sealed abstract class DateTimeParserException extends IllegalArgumentException
         permits DateTimeSyntaxException, DateConstraintException, TimeConstraintException, DateTimeConstraintException,
-        DateTimeLimitException {
+        EpochSecondsConstraintException, DateTimeLimitException {
 
     DateTimeParserException(String message) {
         super(message);

@@ -121,6 +121,26 @@ final class ThrowingRefusals {
         }
     };
 
+    static final EpochSecondsRefusal<Object> EPOCH_SECONDS = new EpochSecondsRefusal<>() {
+
+        @Override
+        public Object syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason, int index) {
+            throw new DateTimeSyntaxException(reason, index, EpochSecondsRefusal.detail(text, from, to, reason, index));
+        }
+
+        @Override
+        public Object length(CharSequence text, int from, int to, EpochSecondsConstraintException.Constraint constraint,
+                int bound) {
+            throw new EpochSecondsConstraintException(constraint, bound);
+        }
+
+        @Override
+        public Object constraint(CharSequence text, int from, int to, EpochSecondsParser<?> parser,
+                EpochSecondsConstraintException.Constraint constraint, long seconds) {
+            throw new EpochSecondsConstraintException(constraint, parser.bound(constraint));
+        }
+    };
+
     private ThrowingRefusals() {
     }
 }
