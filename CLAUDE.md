@@ -10,9 +10,10 @@ questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; th
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
 `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`, through `Dates`, `Times`, `DateTimes`,
 `Durations` and `Periods`, and a configured parser of each that judges bounds, a grid of fractional seconds and a
-span's step. A parser's builder binds the caller's functions, a value function that makes the result from the fields
-and a refusal that answers a refusal (`reading`), and the parser is generic in the value they make: a read takes them
-nowhere else. What the library answers is settled at the hub.
+span's step. `EpochSeconds` and its parser read a count of seconds from the epoch, `["-"] 1*DIGIT`, to an `Instant`, a
+`long` and the count's text, and write it. A parser's builder binds the caller's functions, a value function that
+makes the result from the fields and a refusal that answers a refusal (`reading`), and the parser is generic in the
+value they make: a read takes them nowhere else. What the library answers is settled at the hub.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
 of its own.
@@ -53,8 +54,8 @@ an issue or pull request such a message names is that repository's (`litterat/lt
 ```
 scripts/fetch-suite.sh           # the conformance suite at the hub commit SUITE_PIN names, into .suite/
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
-./gradlew test --tests "io.ltr8.datetime.<a test class>"   # but for the two ParseAllocationTest classes
-./gradlew parseAllocation        # those two, what each parse allocates, in the interpreter; `test` runs it
+./gradlew test --tests "io.ltr8.datetime.<a test class>"   # but for the three ParseAllocationTest classes
+./gradlew parseAllocation        # those three, what each parse allocates, in the interpreter; `test` runs it
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -73,14 +74,14 @@ before the build. Without `.suite/`, or with `.suite/PIN` other than `SUITE_PIN`
 script; it never skips. `.suite/` is ignored by git and is in no jar. The reader parses the suite with `Json`, a
 strict JSON reader in the test sources, since the JDK has none and JUnit stays the tests' one dependency.
 
-`DateTimeParseAllocationTest` and `SpanParseAllocationTest` run on their own task, `parseAllocation`, in the
-interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests keep the JIT. The
-README's allocation figures are measured there, each held as a ceiling and zero held to zero: a figure guards against
-a regression, and a JDK that allocates less has made none. A call that does not throw is compared with the same
-objects built directly; a thrown refusal with its figure, from a stack made up to a fixed depth, since the runner's is
-not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's default differs. A refusal
-builds no message by `String.format`, and a constraint exception's message, which writes a bound by the JDK's
-`toString`, is made when it is asked for: each allocates differently on each JDK.
+`DateTimeParseAllocationTest`, `SpanParseAllocationTest` and `EpochSecondsParseAllocationTest` run on their own task,
+`parseAllocation`, in the interpreter (`-Xint`), which allocates exactly what the bytecode does; the rest of the tests
+keep the JIT. The README's allocation figures are measured there, each held as a ceiling and zero held to zero: a
+figure guards against a regression, and a JDK that allocates less has made none. A call that does not throw is
+compared with the same objects built directly; a thrown refusal with its figure, from a stack made up to a fixed
+depth, since the runner's is not. The figures are of one object layout, which `parseAllocation` sets, since JDK 27's
+default differs. A refusal builds no message by `String.format`, and a constraint exception's message, which writes a
+bound by the JDK's `toString`, is made when it is asked for: each allocates differently on each JDK.
 
 The module is `io.ltr8.datetime`, exports the one package of that name and requires `io.ltr8.unicode.units`, not
 transitively (`PublicSurfaceTest`).
@@ -255,6 +256,12 @@ Each is easy to break silently; the test that holds it is named.
   of the parser: `ANY` is the parser's first static, built while the class initialises.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
+- A count of seconds is `["-"] 1*DIGIT` read by the library's own scanner, with no leading `0` unless
+  `allowLeadingZeros` is set, refused for `DIGIT` alone, after its length and before its bounds; its three answers,
+  the `Instant`, the `long` and the text, agree for every text, and the text is the writer's, `0` for `-0` and no
+  leading zero; a side of the bounds left unset is the years 0000 to 9999, and no bound passes ±999,999,999,999,999;
+  a text of any number of digits is refused for its bound and never wraps (`EpochSecondsTest`, held to an oracle of
+  its own from the grammar). `parseLong` allocates nothing (`EpochSecondsParseAllocationTest`).
 - A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, save two costs, both an
   offset's: what the JDK allocates to make the value's `ZoneOffset`, which an offset of whole quarter hours costs
   once, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal that does not throw

@@ -3,6 +3,24 @@
 What each version of `ltr8-datetime` changed. Its `MAJOR.MINOR` is the project's, the same in every
 port; its patch is this port's own.
 
+## Unreleased
+
+- **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSeconds` and
+  `EpochSecondsParser` read `["-"] 1*DIGIT`, the seconds from 1970-01-01T00:00:00Z, leap seconds
+  not counted, and answer each count three ways: `parse` as an `Instant`, or what a parser's
+  `EpochSecondsValue` makes; `parseLong` as a `long`, which allocates nothing; and `parseText` as
+  the count's text, `-` and digits with no leading zero. Each has its `tryParse` and range forms,
+  and `isValid` stands beside them. A parser's options are `allowLeadingZeros`, off unless set;
+  `minLength` and `maxLength`, 64 unless set and 512 at most; and `min`, `exclusiveMin`, `max` and
+  `exclusiveMax`, which are the years 0000 to 9999 where no bound of a side is set, and may be set
+  to ±999,999,999,999,999 and no further. A text not of the form is refused for
+  `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
+  `EpochSecondsConstraintException`. `EpochSeconds.text` and `writeText` write a count, and
+  refuse an `Instant` with a fraction for the new `DateTimeTextException.Reason.FRACTION`.
+  `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count at the unknown offset.
+- **`DateTimeParserException` permits a new kind**, `EpochSecondsConstraintException`, so a
+  `switch` over it with no `default` does not compile until it has an arm for it.
+
 ## 1.0.0 - 2026-12-17
 
 The first release. It reads and writes the dates and times of RFC 3339, and the durations and

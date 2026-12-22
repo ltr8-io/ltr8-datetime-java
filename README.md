@@ -1,18 +1,21 @@
 # ltr8-datetime
 
-ltr8-datetime is a Java library for the dates and times of [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), and
-for the durations and periods cut from its Appendix A as
-[XML Schema 1.1 Part 2](https://www.w3.org/TR/xmlschema11-2/) cuts ISO 8601's duration.
+ltr8-datetime is a Java library for the dates and times of [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), for
+the durations and periods cut from its Appendix A as
+[XML Schema 1.1 Part 2](https://www.w3.org/TR/xmlschema11-2/) cuts ISO 8601's duration, and for a count of seconds
+from the epoch.
 
 What it reads is short text: a date, `2026-01-31`; a time of day with its offset, `10:15:30Z`; the two joined as a
-date-time, `2026-01-31T10:15:30+05:30`; and a span, `PT1H30M` or `P1Y6M`. A duration is a number of seconds and a
-period a number of months, because a month has no fixed number of seconds.
+date-time, `2026-01-31T10:15:30+05:30`; a span, `PT1H30M` or `P1Y6M`; and a count of seconds from
+1970-01-01T00:00:00Z, `1659578233`. A duration is a number of seconds and a period a number of months, because a month
+has no fixed number of seconds.
 
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time`, and the two spans cut from its Appendix A
 `duration`, to and from `java.time`'s values: `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`.
 It defines no value type of its own. `Dates`, `Times`, `DateTimes`, `Durations` and `Periods` read the text strictly
 and write it; a configured parser also judges the value against bounds, a grid of fractional seconds and, for a span,
-a step.
+a step. `EpochSeconds` reads a count of seconds to an `Instant`, a `long` or the count's text, and writes it
+([below](#a-count-of-seconds-from-the-epoch)).
 
 It is the Java port of the ltr8-datetime project, one library in several languages, whose hub is
 [ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). The documentation of the ltr8 libraries is
@@ -115,16 +118,72 @@ date is before min 2026-01-01`; a limit's states the limit's figure and the inde
 not the value. A refusal has no cause. A caller that wants to show its text quotes it itself, with ltr8-unicode-units'
 `io.ltr8.unicode.units.Quote`.
 
+## A count of seconds from the epoch
+
+`EpochSeconds` reads a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted, as POSIX counts them:
+the text of [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-3.3.7)'s Date after its `@`, and of
+[RFC 7519](https://www.rfc-editor.org/rfc/rfc7519#section-2)'s NumericDate without a fraction. Its form is
+`["-"] 1*DIGIT`: an optional `-` and one or more of `0` to `9`, with no `+`, no fraction, no exponent and no leading
+`0`. `-0` is 0. The digits are read by this library, as it reads every other digit.
+
+It answers a count three ways, each with `parse`, `tryParse` and the range forms, and `isValid` beside them:
+
+| Read | Returns | `007` with leading zeros allowed |
+|---|---|---|
+| `parse` | the `Instant`, the JDK's type for an instant, or what a parser's value function makes | `1970-01-01T00:00:07Z` |
+| `parseLong` | the count, a `long`, which allocates nothing | `7` |
+| `parseText` | the count's text, as `text` writes it: `-` and digits, no leading zero, `0` for zero | `"7"` |
+
+```java
+Instant at = EpochSeconds.parse("1659578233");                          // 2022-08-04T01:57:13Z
+long seconds = EpochSeconds.parseLong("-0");                            // 0
+OptionalLong none = EpochSeconds.tryParseLong("1.5");                   // empty: DIGIT at index 1
+EpochSecondsParser<Instant> sf = EpochSeconds.parser().min(-999_999_999_999_999L)
+        .max(999_999_999_999_999L).build();                             // RFC 9651's whole range
+sf.parseText("999999999999999");                                        // "999999999999999"
+```
+
+**The count is held to the years 0000 to 9999** of the other formats unless a bound is set: `min` is
+`-62167219200` and `max` `253402300799` where no bound of that side is set, so `253402300800` is refused for `MAX`.
+A parser's `min`, `exclusiveMin`, `max` and `exclusiveMax` are counts of seconds, each from `-999999999999999` to
+`999999999999999`, RFC 9651's fifteen digits, some 31.7 million years either side; a bound past them makes no parser.
+A text of more digits than any bound reaches is refused for its bound, whatever its digits, and never wraps.
+
+**Leading zeros** are refused unless `allowLeadingZeros(true)` is set. RFC 9651 refuses them, and a reader of
+another format may admit them. A count's text is held to `minLength` and `maxLength`, 64 code points unless set and
+512 at most, since leading zeros leave it of any length ([below](#the-bound-on-a-spans-length)).
+
+**Its refusals** are of the date-time family. A text not of the form is a `DateTimeSyntaxException` of the one reason
+`DIGIT`, at the place a digit is wanted: the empty text at 0, `-` at 1, `+1` at 0, `1.5` at 1; and, with leading
+zeros not allowed, `007` at 1, the character after the leading `0`. A length or a count the options refuse is an
+`EpochSecondsConstraintException`, whose `constraint()` is `MIN_LENGTH`, `MAX_LENGTH`, `MIN`, `EXCLUSIVE_MIN`, `MAX`
+or `EXCLUSIVE_MAX`. A count meets no limit. The length is judged first, then the form, then the bounds.
+
+**`parse` answers through a parser's functions**, as every other format's does: a parser built
+`reading(value, refusal)` makes its value with an `EpochSecondsValue`, `of(long seconds)`, and answers a refusal with
+an `EpochSecondsRefusal`, whose `syntax`, `length` and `constraint` take what the other formats' do. `parseLong` and
+`parseText` consult neither: they throw the library's refusals whatever the parser was built with, and their
+`tryParse` forms answer a refusal empty.
+
+**A count names no offset.** `EpochSeconds.dateTime(seconds)` is the `OffsetDateTime` at `ZoneOffset.UTC`, which is
+the unknown offset, written `Z` by `DateTimes.text(dateTime, ZeroOffset.UNKNOWN)`; it is a value function a parser may
+be built reading. A count outside the years 0000 to 9999, which a parser with wider bounds admits, is a date-time all
+the same, of a year `DateTimes.text` refuses for `YEAR`.
+
+**The writer** is `EpochSeconds.text(long)`, `EpochSeconds.text(Instant)` and `writeText(long, byte[], int)`. An
+`Instant` with a fraction of a second is refused, for `DateTimeTextException.Reason.FRACTION`, and not cut to whole
+seconds. Every `long` has a text; a parser reads back the counts within its bounds.
+
 ## Refusals
 
-Each family of reads has one base a caller catches: `DateTimeParserException` over a date's, a time's and a
-date-time's refusals, and `SpanParserException` over a duration's and a period's. Each is sealed, extends
+Each family of reads has one base a caller catches: `DateTimeParserException` over a date's, a time's, a date-time's
+and a count of seconds' refusals, and `SpanParserException` over a duration's and a period's. Each is sealed, extends
 `IllegalArgumentException`, and permits three kinds, told apart by what the receiver must do:
 
 | Kind | The receiver | Date, time, date-time | Duration, period |
 |---|---|---|---|
 | syntax | changes the text | `DateTimeSyntaxException` | `SpanSyntaxException` |
-| constraint | moves an option of the parser | `DateConstraintException`, `TimeConstraintException`, `DateTimeConstraintException` | `DurationConstraintException`, `PeriodConstraintException` |
+| constraint | moves an option of the parser | `DateConstraintException`, `TimeConstraintException`, `DateTimeConstraintException`, `EpochSecondsConstraintException` | `DurationConstraintException`, `PeriodConstraintException` |
 | limit | stores the value another way, or reads it with another reader: no option moves a limit | `DateTimeLimitException` | `SpanLimitException` |
 
 A caller catches the base and switches over it with no `default`, which the compiler checks covers every kind:
@@ -162,12 +221,14 @@ as `bound()` and its `index()`:
 
 ## The bound on a span's length
 
-A span may be written with any number of leading zeros, so every read of one holds its text to a maximum length:
+A span may be written with any number of leading zeros, and so may a count of seconds where a parser allows them, so
+every read of one holds its text to a maximum length:
 
 | What is read | Default `maxLength` | At most | What is counted |
 |---|---|---|---|
 | a duration, by every read of `Durations` and `DurationParser` | 64 | 512 | code points of the text |
 | a period, by every read of `Periods` and `PeriodParser` | 64 | 512 | code points of the text |
+| a count of seconds, by every read of `EpochSeconds` and `EpochSecondsParser` | 64 | 512 | code points of the text |
 
 The bound is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
 zero included, or of the range where one is read. Every span is ASCII, a character a code point. A character beyond
@@ -180,7 +241,8 @@ A text past its bound is refused for that, whatever else is wrong with it. A bou
 UTF-16 units or `4n` octets. A text of more than those is refused with none read, one of at most `n` is not counted, and
 one between is read only until what is left can change nothing: at most `2n` units or `4n` octets, so the cost does not
 grow with the text. The refusal
-is a `DurationConstraintException` or a `PeriodConstraintException`, and no `SpanSyntaxException`. Its `constraint()` is
+is a `DurationConstraintException`, a `PeriodConstraintException` or an `EpochSecondsConstraintException`, and no
+syntax refusal. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, its `bound()` is the figure, and its message states
 it, as `the text is longer than maxLength, 64 code points`. A text over a `maxLength` of 512, the most it may be set to,
 can be moved no further: its receiver tells so by `bound()`. Every other constraint refusal, of a value and not a text's
@@ -218,6 +280,7 @@ period is the exception. It is written by its months, and reads back as its `nor
 | `OffsetDateTime` | `2026-01-31T10:15:30.25+05:30`; the same | either of the above |
 | `Duration` | `PT25H30M0.5S`: hours carry the days, so `P3W` is `PT504H`; zero is `PT0S` | a magnitude past 2<sup>63</sup> - 1 ns |
 | `Period` | `P1Y6M`: years carry every twelve months; zero is `P0M` | days, or months outside 32 bits |
+| `Instant`, by `EpochSeconds.text` | `1659578233`, its count of seconds; zero is `0` | a fraction of a second |
 
 **A zero offset of an `OffsetTime` or an `OffsetDateTime` is the caller's to say**, since the value cannot: `Times.text`
 and `DateTimes.text` take a `ZeroOffset`, with no default, and write under `RFC_9557`. `ZeroOffset.UNKNOWN` is written
@@ -321,26 +384,27 @@ valid.parse("2026-01-31T24:15:30Z");                                     // fals
 | date | `int year, int month, int day` |
 | time | `int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset` |
 | date-time | the date's, then the time's |
+| count of seconds | `long seconds`, within the parser's bounds |
 | duration | `long seconds, int nano`, as `Duration` holds them: `-PT1.5S` is `-2` and `500000000` |
 | period | `int months` |
 
 `offsetSeconds` is the offset as written, to `±23:59`, and `unknownOffset` is set for the unknown offset, which is
-`-00:00`, and `Z` or `z` under the default reading. A leap second is refused whatever the functions, as `parse` refuses
-it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a parser built without `reading`;
-`LocalDate::of` and `Duration::ofSeconds` are the others. A writer refuses fields no read gives, and a `byte[]` too
-short, before it writes anything. There is no `StringBuilder` writer: one writing a
+`-00:00`, and `Z` or `z` under the default reading. A leap second is refused whatever the functions, as `parse`
+refuses it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a parser built without `reading`;
+`LocalDate::of`, `Duration::ofSeconds` and `Instant::ofEpochSecond` are the others. A writer refuses fields no read
+gives, and a `byte[]` too short, before it writes anything. There is no `StringBuilder` writer: one writing a
 character at a time measured slower than appending the value's `toString()`.
 
 ## What a parse allocates
 
-Bytes allocated per call, for `2026-01-31`, `10:15:30.25+05:30`, `2026-01-31T10:15:30.25+05:30`, `P1DT1H30M0.5S`
-and `P1Y6M`, each refused with one character out of place or one field out of range. **Beyond the value** is what a
-successful call allocates and drops: its bytes less those of the value built directly. A `tryParse`'s `Optional`
-(16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is everything it allocates.
-A thrown refusal is the exception, its message and its stack trace, most of it the stack trace, which grows with the
-caller's stack: these were measured with the parse called from a frame 104 deep, as the trace counts frames. A
-constraint exception's message is made when it is asked for, so its refusal is the exception and its stack trace,
-the same 2,800 bytes for every format.
+Bytes allocated per call, for `2026-01-31`, `10:15:30.25+05:30`, `2026-01-31T10:15:30.25+05:30`, `P1DT1H30M0.5S`,
+`P1Y6M` and the count `1659578233`, each refused with one character out of place or one field out of range. **Beyond
+the value** is what a successful call allocates and drops: its bytes less those of the value built directly. A
+`tryParse`'s `Optional` (16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is
+everything it allocates. A thrown refusal is the exception, its message and its stack trace, most of it the stack
+trace, which grows with the caller's stack: these were measured with the parse called from a frame 104 deep, as the
+trace counts frames. A constraint exception's message is made when it is asked for, so its refusal is the exception
+and its stack trace, the same 2,800 bytes for every format.
 
 The text is read by index and never copied short of a refusal, so a whole text, a range `[from, to)`, a
 `CharSequence` that is not a `String` and a range of a `byte[]` cost the same; each is measured, and each gives the
@@ -373,11 +437,19 @@ figure in its row.
 | `Periods.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
 | a configured `PeriodParser`, `.parse` | `Period` (24) | 0 | 2,800, off its step | |
 | the same parser, `.tryParse` / `.isValid` | | 16 / 0 | | 0 |
+| `EpochSeconds.parseLong`, `EpochSecondsParser.ANY.parseLong` | `long` | 0 | 2,872 | |
+| `EpochSeconds.tryParseLong` and `ANY`'s | `OptionalLong` | 24: the `OptionalLong` | | 0 |
+| `EpochSeconds.parse`, `EpochSecondsParser.ANY.parse` | `Instant` (24) | 0 | 2,872 | |
+| `EpochSeconds.tryParse` and `ANY`'s | `Optional<Instant>` | 16 | | 0 |
+| `EpochSeconds.parseText` / `tryParseText` and `ANY`'s | `String` (56) / its `Optional` | 0 / 16 | 2,872 | 0 |
+| `EpochSeconds.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| a bounded `EpochSecondsParser`, `.parse` / `.parseLong` | | 0 | 2,800, outside its bounds | |
+| the same parser, `.tryParse` / `.tryParseLong` / `.isValid` | | 16 / 24 / 0 | | 0 |
 | any format, a parser built `reading` a caller's functions, `.parse` | what they return | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
 | the same parser, `.tryParse` | `Optional` of what the value function returns | 16: the `Optional` | | 0 |
 | a validating parser, `Boolean.TRUE` and a refusal that records why | `Boolean` | 0 | | 0 |
-| a duration or a period past the bound on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
+| a duration, a period or a count of seconds past the bound on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
 | a time or a date-time past a limit, by `parse`: a fraction of ten digits | | | 2,968 | 0 |
 | a duration past its magnitude, `P106752D`, by `parse` | | | 2,944 | 0 |
 | a period past its months, `P2147483648M`, by `parse` | | | 2,952 | 0 |
@@ -402,7 +474,7 @@ back by the offset. Here the value is counted with its offset already made:
 The caller's functions measured capture nothing and build nothing; the validating parser's refusal writes its reason
 to a static field. `text` allocates the `String` it returns and,
 beyond it, the `byte[]` the text is built in: 32 bytes for the date, 40 for the time, 56 for the date-time, 48 for
-the duration and 24 for the period above.
+the duration and 24 for the period above, and none for a count of seconds, whose `String` is the one it is written in.
 
 Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and class pointers and without compact
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
