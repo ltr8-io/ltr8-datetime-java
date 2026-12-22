@@ -125,8 +125,7 @@ and a negative count as [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#sectio
 `["-"] 1*DIGIT`: an optional `-` and one or more of `0` to `9`, with no `+`, no fraction, no exponent and no leading
 `0`. `-0` is 0. The digits are read by this library, as it reads every other digit. RFC 9651's Date after its `@`,
 and [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519#section-2)'s NumericDate without a fraction, are such counts
-under their own rules: no option here says "at most 15 digits", so a caller reading RFC 9651's Date allows leading
-zeros and checks the number of digits itself.
+under their own rules, which a parser's options state ([below](#rfc-9651s-date)).
 
 It answers a count three ways, each with `parse`, `tryParse` and the range forms, and `isValid` beside them:
 
@@ -156,11 +155,19 @@ digits, and never wraps.
 grammar admits them, sets. A count's text is held to `minLength` and `maxLength`, 64 code points unless set and
 512 at most, since leading zeros leave it of any length ([below](#the-bound-on-a-spans-length)).
 
+**The digits are held to `maxDigits`** where it is set, 1 to 512: every digit written is counted, leading zeros among
+them, and the sign is not, so `0000000000000001` has sixteen digits and `-000000000000001` fifteen. A digit past it is
+of no count of the form, and is refused for `DIGIT` at its place as the text is read, after the lengths and before the
+bounds on the count: under `maxDigits(15)`, `1000000000000000` is refused at 15 and `-1000000000000000` at 16, though
+the count is past `max` too. A `maxDigits` above `maxLength` is one no text reaches. Unset, the digits have no bound
+but the length's, and `maxDigits()` is empty.
+
 **Its refusals** are of the date-time family. A text not of the form is a `DateTimeSyntaxException` of the one reason
-`DIGIT`, at the place a digit is wanted: the empty text at 0, `-` at 1, `+1` at 0, `1.5` at 1; and, with leading
-zeros not allowed, `007` at 1, the character after the leading `0`. A length or a count the options refuse is an
-`EpochSecondsConstraintException`, whose `constraint()` is `MIN_LENGTH`, `MAX_LENGTH`, `MIN`, `EXCLUSIVE_MIN`, `MAX`
-or `EXCLUSIVE_MAX`. A count meets no limit. The length is judged first, then the form, then the bounds.
+`DIGIT`, at the place a digit is wanted: the empty text at 0, `-` at 1, `+1` at 0, `1.5` at 1; with leading zeros
+not allowed, `007` at 1, the character after the leading `0`; and with `maxDigits`, the character after that many
+digits. A length or a count the options refuse is an `EpochSecondsConstraintException`, whose `constraint()` is
+`MIN_LENGTH`, `MAX_LENGTH`, `MIN`, `EXCLUSIVE_MIN`, `MAX` or `EXCLUSIVE_MAX`. A count meets no limit. The length is
+judged first, then the form, then the bounds.
 
 **`parse` answers through a parser's functions**, as every other format's does: a parser built
 `reading(value, refusal)` makes its value with an `EpochSecondsValue`, `of(long seconds)`, and answers a refusal with
@@ -176,6 +183,23 @@ the same, of a year `DateTimes.text` refuses for `YEAR`.
 **The writer** is `EpochSeconds.text(long)`, `EpochSeconds.text(Instant)` and `writeText(long, byte[], int)`. An
 `Instant` with a fraction of a second is refused, for `DateTimeTextException.Reason.FRACTION`, and not cut to whole
 seconds. Every `long` has a text; a parser reads back the counts within its bounds.
+
+### RFC 9651's Date
+
+[RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-4.2.9)'s Date is `@` and an Integer, of at most fifteen
+digits, which may be led by zeros (section 4.2.4). A caller takes the `@` and reads the rest with this parser, whose
+`maxDigits` counts the fifteen:
+
+```java
+EpochSecondsParser<Instant> date = EpochSeconds.parser().allowLeadingZeros(true).maxDigits(15)
+        .min(-999_999_999_999_999L).max(999_999_999_999_999L).build();
+date.parseLong("000000000000007");                                     // 7
+date.parse("1000000000000000");                                        // DIGIT at index 15
+```
+
+Its range, ±999,999,999,999,999, is the widest bounds, which fifteen digits never pass. Without `min` and `max` the
+years 0000 to 9999 hold instead, the years 1 to 9999 RFC 9651 section 3.3.7 requires a parser to support, and a count
+past them is refused for `MIN` or `MAX`.
 
 ## Refusals
 
@@ -447,6 +471,7 @@ figure in its row.
 | `EpochSeconds.parseText` / `tryParseText` and `ANY`'s | `String` (56) / its `Optional` | 0 / 16 | 2,872 | 0 |
 | `EpochSeconds.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
 | a bounded `EpochSecondsParser`, `.parse` / `.parseLong` | | 0 | 2,800, outside its bounds | |
+| an `EpochSecondsParser` of `maxDigits`, `.parse` / `.parseLong` | | 0 | 2,872, past its digits | |
 | the same parser, `.tryParse` / `.tryParseLong` / `.isValid` | | 16 / 24 / 0 | | 0 |
 | any format, a parser built `reading` a caller's functions, `.parse` | what they return | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |

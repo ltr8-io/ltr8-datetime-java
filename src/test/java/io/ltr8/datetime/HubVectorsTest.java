@@ -121,7 +121,7 @@ class HubVectorsTest {
             "FRACTION_LENGTH", Set.of(9L));
 
     /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(6455, Map.of());
+    private static final Counts COUNTS = new Counts(6815, Map.of());
 
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {

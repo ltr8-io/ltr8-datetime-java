@@ -5,8 +5,9 @@ import java.util.Objects;
 /**
  * The one scanner and the one writer behind every form of {@link EpochSeconds}, over a {@link CharSequence} or octets
  * ({@link Input}). The form is {@code ["-"] 1*DIGIT}, a digit {@code 0} to {@code 9} and nothing else, with no
- * leading {@code 0} unless the parser allows one. A scan answers a {@code long}: the count where the text is of the
- * form, or a refusal at an index, below every count, so that it builds nothing.
+ * leading {@code 0} unless the parser allows one, and no more digits than the parser's {@code maxDigits}, where it
+ * is set. A scan answers a {@code long}: the count where the text is of the form, or a refusal at an index, below every
+ * count, so that it builds nothing.
  *
  * <p>A count is exact to {@link #PAST}, ten times the widest bound, and every count of more digits is held there:
  * no bound reaches it, so the count is refused for its bound whatever its digits, and the sum never wraps.
@@ -27,8 +28,12 @@ final class EpochSecondsGrammar {
     private EpochSecondsGrammar() {
     }
 
-    /** The count over {@code [from, to)}, held at {@code ±PAST} past it, or a refusal: {@link #isRefusal}. */
-    static long scan(Object text, int from, int to, boolean leadingZeros) {
+    /**
+     * The count over {@code [from, to)}, held at {@code ±PAST} past it, or a refusal: {@link #isRefusal}. At most
+     * {@code maxDigits} digits are read, leading zeros among them and the sign not; whatever follows them is refused
+     * where it stands, a digit among them. {@link Integer#MAX_VALUE} is no bound.
+     */
+    static long scan(Object text, int from, int to, boolean leadingZeros, int maxDigits) {
         int i = from;
         boolean negative = i < to && Input.charAt(text, i) == '-';
         if (negative) {
@@ -41,13 +46,18 @@ final class EpochSecondsGrammar {
             // 0 alone is a count; anything after it, a digit among them, is refused where it stands.
             return i + 1 < to ? REFUSED + i + 1 : 0;
         }
+        // The digits the bound admits end here; a character after them is refused there, a digit or any other.
+        int end = (int) Math.min(to, (long) i + maxDigits);
         long count = 0;
-        for (; i < to; i++) {
+        for (; i < end; i++) {
             char c = Input.charAt(text, i);
             if (!isDigit(c)) {
                 return REFUSED + i;
             }
             count = Math.min(count * 10 + (c - '0'), PAST);
+        }
+        if (end < to) {
+            return REFUSED + end;
         }
         return negative ? -count : count;
     }
@@ -74,7 +84,12 @@ final class EpochSecondsGrammar {
             return "expected a digit at index " + index + ", where the text ends";
         }
         if (index > from && isDigit(Input.charAt(text, index))) {
-            return "the digit at index " + index + " follows a leading 0, which only allowLeadingZeros admits";
+            // A digit is refused after a leading 0, which maxDigits 1 refuses too, or past maxDigits.
+            int start = Input.charAt(text, from) == '-' ? from + 1 : from;
+            return index == start + 1 && Input.charAt(text, start) == '0'
+                    ? "the digit at index " + index + " follows a leading 0, which allowLeadingZeros admits where"
+                            + " maxDigits is not 1"
+                    : "digit past maxDigits at index " + index;
         }
         return "unexpected character at index " + index;
     }

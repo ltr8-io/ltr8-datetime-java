@@ -53,6 +53,12 @@ class EpochSecondsParseAllocationTest {
     private static final EpochSecondsParser<Object> READING = EpochSeconds.parser().reading(COUNT, REFUSAL).build();
     private static final EpochSecondsParser<Instant> CONFIGURED = EpochSeconds.parser().allowLeadingZeros(true)
             .min(0).exclusiveMax(2_000_000_000L).maxLength(20).build();
+    /** RFC 9651's Date: fifteen digits, led by zeros or not, over its range. */
+    private static final EpochSecondsParser<Instant> DIGITS = EpochSeconds.parser().allowLeadingZeros(true)
+            .maxDigits(15).min(-999_999_999_999_999L).max(999_999_999_999_999L).build();
+    private static final EpochSecondsParser<Object> DIGITS_READING = EpochSeconds.parser().allowLeadingZeros(true)
+            .maxDigits(15).min(-999_999_999_999_999L).max(999_999_999_999_999L).reading(COUNT, REFUSAL).build();
+    private static final String PAST_DIGITS = "1000000000000000";
     private static final EpochSecondsParser<Object> CONFIGURED_READING = EpochSeconds.parser().allowLeadingZeros(true)
             .min(0).exclusiveMax(2_000_000_000L).maxLength(20).reading(COUNT, REFUSAL).build();
 
@@ -126,6 +132,18 @@ class EpochSecondsParseAllocationTest {
         ledger.none("the same, .tryParseLong outside its bounds", () -> sink = CONFIGURED.tryParseLong("2000000000"));
         ledger.none("a configured parser reading the caller's functions, outside",
                 () -> sink = CONFIGURED_READING.parse("2000000000"));
+
+        ledger.none("a parser of maxDigits 15, .parseLong", () -> sink = DIGITS.parseLong(COUNT_TEXT) == 0);
+        ledger.none("the same, .parseLong ranged", () -> sink = DIGITS.parseLong(IN_BUFFER, FROM, TO) == 0);
+        ledger.none("the same, .parseLong byte[]", () -> sink = DIGITS.parseLong(OCTETS, FROM, TO) == 0);
+        ledger.noneBeyond("the same, .parse", () -> sink = DIGITS.parse(COUNT_TEXT), instant);
+        ledger.none("the same, .isValid", () -> sink = DIGITS.isValid(COUNT_TEXT));
+        ledger.throwsAtMost("the same, .parse past its digits \"" + PAST_DIGITS + "\"", DateTimeSyntaxException.class,
+                () -> sink = DIGITS.parse(PAST_DIGITS), 2872);
+        ledger.none("the same, .tryParseLong past its digits", () -> sink = DIGITS.tryParseLong(PAST_DIGITS));
+        ledger.none("the same, .isValid past its digits", () -> sink = DIGITS.isValid(PAST_DIGITS));
+        ledger.none("the same, reading the caller's functions, past its digits",
+                () -> sink = DIGITS_READING.parse(PAST_DIGITS));
 
         ledger.beyondAtMost("EpochSeconds.text", () -> sink = EpochSeconds.text(SECONDS), text,
                 () -> sink = new byte[10]);

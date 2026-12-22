@@ -259,7 +259,8 @@ Each is easy to break silently; the test that holds it is named.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A count of seconds is `["-"] 1*DIGIT` read by the library's own scanner, with no leading `0` unless
-  `allowLeadingZeros` is set, refused for `DIGIT` alone, after its length and before its bounds; its three answers,
+  `allowLeadingZeros` is set and no more digits than `maxDigits` where it is set, the sign not counted, refused for
+  `DIGIT` alone, after its length and before its bounds; its three answers,
   the `Instant`, the `long` and the text, agree for every text, and the text is the writer's, `0` for `-0` and no
   leading zero; a side of the bounds left unset is the years 0000 to 9999, and no bound passes ±999,999,999,999,999;
   a text of any number of digits is refused for its bound and never wraps (`EpochSecondsTest`, held to an oracle of

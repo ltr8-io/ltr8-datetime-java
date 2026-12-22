@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 /**
@@ -20,11 +21,12 @@ import java.util.OptionalLong;
  * than {@code maxLength}, 64 unless it is set, is refused whatever it spells, since leading zeros, where they are
  * allowed, leave a count's text of any length. A surrogate pair is one code point and so is a lone surrogate; of
  * octets, each character of their UTF-8 is one, and so is each maximal subpart of an ill-formed sequence. Then the
- * form, from the left. Then the count, against its lower bound, {@code min} or {@code exclusiveMin}, then its upper,
- * {@code max} or {@code exclusiveMax}. <b>Where neither of a side is set, that side is the years 0000 to 9999</b> of
- * the other formats: {@code min} is {@code -62167219200} and {@code max} {@code 253402300799} unless a bound of that
- * side is set. A bound may be set to {@code -999999999999999} to {@code 999999999999999} and no further, so every
- * count admitted is within those, and an {@code Instant} holds each.
+ * form, from the left, {@code maxDigits} among it where it is set. Then the count, against its lower bound,
+ * {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}. <b>Where neither of a
+ * side is set, that side is the years 0000 to 9999</b> of the other formats: {@code min} is {@code -62167219200} and
+ * {@code max} {@code 253402300799} unless a bound of that side is set. A bound may be set to
+ * {@code -999999999999999} to {@code 999999999999999} and no further, so every count admitted is within those, and an
+ * {@code Instant} holds each.
  *
  * <p>The caller decides what {@link #parse} builds, once, on the builder: {@link Builder#reading} takes the function
  * that makes the value and the one that answers a refusal, and a parser built without it makes an {@code Instant}
@@ -59,6 +61,8 @@ public final class EpochSecondsParser<T> {
     private final boolean allowLeadingZeros;
     private final int minLength;
     private final int maxLength;
+    /** As given, or {@link Integer#MAX_VALUE} where unset, which no text reaches. */
+    private final int maxDigits;
     /** Each as given, or {@code NONE} where unset. */
     private final long min;
     private final long exclusiveMin;
@@ -79,6 +83,7 @@ public final class EpochSecondsParser<T> {
         this.allowLeadingZeros = builder.allowLeadingZeros;
         this.minLength = builder.minLength;
         this.maxLength = builder.maxLength;
+        this.maxDigits = builder.maxDigits == null ? Integer.MAX_VALUE : builder.maxDigits;
         this.min = unboxed(builder.min);
         this.exclusiveMin = unboxed(builder.exclusiveMin);
         this.max = unboxed(builder.max);
@@ -307,6 +312,14 @@ public final class EpochSecondsParser<T> {
     }
 
     /**
+     * The most digits a count's text may have, leading zeros among them and the sign not, or empty where it is unset,
+     * which is no bound but the length's.
+     */
+    public OptionalInt maxDigits() {
+        return maxDigits == Integer.MAX_VALUE ? OptionalInt.empty() : OptionalInt.of(maxDigits);
+    }
+
+    /**
      * The least count admitted: as set, or {@code -62167219200} where neither it nor {@code exclusiveMin} is set, and
      * empty where {@code exclusiveMin} is.
      */
@@ -338,7 +351,7 @@ public final class EpochSecondsParser<T> {
         if (lengthBroken(text, from, to) != null) {
             return NONE;
         }
-        long scanned = EpochSecondsGrammar.scan(text, from, to, allowLeadingZeros);
+        long scanned = EpochSecondsGrammar.scan(text, from, to, allowLeadingZeros, maxDigits);
         return EpochSecondsGrammar.isRefusal(scanned) || judge(scanned) != null ? NONE : scanned;
     }
 
@@ -356,7 +369,7 @@ public final class EpochSecondsParser<T> {
                     : refusal.length(Input.sequence(text), from, to, broken,
                             broken == Constraint.MIN_LENGTH ? minLength : maxLength);
         }
-        long scanned = EpochSecondsGrammar.scan(text, from, to, allowLeadingZeros);
+        long scanned = EpochSecondsGrammar.scan(text, from, to, allowLeadingZeros, maxDigits);
         if (EpochSecondsGrammar.isRefusal(scanned)) {
             return refusal instanceof Answer<R> answer ? answer.answer()
                     : refusal.syntax(Input.sequence(text), from, to, Reason.DIGIT, EpochSecondsGrammar.index(scanned));
@@ -435,6 +448,7 @@ public final class EpochSecondsParser<T> {
         private boolean allowLeadingZeros;
         private int minLength;
         private int maxLength = Options.DEFAULT_MAX_LENGTH;
+        private Integer maxDigits;
         private Long min;
         private Long exclusiveMin;
         private Long max;
@@ -462,6 +476,7 @@ public final class EpochSecondsParser<T> {
             reading.allowLeadingZeros = allowLeadingZeros;
             reading.minLength = minLength;
             reading.maxLength = maxLength;
+            reading.maxDigits = maxDigits;
             reading.min = min;
             reading.exclusiveMin = exclusiveMin;
             reading.max = max;
@@ -482,6 +497,19 @@ public final class EpochSecondsParser<T> {
         /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
         public Builder<T> maxLength(int maxLength) {
             this.maxLength = maxLength;
+            return this;
+        }
+
+        /**
+         * The most digits a count's text may have: every digit written, leading zeros among them, and the sign not, so
+         * that {@code 0000000000000001} has sixteen and {@code -000000000000001} fifteen. Unset unless it is given,
+         * which is no bound but the length's, and 1 to 512. A digit past it is refused for
+         * {@link DateTimeSyntaxException.Reason#DIGIT} at its place, as the form is read and before the count is
+         * judged: under 15, {@code 1000000000000000} is refused at index 15 and {@code -1000000000000000} at 16. A
+         * figure above {@code maxLength} is one no text reaches.
+         */
+        public Builder<T> maxDigits(int maxDigits) {
+            this.maxDigits = maxDigits;
             return this;
         }
 
@@ -520,13 +548,17 @@ public final class EpochSecondsParser<T> {
          *
          * @throws IllegalArgumentException naming the options, where {@code minLength} is negative, {@code maxLength}
          *         is less than 1 or greater than 512, or {@code minLength} is greater than {@code maxLength}, given or
-         *         by default; naming the option, where a bound is past {@code -999999999999999} or
+         *         by default; naming the option, where {@code maxDigits} is given and is less than 1 or greater than
+         *         512, or a bound is past {@code -999999999999999} or
          *         {@code 999999999999999}; naming the options, where {@code min} and {@code exclusiveMin} are both
          *         set, or {@code max} and {@code exclusiveMax}, or the bounds, given or by default, admit no count:
          *         the lower more than the upper, or the two one count and either exclusive
          */
         public EpochSecondsParser<T> build() {
             Options.checkLengths(minLength, maxLength);
+            if (maxDigits != null && (maxDigits < 1 || maxDigits > Options.GREATEST_MAX_LENGTH)) {
+                throw new IllegalArgumentException("maxDigits " + maxDigits + " is not 1 to " + Options.GREATEST_MAX_LENGTH);
+            }
             checkWidest("min", min);
             checkWidest("exclusiveMin", exclusiveMin);
             checkWidest("max", max);
