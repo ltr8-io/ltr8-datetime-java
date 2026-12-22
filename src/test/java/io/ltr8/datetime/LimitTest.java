@@ -185,6 +185,9 @@ class LimitTest {
         assertEquals("syntax", kind(assertThrows(DateTimeParserException.class, () -> Dates.parse("2026-13-01"))));
         assertEquals("constraint", kind(assertThrows(DateTimeParserException.class,
                 () -> Times.parser().fractionDigits(0).build().parse("12:00:00.5Z"))));
+        assertEquals("constraint", kind(assertThrows(DateTimeParserException.class,
+                () -> EpochSeconds.parse("253402300800"))));
+        assertEquals("syntax", kind(assertThrows(DateTimeParserException.class, () -> EpochSeconds.parse("007"))));
         assertEquals("limit", kind(assertThrows(SpanParserException.class, () -> Periods.parse("P2147483648M"))));
         assertEquals("syntax", kind(assertThrows(SpanParserException.class, () -> Durations.parse("P1M"))));
         assertEquals("constraint", kind(assertThrows(SpanParserException.class,
@@ -197,6 +200,7 @@ class LimitTest {
             case DateConstraintException e -> "constraint";
             case TimeConstraintException e -> "constraint";
             case DateTimeConstraintException e -> "constraint";
+            case EpochSecondsConstraintException e -> "constraint";
             case DateTimeLimitException e -> "limit";
         };
     }

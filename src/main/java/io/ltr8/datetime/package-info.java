@@ -8,6 +8,8 @@
  * {@link io.ltr8.datetime.DateTimeParser}, {@link io.ltr8.datetime.DurationParser} and
  * {@link io.ltr8.datetime.PeriodParser} also judge the value against bounds, a grid of fractional seconds and a step,
  * and are built with the caller's functions for what a parse makes and how it answers a refusal.
+ * {@link io.ltr8.datetime.EpochSeconds} and {@link io.ltr8.datetime.EpochSecondsParser} read a count of seconds from
+ * the epoch to an {@link java.time.Instant}, a {@code long} or the count's text, and write it.
  *
  * <h2>Conformance to RFC 3339</h2>
  *
@@ -38,7 +40,8 @@
  * <h2>Refusals</h2>
  *
  * <p>Each family of reads has a sealed base its caller catches and switches over:
- * {@link io.ltr8.datetime.DateTimeParserException} over a date's, a time's and a date-time's refusals, and
+ * {@link io.ltr8.datetime.DateTimeParserException} over a date's, a time's, a date-time's and a count of seconds'
+ * refusals, and
  * {@link io.ltr8.datetime.SpanParserException} over a duration's and a period's. Each permits three kinds: syntax,
  * where the text must change; a constraint, an option the caller can move; and a limit, which no option moves.
  */

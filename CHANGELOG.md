@@ -3,6 +3,29 @@
 What each version of `ltr8-datetime` changed. Its `MAJOR.MINOR` is the project's, the same in every
 port; its patch is this port's own.
 
+## Unreleased
+
+- **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSeconds` and
+  `EpochSecondsParser` read `["-"] 1*DIGIT`, the seconds from 1970-01-01T00:00:00Z, leap seconds
+  not counted, and answer each count three ways: `parse` as an `Instant`, or what a parser's
+  `EpochSecondsValue` makes; `parseLong` as a `long`, which allocates nothing; and `parseText` as
+  the count's text, `-` and digits with no leading zero. Each has its `tryParse` and range forms,
+  and `isValid` stands beside them. A parser's options are `allowLeadingZeros`, off unless set;
+  `minLength` and `maxLength`, 64 unless set and 512 at most; and `min`, `exclusiveMin`, `max` and
+  `exclusiveMax`, which are the years 0000 to 9999 where no bound of a side is set, and may be set
+  to ±999,999,999,999,999 and no further. A text not of the form is refused for
+  `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
+  `EpochSecondsConstraintException`. `EpochSeconds.text` and `writeText` write a count, and
+  refuse an `Instant` with a fraction for the new `DateTimeTextException.Reason.FRACTION`.
+  `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count at the unknown offset.
+- **Two `switch`es with no `default` stop compiling.** `DateTimeParserException` permits a new
+  kind, `EpochSecondsConstraintException`, and `DateTimeTextException.Reason` has a new constant,
+  `FRACTION`. A caller's `switch` expression over either with no `default` fails to compile
+  against this version, for "does not cover all possible input values". A caller adds an arm for
+  `EpochSecondsConstraintException` and one for `FRACTION`, or a `default` arm. A caller compiled
+  against 1.0.0 runs against this version with the same answers, and meets a `MatchException` only
+  when it calls the new reads and writers.
+
 ## 1.0.0 - 2026-12-17
 
 The first release. It reads and writes the dates and times of RFC 3339, and the durations and

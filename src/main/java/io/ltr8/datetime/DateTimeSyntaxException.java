@@ -2,7 +2,8 @@ package io.ltr8.datetime;
 
 /**
  * Thrown when text is not a date, a time or a date-time of the form {@link Dates}, {@link Times} or
- * {@link DateTimes} reads, or names one no {@code java.time} value holds. {@link #reason()} and {@link #index()} say
+ * {@link DateTimes} reads, or names one no {@code java.time} value holds, or is not a count of seconds of the form
+ * {@link EpochSeconds} reads. {@link #reason()} and {@link #index()} say
  * what was wrong and where, and are the same in every port of this library; {@link #detail()} and the message are
  * for reading, and may change.
  * The message is {@link #detail()}, which holds nothing of the text: neither a character of it nor a field it
@@ -11,7 +12,9 @@ package io.ltr8.datetime;
  * <p><b>The order a text is judged in</b>, which decides the reason where text breaks two rules: first its form, from
  * the left, so that text out of form is refused for the first character out of place, or for ending early, or for
  * continuing after the form is complete, whatever its fields hold; then the length of the fraction, a limit
- * ({@link DateTimeLimitException}); then each field's range from the left, in the order the reasons are declared.
+ * ({@link DateTimeLimitException}); then each field's range from the left, in the order the reasons are declared. A
+ * count of seconds is refused for {@link Reason#DIGIT} alone, after its length and before its bounds
+ * ({@link EpochSecondsParser}).
  *
  * <p>An index counts from the start of the sequence given, so where a range of it was read the index is into the
  * caller's own buffer. Every character of the text before it is ASCII, so its offset into the text is the same
@@ -26,7 +29,11 @@ public final class DateTimeSyntaxException extends DateTimeParserException {
      */
     public enum Reason {
 
-        /** A character where a digit belongs that is not {@code 0} to {@code 9}; the index is that character. */
+        /**
+         * A character where a digit belongs that is not {@code 0} to {@code 9}; the index is that character. Of a
+         * count of seconds, where a digit belongs and the text ends, the index is its end; and where leading zeros
+         * are not allowed, it is the character after a {@code 0} that leads more, a digit among them.
+         */
         DIGIT,
 
         /**

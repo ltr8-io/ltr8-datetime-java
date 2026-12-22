@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
@@ -40,6 +41,8 @@ class LengthBoundTest {
         } catch (DurationConstraintException e) {
             return e.constraint().name();
         } catch (PeriodConstraintException e) {
+            return e.constraint().name();
+        } catch (EpochSecondsConstraintException e) {
             return e.constraint().name();
         }
     }
@@ -298,7 +301,15 @@ class LengthBoundTest {
         List<String[]> rows = readme.lines()
                 .dropWhile(line -> !line.startsWith("| What is read | Default `maxLength` | At most |")).skip(2)
                 .takeWhile(line -> line.startsWith("|")).map(row -> row.split("\\|")).toList();
-        assertEquals(2, rows.size());
+        assertEquals(3, rows.size());
+        int count = number(rows.get(2)[2]);
+        int countMost = number(rows.get(2)[3]);
+        EpochSecondsParser<Instant> zeros = EpochSeconds.parser().allowLeadingZeros(true).build();
+        assertTrue(zeros.isValid("0".repeat(count - 1) + "1"));
+        assertEquals("MAX_LENGTH", answer(0, () -> zeros.parse("0".repeat(count) + "1")));
+        assertTrue(EpochSeconds.parser().allowLeadingZeros(true).maxLength(countMost).build()
+                .isValid("0".repeat(countMost - 1) + "1"));
+        assertThrows(IllegalArgumentException.class, () -> EpochSeconds.parser().maxLength(countMost + 1).build());
         for (int i = 0; i < 2; i++) {
             int bound = number(rows.get(i)[2]);
             int most = number(rows.get(i)[3]);
