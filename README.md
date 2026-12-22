@@ -120,11 +120,13 @@ not the value. A refusal has no cause. A caller that wants to show its text quot
 
 ## A count of seconds from the epoch
 
-`EpochSeconds` reads a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted, as POSIX counts them:
-the text of [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-3.3.7)'s Date after its `@`, and of
-[RFC 7519](https://www.rfc-editor.org/rfc/rfc7519#section-2)'s NumericDate without a fraction. Its form is
+`EpochSeconds` reads a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted, as POSIX counts them,
+and a negative count as [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-3.3.7)'s Date does. Its form is
 `["-"] 1*DIGIT`: an optional `-` and one or more of `0` to `9`, with no `+`, no fraction, no exponent and no leading
-`0`. `-0` is 0. The digits are read by this library, as it reads every other digit.
+`0`. `-0` is 0. The digits are read by this library, as it reads every other digit. RFC 9651's Date after its `@`,
+and [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519#section-2)'s NumericDate without a fraction, are such counts
+under their own rules: no option here says "at most 15 digits", so a caller reading RFC 9651's Date allows leading
+zeros and checks the number of digits itself.
 
 It answers a count three ways, each with `parse`, `tryParse` and the range forms, and `isValid` beside them:
 
@@ -138,19 +140,20 @@ It answers a count three ways, each with `parse`, `tryParse` and the range forms
 Instant at = EpochSeconds.parse("1659578233");                          // 2022-08-04T01:57:13Z
 long seconds = EpochSeconds.parseLong("-0");                            // 0
 OptionalLong none = EpochSeconds.tryParseLong("1.5");                   // empty: DIGIT at index 1
-EpochSecondsParser<Instant> sf = EpochSeconds.parser().min(-999_999_999_999_999L)
-        .max(999_999_999_999_999L).build();                             // RFC 9651's whole range
-sf.parseText("999999999999999");                                        // "999999999999999"
+EpochSecondsParser<Instant> wide = EpochSeconds.parser().min(-999_999_999_999_999L)
+        .max(999_999_999_999_999L).build();                             // the widest bounds
+wide.parseText("999999999999999");                                      // "999999999999999"
 ```
 
 **The count is held to the years 0000 to 9999** of the other formats unless a bound is set: `min` is
 `-62167219200` and `max` `253402300799` where no bound of that side is set, so `253402300800` is refused for `MAX`.
 A parser's `min`, `exclusiveMin`, `max` and `exclusiveMax` are counts of seconds, each from `-999999999999999` to
-`999999999999999`, RFC 9651's fifteen digits, some 31.7 million years either side; a bound past them makes no parser.
-A text of more digits than any bound reaches is refused for its bound, whatever its digits, and never wraps.
+`999999999999999`, the range of an RFC 9651 Integer, some 31.7 million years either side; a bound past them, by its
+own figure, makes no parser. A text of more digits than any bound reaches is refused for its bound, whatever its
+digits, and never wraps.
 
-**Leading zeros** are refused unless `allowLeadingZeros(true)` is set. RFC 9651 refuses them, and a reader of
-another format may admit them. A count's text is held to `minLength` and `maxLength`, 64 code points unless set and
+**Leading zeros** are refused unless `allowLeadingZeros(true)` is set, which a reader of RFC 9651's Date, whose
+grammar admits them, sets. A count's text is held to `minLength` and `maxLength`, 64 code points unless set and
 512 at most, since leading zeros leave it of any length ([below](#the-bound-on-a-spans-length)).
 
 **Its refusals** are of the date-time family. A text not of the form is a `DateTimeSyntaxException` of the one reason
