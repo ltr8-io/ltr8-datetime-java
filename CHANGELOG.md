@@ -18,8 +18,13 @@ port; its patch is this port's own.
   `EpochSecondsConstraintException`. `EpochSeconds.text` and `writeText` write a count, and
   refuse an `Instant` with a fraction for the new `DateTimeTextException.Reason.FRACTION`.
   `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count at the unknown offset.
-- **`DateTimeParserException` permits a new kind**, `EpochSecondsConstraintException`, so a
-  `switch` over it with no `default` does not compile until it has an arm for it.
+- **Two `switch`es with no `default` stop compiling.** `DateTimeParserException` permits a new
+  kind, `EpochSecondsConstraintException`, and `DateTimeTextException.Reason` has a new constant,
+  `FRACTION`. A caller's `switch` expression over either with no `default` fails to compile
+  against this version, for "does not cover all possible input values". A caller adds an arm for
+  `EpochSecondsConstraintException` and one for `FRACTION`, or a `default` arm. A caller compiled
+  against 1.0.0 runs against this version with the same answers, and meets a `MatchException` only
+  when it calls the new reads and writers.
 
 ## 1.0.0 - 2026-12-17
 
