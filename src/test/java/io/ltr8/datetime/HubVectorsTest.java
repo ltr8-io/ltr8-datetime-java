@@ -205,7 +205,8 @@ class HubVectorsTest {
                 text(r, c, host, differences);
             }
         }
-        formatted(c, formatted(c), host, differences);
+        Formatted w = formatted(c);
+        formatted(c, w, host, differences);
         if (c.accepted() != null) {
             Map<String, Object> fields = fields(c.accepted());
             String writes = writeOctets(c.format(), fields, zReading(c));
@@ -219,15 +220,30 @@ class HubVectorsTest {
                 }
             }
             for (Reads r : readers.subList(0, 1)) {
-                r.violation().apply(host).ifPresent(broken -> differences.add(r.name() + ".violation answered "
-                        + broken));
+                String violation = verdict(() -> r.violation().apply(host).orElse(""));
+                String written = verdict(() -> {
+                    w.host().write(new StringBuilder(), host, fields);
+                    return "";
+                });
+                if (!violation.equals(written)) {
+                    differences.add(HubSuite.differs(r.name() + ".violation of the value read", written, violation));
+                }
             }
         } else if (c.refused().constraint() != null && !c.refused().constraint().endsWith("_length")) {
             Object read = standard(c.format()).host().whole(c.input());
             for (Reads r : readers.subList(0, 1)) {
-                Optional<String> broken = r.violation().apply(read);
-                if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
-                    differences.add(HubSuite.differs(r.name() + ".violation", c.refused().constraint(), broken));
+                String violation = verdict(() -> r.violation().apply(read).orElse(""));
+                String written = verdict(() -> {
+                    w.host().write(new StringBuilder(), read, Map.of());
+                    return "";
+                });
+                if (!violation.equals(written)) {
+                    differences.add(HubSuite.differs(r.name() + ".violation", written, violation));
+                }
+                // The text a write would make is the shortest, so a length it breaks comes before the bound.
+                if (!violation.endsWith("_LENGTH")
+                        && !violation.equals(c.refused().constraint().toUpperCase(Locale.ROOT))) {
+                    differences.add(HubSuite.differs(r.name() + ".violation", c.refused().constraint(), violation));
                 }
             }
         }
@@ -921,6 +937,30 @@ class HubVectorsTest {
     private static void length(Case c, String option, IntFunction<?> setter) {
         if (c.option(option) != null) {
             setter.apply(HubSuite.integer(c.option(option)));
+        }
+    }
+
+    /**
+     * What a write or a {@code violation} answers of a value: empty where it is written, the constraint it breaks, or
+     * the reason of the library's refusal of a value the form cannot spell.
+     */
+    private static String verdict(Supplier<String> answer) {
+        try {
+            return answer.get();
+        } catch (DateTimeTextException e) {
+            return "unwritable " + e.reason();
+        } catch (SpanTextException e) {
+            return "unwritable " + e.reason();
+        } catch (DateConstraintException e) {
+            return e.constraint().name();
+        } catch (TimeConstraintException e) {
+            return e.constraint().name();
+        } catch (DateTimeConstraintException e) {
+            return e.constraint().name();
+        } catch (DurationConstraintException e) {
+            return e.constraint().name();
+        } catch (PeriodConstraintException e) {
+            return e.constraint().name();
         }
     }
 

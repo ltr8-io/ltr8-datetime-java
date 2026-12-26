@@ -259,14 +259,29 @@ public final class PeriodFormat {
     }
 
     /**
-     * The first option {@code period} breaks, or empty where every one admits it. A length is of a text, so a value
-     * breaks neither {@code minLength} nor {@code maxLength}.
+     * What a write of {@code period} would be refused for: the first option it breaks, {@code minLength} and
+     * {@code maxLength} by the length of the text a write would make, or empty where it would be written. No text is
+     * made: the length is counted.
      *
-     * @throws IllegalArgumentException if it has days, which have no number of months to compare
+     * @throws SpanTextException for days, or months outside 32 bits, which the form cannot spell and no option names,
+     *         as the library's write refusal answers it
+     * @throws NullPointerException if {@code period} is null
      */
     public Optional<Constraint> violation(Period period) {
-        Options.checkNoDays("period", Objects.requireNonNull(period, "period"));
-        return Optional.ofNullable(judge(period.toTotalMonths()));
+        Objects.requireNonNull(period, "period");
+        if (period.getDays() != 0) {
+            throw WriteRefusal.throwing().unwritable(SpanTextException.Reason.DAYS);
+        }
+        long months = period.toTotalMonths();
+        if (months < Integer.MIN_VALUE || months > Integer.MAX_VALUE) {
+            throw WriteRefusal.throwing().unwritable(SpanTextException.Reason.MONTHS_RANGE);
+        }
+        return violation((int) months);
+    }
+
+    /** What a write of the period of {@code months} would be refused for, as {@link #violation(Period)} answers it. */
+    public Optional<Constraint> violation(int months) {
+        return Optional.ofNullable(broken(months));
     }
 
     /** The least length of a text, in code points; 0 unless it is set. */
@@ -354,17 +369,22 @@ public final class PeriodFormat {
 
     /** Refuses a period the options refuse. */
     private void check(int months) {
-        int length = SpanText.periodLength(months);
-        if (length < minLength) {
-            throw writeRefusal.constraint(this, Constraint.MIN_LENGTH);
-        }
-        if (length > maxLength) {
-            throw writeRefusal.constraint(this, Constraint.MAX_LENGTH);
-        }
-        Constraint broken = judge(months);
+        Constraint broken = broken(months);
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
+    }
+
+    /** The option the months break, or null where every one admits them. */
+    private Constraint broken(int months) {
+        int length = SpanText.periodLength(months);
+        if (length < minLength) {
+            return Constraint.MIN_LENGTH;
+        }
+        if (length > maxLength) {
+            return Constraint.MAX_LENGTH;
+        }
+        return judge(months);
     }
 
     /**

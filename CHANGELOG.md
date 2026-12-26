@@ -14,7 +14,10 @@ port; its patch is this port's own.
   a `String`, appending what the same format reads back and refusing where it would refuse, and writes the parts into
   a `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. A time's and a date-time's
   builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset` spells an offset
-  of zero by. `STANDARD` of each is the format of no option.
+  of zero by. `STANDARD` of each is the format of no option. `violation`, of a value and of the parts, answers what
+  a write would be refused for: the option broken, a span's and a count's length by the text a write would make, or
+  empty; it throws, as the write refusal answers it, what is no constraint, a value the form cannot spell and a
+  count's digits past `maxDigits`.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

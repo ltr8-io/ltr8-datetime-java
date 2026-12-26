@@ -266,10 +266,31 @@ public final class TimeFormat {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
     }
 
-    /** The first option {@code time} breaks, or empty where every one admits it. */
+    /**
+     * What a write of {@code time} would be refused for: the first option it breaks, or empty where it would be
+     * written. No text is made.
+     *
+     * @throws DateTimeTextException for an offset with a seconds component, which the form cannot spell and no option
+     *         names, as the library's write refusal answers it
+     * @throws NullPointerException if {@code time} is null
+     */
     public Optional<Constraint> violation(OffsetTime time) {
         Objects.requireNonNull(time, "time");
-        return Optional.ofNullable(judge(time.getNano(), utcNanoOfDay(time)));
+        return Optional.ofNullable(broken(time.getHour(), time.getMinute(), time.getSecond(), time.getNano(),
+                time.getOffset().getTotalSeconds(), false, false, WriteRefusal.throwing()));
+    }
+
+    /**
+     * What a write of the parts would be refused for, as {@link #violation(OffsetTime)} answers it.
+     *
+     * @throws DateTimeTextException as {@link #violation(OffsetTime)} throws it
+     * @throws IllegalArgumentException if a field is outside what a read hands a value function, or
+     *         {@code unknownOffset} is set with an offset other than 0
+     */
+    public Optional<Constraint> violation(int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset) {
+        return Optional.ofNullable(broken(hour, minute, second, nano, offsetSeconds, unknownOffset, true,
+                WriteRefusal.throwing()));
     }
 
     public Optional<OffsetTime> min() {
@@ -401,20 +422,29 @@ public final class TimeFormat {
     /** Refuses a time the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
     private void check(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
             boolean fields) {
+        Constraint broken = broken(hour, minute, second, nano, offsetSeconds, unknownOffset, fields, writeRefusal);
+        if (broken != null) {
+            throw writeRefusal.constraint(this, broken);
+        }
+    }
+
+    /**
+     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
+     * form cannot spell, and as an {@link IllegalArgumentException} a part no read hands a value function.
+     */
+    private Constraint broken(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
+            boolean fields, WriteRefusal refusal) {
         if (fields) {
             checkTime(hour, minute, second, nano, offsetSeconds);
         }
         if (offsetSeconds % 60 != 0) {
-            throw writeRefusal.unwritable(DateTimeTextException.Reason.OFFSET_SECONDS);
+            throw refusal.unwritable(DateTimeTextException.Reason.OFFSET_SECONDS);
         }
         if (unknownOffset && offsetSeconds != 0) {
             throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
                     + ", where the unknown offset is 0");
         }
-        Constraint broken = judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
-        if (broken != null) {
-            throw writeRefusal.constraint(this, broken);
-        }
+        return judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
     }
 
     /** The fields of a time a read gives, and no other, but an offset's seconds, which the form cannot spell. */

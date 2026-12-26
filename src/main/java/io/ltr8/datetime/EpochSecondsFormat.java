@@ -295,11 +295,32 @@ public final class EpochSecondsFormat {
     }
 
     /**
-     * The first bound {@code seconds} breaks, or empty where both admit it. A length and the digits are of a text, so
-     * a count breaks neither.
+     * What a write of the count of {@code seconds} would be refused for: the first option it breaks, {@code minLength}
+     * and {@code maxLength} by the length of the text a write would make and then the bounds, or empty where it would
+     * be written. No text is made but where {@code maxDigits} refuses it.
+     *
+     * @throws DateTimeSyntaxException for {@link DateTimeSyntaxException.Reason#DIGIT} where the count has more digits
+     *         than {@code maxDigits}, which is no constraint, at the index of the first digit past it in the text a
+     *         write would make, as the library's write refusal answers it
      */
     public Optional<Constraint> violation(long seconds) {
-        return Optional.ofNullable(judge(seconds));
+        return Optional.ofNullable(broken(seconds, WriteRefusal.throwing()));
+    }
+
+    /**
+     * What a write of {@code instant}'s count would be refused for, as {@link #violation(long)} answers it.
+     *
+     * @throws DateTimeTextException for an instant with a fraction of a second, which the form cannot spell and no
+     *         option names, as the library's write refusal answers it
+     * @throws DateTimeSyntaxException as {@link #violation(long)} throws it
+     * @throws NullPointerException if {@code instant} is null
+     */
+    public Optional<Constraint> violation(Instant instant) {
+        Objects.requireNonNull(instant, "instant");
+        if (instant.getNano() != 0) {
+            throw WriteRefusal.throwing().unwritable(DateTimeTextException.Reason.FRACTION);
+        }
+        return violation(instant.getEpochSecond());
     }
 
     /** Whether a count's text may be led by zeros; false unless it is set. */
@@ -373,21 +394,29 @@ public final class EpochSecondsFormat {
 
     /** Refuses a count the options refuse: its length, its digits or its bounds. */
     private void check(long seconds) {
-        int length = EpochSecondsGrammar.length(seconds);
-        if (length < minLength) {
-            throw writeRefusal.constraint(this, Constraint.MIN_LENGTH);
-        }
-        if (length > maxLength) {
-            throw writeRefusal.constraint(this, Constraint.MAX_LENGTH);
-        }
-        int sign = seconds < 0 ? 1 : 0;
-        if (length - sign > maxDigits) {
-            throw writeRefusal.syntax(EpochSecondsGrammar.text(seconds), Reason.DIGIT, sign + maxDigits);
-        }
-        Constraint broken = judge(seconds);
+        Constraint broken = broken(seconds, writeRefusal);
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
+    }
+
+    /**
+     * The option the count breaks, or null where every one admits it, refusing through {@code refusal} a count of
+     * more digits than {@code maxDigits}, which is no constraint.
+     */
+    private Constraint broken(long seconds, WriteRefusal refusal) {
+        int length = EpochSecondsGrammar.length(seconds);
+        if (length < minLength) {
+            return Constraint.MIN_LENGTH;
+        }
+        if (length > maxLength) {
+            return Constraint.MAX_LENGTH;
+        }
+        int sign = seconds < 0 ? 1 : 0;
+        if (length - sign > maxDigits) {
+            throw refusal.syntax(EpochSecondsGrammar.text(seconds), Reason.DIGIT, sign + maxDigits);
+        }
+        return judge(seconds);
     }
 
     /**

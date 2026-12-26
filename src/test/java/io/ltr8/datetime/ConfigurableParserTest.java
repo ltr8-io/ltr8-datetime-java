@@ -175,8 +175,12 @@ class ConfigurableParserTest {
         DateTimeFormat beforeYearZero =
                 DateTimeFormat.builder().exclusiveMax(dateTime("0000-01-01T00:00:00Z")).build();
         assertEquals(dateTime("0000-01-01T00:00:00+20:00"), beforeYearZero.readOffsetDateTime("0000-01-01T00:00:00+20:00"));
-        assertDateTime(beforeYearZero, "9999-12-31T23:00:00-20:00",
-                DateTimeConstraintException.Constraint.EXCLUSIVE_MAX);
+        String pastYear9999 = "9999-12-31T23:00:00-20:00";
+        assertEquals(DateTimeConstraintException.Constraint.EXCLUSIVE_MAX, assertThrows(
+                DateTimeConstraintException.class, () -> beforeYearZero.readOffsetDateTime(pastYear9999)).constraint());
+        // Its value at UTC is of the year 10000, which a write cannot spell, and violation answers what a write would.
+        assertEquals(DateTimeTextException.Reason.YEAR, assertThrows(DateTimeTextException.class,
+                () -> beforeYearZero.violation(dateTime(pastYear9999))).reason());
     }
 
     /** {@code fractionDigits} judges the value and not the digits written. */

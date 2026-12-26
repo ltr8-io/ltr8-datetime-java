@@ -540,16 +540,20 @@ final class HubEpochSeconds {
     /**
      * An accepted count written by the case's format, as a count and as an instant: the case's {@code written}, or,
      * where that text is outside the case's lengths, as a text led by zeros may be, refused for the length it breaks,
-     * since a format writes only what its read reads.
+     * since a format writes only what its read reads; and the format's {@code violation} of the count, which answers
+     * the same length, or empty where the count is written.
      */
     private static void formatWrites(Case c, Questions q, EpochSecondsFormat f, long seconds) {
-        int length = c.written().length();
         Object min = c.option("min_length");
         Object max = c.option("max_length");
-        String broken = min != null && length < HubSuite.integer(min) ? "MIN_LENGTH"
-                : length > (max != null ? HubSuite.integer(max) : MAX_LENGTH) ? "MAX_LENGTH" : null;
+        String broken = lengthBroken(c, c.written());
         Object expected = broken == null ? c.written() : new Refusal(null, broken.equals("MIN_LENGTH")
                 ? HubSuite.integer(min) : max != null ? HubSuite.integer(max) : MAX_LENGTH, broken, false);
+        q.ask("violation");
+        Optional<String> violation = f.violation(seconds).map(Enum::name);
+        if (!violation.equals(Optional.ofNullable(broken))) {
+            q.differences.add(HubSuite.differs("format.violation", broken, violation));
+        }
         q.ask("written");
         Object count = raising(() -> written(f, seconds));
         if (!expected.equals(count)) {
@@ -566,11 +570,18 @@ final class HubEpochSeconds {
         }
     }
 
-    /** An accepted count: no constraint broken, its date-time where the case states one, and its text written. */
+    /** The length the case's options refuse {@code text} for, or null where they admit it. */
+    private static String lengthBroken(Case c, String text) {
+        int length = text.length();
+        Object min = c.option("min_length");
+        Object max = c.option("max_length");
+        return min != null && length < HubSuite.integer(min) ? "MIN_LENGTH"
+                : length > (max != null ? HubSuite.integer(max) : MAX_LENGTH) ? "MAX_LENGTH" : null;
+    }
+
+    /** An accepted count: its date-time where the case states one, and its text written. */
     private static void accepted(Case c, Questions q, EpochSecondsFormat p, long seconds) {
         Map<String, Object> accepted = fields(c.accepted());
-        q.ask("violation");
-        p.violation(seconds).ifPresent(broken -> q.differences.add("format.violation answered " + broken));
         if (accepted.get("date_time") instanceof String dateTime) {
             q.ask("date_time");
             String converted = Written.dateTime(EpochSeconds.dateTime(seconds), ZeroOffset.UNKNOWN);
@@ -609,7 +620,13 @@ final class HubEpochSeconds {
         }
         q.ask("violation");
         Optional<String> broken = p.violation(read.getAsLong()).map(Enum::name);
-        if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
+        // The text a write would make is the shortest, so a length it breaks comes before the bound.
+        if (broken.filter(b -> b.endsWith("_LENGTH")).isPresent()
+                && !broken.equals(Optional.ofNullable(lengthBroken(c, EpochSeconds.text(read.getAsLong()))))) {
+            q.differences.add(HubSuite.differs("format.violation(" + read.getAsLong() + ")", "its text's length",
+                    broken));
+        } else if (broken.filter(b -> b.endsWith("_LENGTH")).isEmpty()
+                && !broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
             q.differences.add(HubSuite.differs("format.violation(" + read.getAsLong() + ")", c.refused().constraint(),
                     broken));
         }

@@ -298,12 +298,26 @@ class LengthBoundTest {
                         .getMessage());
     }
 
-    /** No value's text is past the default, and a length is no option a value breaks. */
+    /**
+     * No value's text is past the default, and a value's {@code violation} judges the length of the text a write of it
+     * would make, as the write does.
+     */
     @Test
-    void aValueIsWrittenWhateverABoundSays() {
+    void aValuesViolationIsOfTheLengthOfTheTextAWriteWouldMake() {
         DurationFormat durations = DurationFormat.builder().maxLength(1).build();
-        assertEquals(Optional.empty(), durations.violation(SpanText.LONGEST));
-        assertEquals(Optional.empty(), PeriodFormat.builder().maxLength(1).build().violation(Periods.of(18)));
+        assertEquals(Optional.of(DurationConstraintException.Constraint.MAX_LENGTH),
+                durations.violation(SpanText.LONGEST));
+        assertEquals(Optional.of(DurationConstraintException.Constraint.MIN_LENGTH),
+                DurationFormat.builder().minLength(5).build().violation(Duration.ofSeconds(1)));
+        assertEquals(Optional.empty(), DurationFormat.builder().minLength(4).build().violation(1, 0));
+        assertEquals(Optional.of(PeriodConstraintException.Constraint.MAX_LENGTH),
+                PeriodFormat.builder().maxLength(4).build().violation(Periods.of(18)));
+        assertEquals(Optional.empty(), PeriodFormat.builder().maxLength(5).build().violation(18));
+        assertEquals(Optional.empty(), DurationFormat.STANDARD.violation(SpanText.LONGEST.negated()));
+        assertEquals(Optional.empty(), PeriodFormat.STANDARD.violation(Integer.MIN_VALUE));
+        DurationFormat five = DurationFormat.builder().minLength(5).build();
+        assertEquals(Optional.of(DurationConstraintException.Constraint.MIN_LENGTH),
+                five.violation(five.readDuration("PT05S")));
         assertTrue(Written.duration(SpanText.LONGEST.negated()).length() <= 64);
         assertTrue(Written.period(Periods.of(Integer.MIN_VALUE)).length() <= 64);
     }

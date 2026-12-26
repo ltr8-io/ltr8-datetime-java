@@ -732,4 +732,99 @@ class FormatTest {
         assertThrows(type, () -> write.write(destination, 0));
         assertArrayEquals(new byte[64], destination);
     }
+
+    /**
+     * A {@code violation}, of a value and of parts, answers what a write of the same would be refused for: the option
+     * it breaks, a length of the text it would make among them, or empty where it is written; and what the form
+     * cannot spell, or a count's digits past {@code maxDigits}, it throws as the library's write refusal does.
+     */
+    @Test
+    void aViolationAnswersWhatAWriteWouldBeRefusedFor() {
+        DateFormat date = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build();
+        TimeFormat time = TimeFormat.builder().fractionDigits(3).build();
+        DateTimeFormat dateTime = DateTimeFormat.builder().max(OffsetDateTime.parse("2030-01-01T00:00:00Z")).build();
+        DurationFormat duration = DurationFormat.builder().minLength(5).max(Duration.ofHours(1)).build();
+        PeriodFormat period = PeriodFormat.builder().maxLength(4).multipleOf(Period.ofMonths(3)).build();
+        EpochSecondsFormat count = EpochSecondsFormat.builder().minLength(2).maxDigits(3).min(0).build();
+        StringBuilder sink = new StringBuilder();
+        for (LocalDate d : List.of(LocalDate.of(1999, 12, 31), LocalDate.of(2026, 1, 31), LocalDate.of(10_000, 1, 1))) {
+            agree(() -> date.violation(d), () -> date.write(sink, d));
+            agree(() -> date.violation(d.getYear(), d.getMonthValue(), d.getDayOfMonth()),
+                    () -> date.write(sink, d.getYear(), d.getMonthValue(), d.getDayOfMonth()));
+        }
+        for (OffsetTime t : List.of(OffsetTime.parse("10:15:30.25Z"), OffsetTime.parse("10:15:30.2501Z"),
+                OffsetTime.parse("10:15:30+05:30:15"))) {
+            agree(() -> time.violation(t), () -> time.write(sink, t));
+            int offset = t.getOffset().getTotalSeconds();
+            agree(() -> time.violation(t.getHour(), t.getMinute(), t.getSecond(), t.getNano(), offset, false),
+                    () -> time.write(sink, t.getHour(), t.getMinute(), t.getSecond(), t.getNano(), offset, false));
+        }
+        for (OffsetDateTime dt : List.of(OffsetDateTime.parse("2029-12-31T23:59:59Z"),
+                OffsetDateTime.parse("2030-01-01T00:00:01Z"), OffsetDateTime.parse("+10000-01-01T00:00:00Z"))) {
+            agree(() -> dateTime.violation(dt), () -> dateTime.write(sink, dt));
+            agree(() -> dateTime.violation(dt.getYear(), dt.getMonthValue(), dt.getDayOfMonth(), dt.getHour(),
+                    dt.getMinute(), dt.getSecond(), dt.getNano(), 0, false), () -> dateTime.write(sink, dt.getYear(),
+                    dt.getMonthValue(), dt.getDayOfMonth(), dt.getHour(), dt.getMinute(), dt.getSecond(), dt.getNano(),
+                    0, false));
+        }
+        for (Duration d : List.of(Duration.ofSeconds(1), Duration.ofMinutes(30), Duration.ofHours(2),
+                Duration.ofSeconds(Long.MAX_VALUE))) {
+            agree(() -> duration.violation(d), () -> duration.write(sink, d));
+            agree(() -> duration.violation(d.getSeconds(), d.getNano()),
+                    () -> duration.write(sink, d.getSeconds(), d.getNano()));
+        }
+        for (Period p : List.of(Period.ofMonths(3), Period.ofMonths(4), Period.ofMonths(18), Period.ofDays(1),
+                Period.ofYears(Integer.MAX_VALUE))) {
+            agree(() -> period.violation(p), () -> period.write(sink, p));
+        }
+        for (int months : new int[] {3, 4, 18}) {
+            agree(() -> period.violation(months), () -> period.write(sink, months));
+        }
+        for (long seconds : new long[] {7, 12, -12, 999, 1000}) {
+            agree(() -> count.violation(seconds), () -> count.write(sink, seconds));
+            agree(() -> count.violation(Instant.ofEpochSecond(seconds)),
+                    () -> count.write(sink, Instant.ofEpochSecond(seconds)));
+        }
+        Instant fraction = Instant.ofEpochSecond(12, 1);
+        agree(() -> count.violation(fraction), () -> count.write(sink, fraction));
+        assertThrows(IllegalArgumentException.class, () -> date.violation(2026, 13, 1));
+        assertThrows(IllegalArgumentException.class, () -> time.violation(24, 0, 0, 0, 0, false));
+        assertThrows(IllegalArgumentException.class, () -> duration.violation(0, -1));
+    }
+
+    private interface Violation {
+        Optional<? extends Enum<?>> violation();
+    }
+
+    /** A violation and a write answer alike: empty and written, the constraint broken, or the same refusal thrown. */
+    private static void agree(Violation violation, Executable write) {
+        String violated;
+        try {
+            violated = violation.violation().map(Enum::name).orElse("written");
+        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException e) {
+            violated = e.getClass().getSimpleName() + " " + e.getMessage();
+        }
+        String written;
+        try {
+            write.execute();
+            written = "written";
+        } catch (DateConstraintException e) {
+            written = e.constraint().name();
+        } catch (TimeConstraintException e) {
+            written = e.constraint().name();
+        } catch (DateTimeConstraintException e) {
+            written = e.constraint().name();
+        } catch (DurationConstraintException e) {
+            written = e.constraint().name();
+        } catch (PeriodConstraintException e) {
+            written = e.constraint().name();
+        } catch (EpochSecondsConstraintException e) {
+            written = e.constraint().name();
+        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException e) {
+            written = e.getClass().getSimpleName() + " " + e.getMessage();
+        } catch (Throwable e) {
+            throw new AssertionError(e);
+        }
+        assertEquals(written, violated);
+    }
 }

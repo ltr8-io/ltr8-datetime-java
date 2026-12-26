@@ -219,10 +219,29 @@ public final class DateFormat {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
     }
 
-    /** The first option {@code date} breaks, or empty where every one admits it. */
+    /**
+     * What a write of {@code date} would be refused for: the first option it breaks, or empty where it would be
+     * written. No text is made.
+     *
+     * @throws DateTimeTextException for a year outside {@code 0000} to {@code 9999}, which the form cannot spell and
+     *         no option names, as the library's write refusal answers it
+     * @throws NullPointerException if {@code date} is null
+     */
     public Optional<Constraint> violation(LocalDate date) {
         Objects.requireNonNull(date, "date");
-        return Optional.ofNullable(judge(key(date)));
+        return Optional.ofNullable(broken(date.getYear(), date.getMonthValue(), date.getDayOfMonth(), false,
+                WriteRefusal.throwing()));
+    }
+
+    /**
+     * What a write of the parts would be refused for, as {@link #violation(LocalDate)} answers it.
+     *
+     * @throws DateTimeTextException as {@link #violation(LocalDate)} throws it
+     * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
+     *         month, which no read hands a value function
+     */
+    public Optional<Constraint> violation(int year, int month, int day) {
+        return Optional.ofNullable(broken(year, month, day, true, WriteRefusal.throwing()));
     }
 
     public Optional<LocalDate> min() {
@@ -311,17 +330,25 @@ public final class DateFormat {
 
     /** Refuses a date the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
     private void check(int year, int month, int day, boolean fields) {
+        Constraint broken = broken(year, month, day, fields, writeRefusal);
+        if (broken != null) {
+            throw writeRefusal.constraint(this, broken);
+        }
+    }
+
+    /**
+     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
+     * form cannot spell, and as an {@link IllegalArgumentException} a part no read hands a value function.
+     */
+    private Constraint broken(int year, int month, int day, boolean fields, WriteRefusal refusal) {
         if (year < 0 || year > Formats.LARGEST_YEAR) {
-            throw writeRefusal.unwritable(DateTimeTextException.Reason.YEAR);
+            throw refusal.unwritable(DateTimeTextException.Reason.YEAR);
         }
         if (fields) {
             DateTimeText.checkField("month", month, 1, 12);
             DateTimeText.checkField("day", day, 1, DateTimeGrammar.lengthOfMonth(year, month));
         }
-        Constraint broken = judge(key(year, month, day));
-        if (broken != null) {
-            throw writeRefusal.constraint(this, broken);
-        }
+        return judge(key(year, month, day));
     }
 
     /**

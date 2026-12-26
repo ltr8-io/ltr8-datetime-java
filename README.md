@@ -465,6 +465,13 @@ an hour of 24, is the caller's error and an `IllegalArgumentException`.
 | a `String` the read refuses | the read's reason and index, constraint or limit |
 | a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException` or `SpanTextException`, by `writeRefusal.unwritable` |
 
+**`violation` answers what a write would be refused for**, of a value or of the parts, without making the text: the
+option it breaks, `minLength` and `maxLength` by the length of the text the write would make, or empty where it would be
+written. A refusal that is no option's constraint it cannot answer as a `Constraint`, so it throws it, as the library's
+write refusal answers it: a `…TextException` for a value the form cannot spell, and of a count a
+`DateTimeSyntaxException` for a digit past `maxDigits`. A value read is judged as the write of it: `PT05S` reads under
+`minLength(5)`, and the `violation` of the value read is `MIN_LENGTH`, since a write makes `PT5S`.
+
 ### From 1.0.0's helpers
 
 The static helpers' reads and writes are gone, since each was a call on a format's `STANDARD`. `Dates` and

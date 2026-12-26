@@ -117,6 +117,11 @@ class SpanConstraintEquivalenceTest {
                     assertThrows(IllegalArgumentException.class, () -> format.violation(value), value::toString);
                     continue;
                 }
+                if (value.toTotalMonths() != (int) value.toTotalMonths()) {
+                    assertEquals(SpanTextException.Reason.MONTHS_RANGE, assertThrows(SpanTextException.class,
+                            () -> format.violation(value), value::toString).reason());
+                    continue;
+                }
                 assertEquals(RegexSpanReads.judge(value, min, exclusiveMin, max, exclusiveMax, multipleOf)
                         .map(Enum::name), format.violation(value).map(Enum::name), () -> options + " " + value);
             }

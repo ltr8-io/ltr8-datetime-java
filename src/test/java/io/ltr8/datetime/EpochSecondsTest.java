@@ -319,12 +319,31 @@ class EpochSecondsTest {
         assertRefusedAsData(format, expected, from, r -> r.readValue(buffer, from, to, s -> s));
         assertRefusedAsData(format, expected, 0, r -> r.readValue(text, s -> s));
         if (expected.accepted()) {
-            assertEquals(Optional.empty(), format.violation(expected.count().longValueExact()), text);
+            long count = expected.count().longValueExact();
+            assertEquals(written(format, count), format.violation(count), text);
         } else if (expected.constraint() != null && expected.bound() == -1
                 && expected.count() == null && fitsLong(text)) {
-            assertEquals(Optional.of(expected.constraint()), format.violation(Long.parseLong(text)), text);
+            long count = Long.parseLong(text);
+            Optional<Constraint> written = written(format, count);
+            assertEquals(written, format.violation(count), text);
+            if (written.filter(c -> c == Constraint.MIN_LENGTH || c == Constraint.MAX_LENGTH).isEmpty()) {
+                assertEquals(Optional.of(expected.constraint()), written, text);
+            }
         }
         return ASKED_OF_EACH;
+    }
+
+    /**
+     * What a write of the count is refused for, empty where it is written: the length of the text it would make, and
+     * then the bounds, which a {@code violation} answers alike.
+     */
+    private static Optional<Constraint> written(EpochSecondsFormat format, long seconds) {
+        try {
+            format.write(new StringBuilder(), seconds);
+            return Optional.empty();
+        } catch (EpochSecondsConstraintException e) {
+            return Optional.of(e.constraint());
+        }
     }
 
     private static boolean fitsLong(String text) {
@@ -548,7 +567,9 @@ class EpochSecondsTest {
         EpochSecondsFormat two = EpochSecondsFormat.builder().maxDigits(2).max(5).build();
         assertDigit(2, () -> two.readInstant("123"));
         assertConstraint(Constraint.MAX, () -> two.readInstant("12"));
-        assertEquals(Optional.of(Constraint.MAX), two.violation(123));
+        assertDigit(2, () -> two.violation(123));
+        assertDigit(3, () -> two.violation(-123));
+        assertEquals(Optional.of(Constraint.MAX), two.violation(12));
         assertConstraint(Constraint.MAX_LENGTH, 64, () -> two.readInstant("1".repeat(65)));
         assertDigit(1, () -> two.readInstant("1x3"));
         // A leading zero's refusal is at the first place the bound reaches, so the two are one answer under 1.

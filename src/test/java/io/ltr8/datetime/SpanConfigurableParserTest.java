@@ -95,7 +95,7 @@ class SpanConfigurableParserTest {
         assertEquals(Period.of(-1, -6, 0), quarters.readPeriod("-P18M"));
         assertPeriod(quarters, "P1Y1M", PeriodConstraintException.Constraint.MULTIPLE_OF);
         assertEquals(Optional.of(PeriodConstraintException.Constraint.MIN), atLeastAYear.violation(Period.ofMonths(11)));
-        refused("period P1Y40D has days, where a period is a number of months",
+        refused("the value has no text of the form: it has days, where the form's period is a number of months",
                 () -> atLeastAYear.violation(Period.of(1, 0, 40)));
     }
 

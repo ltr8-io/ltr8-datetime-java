@@ -271,14 +271,28 @@ public final class DurationFormat {
     }
 
     /**
-     * The first option {@code duration} breaks, or empty where every one admits it. A length is of a text, so a value
-     * breaks neither {@code minLength} nor {@code maxLength}.
+     * What a write of {@code duration} would be refused for: the first option it breaks, {@code minLength} and
+     * {@code maxLength} by the length of the text a write would make, or empty where it would be written. No text is
+     * made: the length is counted.
      *
-     * @throws IllegalArgumentException if its magnitude is past 2<sup>63</sup> - 1 nanoseconds, which no text reads to
+     * @throws SpanTextException for a magnitude past 2<sup>63</sup> - 1 nanoseconds, which the form cannot spell and no
+     *         option names, as the library's write refusal answers it
+     * @throws NullPointerException if {@code duration} is null
      */
     public Optional<Constraint> violation(Duration duration) {
-        Options.checkMagnitude("duration", Objects.requireNonNull(duration, "duration"));
-        return Optional.ofNullable(judge(duration.toNanos()));
+        Objects.requireNonNull(duration, "duration");
+        return Optional.ofNullable(broken(duration.getSeconds(), duration.getNano(), false, WriteRefusal.throwing()));
+    }
+
+    /**
+     * What a write of the parts would be refused for, as {@link #violation(Duration)} answers it.
+     *
+     * @throws SpanTextException as {@link #violation(Duration)} throws it
+     * @throws IllegalArgumentException if {@code nano} is outside {@code 0} to {@code 999999999}, which no read hands a
+     *         value function
+     */
+    public Optional<Constraint> violation(long seconds, int nano) {
+        return Optional.ofNullable(broken(seconds, nano, true, WriteRefusal.throwing()));
     }
 
     /** The least length of a text, in code points; 0 unless it is set. */
@@ -382,24 +396,32 @@ public final class DurationFormat {
 
     /** Refuses a duration the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
     private void check(long seconds, int nano, boolean fields) {
+        Constraint broken = broken(seconds, nano, fields, writeRefusal);
+        if (broken != null) {
+            throw writeRefusal.constraint(this, broken);
+        }
+    }
+
+    /**
+     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
+     * form cannot spell, and as an {@link IllegalArgumentException} a part no read hands a value function.
+     */
+    private Constraint broken(long seconds, int nano, boolean fields, WriteRefusal refusal) {
         if (fields) {
             DateTimeText.checkField("nano", nano, 0, NANOS_PER_SECOND - 1);
         }
         if (!SpanText.withinMagnitude(seconds, nano)) {
-            throw writeRefusal.unwritable(SpanTextException.Reason.MAGNITUDE);
+            throw refusal.unwritable(SpanTextException.Reason.MAGNITUDE);
         }
         int length = SpanText.durationLength(seconds, nano);
         if (length < minLength) {
-            throw writeRefusal.constraint(this, Constraint.MIN_LENGTH);
+            return Constraint.MIN_LENGTH;
         }
         if (length > maxLength) {
-            throw writeRefusal.constraint(this, Constraint.MAX_LENGTH);
+            return Constraint.MAX_LENGTH;
         }
         // The product may pass a long's range where the sum does not: it wraps, and the sum comes back exact.
-        Constraint broken = judge(seconds * NANOS_PER_SECOND + nano);
-        if (broken != null) {
-            throw writeRefusal.constraint(this, broken);
-        }
+        return judge(seconds * NANOS_PER_SECOND + nano);
     }
 
     /**

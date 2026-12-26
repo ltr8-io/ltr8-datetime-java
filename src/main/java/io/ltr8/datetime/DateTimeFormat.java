@@ -246,10 +246,32 @@ public final class DateTimeFormat {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
     }
 
-    /** The first option {@code dateTime} breaks, or empty where every one admits it. */
+    /**
+     * What a write of {@code dateTime} would be refused for: the first option it breaks, or empty where it would be
+     * written. No text is made.
+     *
+     * @throws DateTimeTextException for a year outside {@code 0000} to {@code 9999} or an offset with a seconds
+     *         component, which the form cannot spell and no option names, as the library's write refusal answers it
+     * @throws NullPointerException if {@code dateTime} is null
+     */
     public Optional<Constraint> violation(OffsetDateTime dateTime) {
         Objects.requireNonNull(dateTime, "dateTime");
-        return Optional.ofNullable(judge(dateTime.toEpochSecond(), dateTime.getNano()));
+        return Optional.ofNullable(broken(dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth(),
+                dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), dateTime.getNano(),
+                dateTime.getOffset().getTotalSeconds(), false, false, WriteRefusal.throwing()));
+    }
+
+    /**
+     * What a write of the parts would be refused for, as {@link #violation(OffsetDateTime)} answers it.
+     *
+     * @throws DateTimeTextException as {@link #violation(OffsetDateTime)} throws it
+     * @throws IllegalArgumentException if a field is outside what a read hands a value function, or
+     *         {@code unknownOffset} is set with an offset other than 0
+     */
+    public Optional<Constraint> violation(int year, int month, int day, int hour, int minute, int second, int nano,
+            int offsetSeconds, boolean unknownOffset) {
+        return Optional.ofNullable(broken(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
+                true, WriteRefusal.throwing()));
     }
 
     public Optional<OffsetDateTime> min() {
@@ -382,8 +404,21 @@ public final class DateTimeFormat {
     /** Refuses a date-time the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
     private void check(int year, int month, int day, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset, boolean fields) {
+        Constraint broken = broken(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, fields,
+                writeRefusal);
+        if (broken != null) {
+            throw writeRefusal.constraint(this, broken);
+        }
+    }
+
+    /**
+     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
+     * form cannot spell, and as an {@link IllegalArgumentException} a part no read hands a value function.
+     */
+    private Constraint broken(int year, int month, int day, int hour, int minute, int second, int nano,
+            int offsetSeconds, boolean unknownOffset, boolean fields, WriteRefusal refusal) {
         if (year < 0 || year > Formats.LARGEST_YEAR) {
-            throw writeRefusal.unwritable(DateTimeTextException.Reason.YEAR);
+            throw refusal.unwritable(DateTimeTextException.Reason.YEAR);
         }
         if (fields) {
             DateTimeText.checkField("month", month, 1, 12);
@@ -391,16 +426,13 @@ public final class DateTimeFormat {
             TimeFormat.checkTime(hour, minute, second, nano, offsetSeconds);
         }
         if (offsetSeconds % 60 != 0) {
-            throw writeRefusal.unwritable(DateTimeTextException.Reason.OFFSET_SECONDS);
+            throw refusal.unwritable(DateTimeTextException.Reason.OFFSET_SECONDS);
         }
         if (unknownOffset && offsetSeconds != 0) {
             throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
                     + ", where the unknown offset is 0");
         }
-        Constraint broken = judge(epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano);
-        if (broken != null) {
-            throw writeRefusal.constraint(this, broken);
-        }
+        return judge(epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano);
     }
 
     /**

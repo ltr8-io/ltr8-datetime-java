@@ -265,6 +265,9 @@ Each is easy to break silently; the test that holds it is named.
   A try read calls the value function and never the refusal, and answers a value function's null empty; `isValid` and
   `violation` call neither (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
   `isValidAndViolationCallNeitherFunction`, `aValueReturningNullIsNullToReadValueAndEmptyToTryReadValue`).
+- A format's `violation`, of a value and of the parts, answers what its write would be refused for, a length of the
+  text the write would make among it, and throws what is no constraint as the library's write refusal answers it
+  (`FormatTest.aViolationAnswersWhatAWriteWouldBeRefusedFor`; the suite's runners hold it of every value read).
 - A builder changed after it builds leaves the format as it was, and every field of a format is final
   (`CallerFunctionsTest.aBuilderChangedAfterItBuildsLeavesTheFormatAsItWas`, `aFormatIsImmutableByConstruction`).
   `STANDARD` is each format's first static, built while the class initialises. The static helpers keep only what no
