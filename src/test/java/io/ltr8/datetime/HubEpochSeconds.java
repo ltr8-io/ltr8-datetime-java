@@ -24,9 +24,10 @@ import java.util.function.Supplier;
  * The hub's cases of {@code epoch-seconds}, as its README, A count of seconds, states the reader. Each read is asked
  * for each of its three answers, the {@code Instant}, the {@code long} and the text, through the format the case's
  * options build, its {@code readValue} of a caller's value function under a caller's refusal, and, where the case sets
- * no option, the facade; whole and over a range of a {@code String}, a {@code StringBuilder}, a {@code CharBuffer} and
- * a {@code byte[]}. A refused case is refused alike by each. Each kind of question a case's answer calls for is
- * counted, and a case that leaves one unasked fails, so that a reader which asks nothing never passes.
+ * no option, the format's {@code STANDARD}; whole and over a range of a {@code String}, a {@code StringBuilder}, a
+ * {@code CharBuffer} and a {@code byte[]}. A refused case is refused alike by each. Each kind of question a case's
+ * answer calls for is counted, and a case that leaves one unasked fails, so that a reader which asks nothing never
+ * passes.
  */
 final class HubEpochSeconds {
 
@@ -132,7 +133,7 @@ final class HubEpochSeconds {
             }
         });
         if (c.options() == null) {
-            reads(c, q, e, "EpochSeconds", FACADE, null);
+            reads(c, q, e, "EpochSecondsFormat.STANDARD", STANDARD, null);
         }
         strings(c, q, f);
         if (c.accepted() != null) {
@@ -188,7 +189,7 @@ final class HubEpochSeconds {
     private record Expected(Case c, Instant instant, Long seconds, String text) {
     }
 
-    /** The reads of a format or of the facade, each answering its value or, by {@link #raising}, a refusal. */
+    /** The reads of a format or of {@code STANDARD}, each answering its value or, by {@link #raising}, a refusal. */
     private interface Reads {
         Object instant(CharSequence text, int from, int to, boolean whole);
 
@@ -309,49 +310,54 @@ final class HubEpochSeconds {
         }
     };
 
-    private static final Reads FACADE = new Reads() {
+    private static final Reads STANDARD = new Reads() {
         public Object instant(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? EpochSeconds.parse(t) : EpochSeconds.parse(t, f, e));
+            return raising(() -> w ? EpochSecondsFormat.STANDARD.readInstant(t)
+                    : EpochSecondsFormat.STANDARD.readInstant(t, f, e));
         }
 
         public Object seconds(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? EpochSeconds.parseLong(t) : EpochSeconds.parseLong(t, f, e));
+            return raising(() -> w ? EpochSecondsFormat.STANDARD.readLong(t) : EpochSecondsFormat.STANDARD.readLong(
+                    t, f, e));
         }
 
         public Object text(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? EpochSeconds.parseText(t) : EpochSeconds.parseText(t, f, e));
+            return raising(() -> w ? EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(t)) : EpochSeconds.text(
+                    EpochSecondsFormat.STANDARD.readLong(t, f, e)));
         }
 
         public Object instant(byte[] t, int f, int e) {
-            return raising(() -> EpochSeconds.parse(t, f, e));
+            return raising(() -> EpochSecondsFormat.STANDARD.readInstant(t, f, e));
         }
 
         public Object seconds(byte[] t, int f, int e) {
-            return raising(() -> EpochSeconds.parseLong(t, f, e));
+            return raising(() -> EpochSecondsFormat.STANDARD.readLong(t, f, e));
         }
 
         public Object text(byte[] t, int f, int e) {
-            return raising(() -> EpochSeconds.parseText(t, f, e));
+            return raising(() -> EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(t, f, e)));
         }
 
         public Optional<Instant> tryInstant(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.tryParse(t) : EpochSeconds.tryParse(t, f, e);
+            return w ? EpochSecondsFormat.STANDARD.tryReadInstant(t) : EpochSecondsFormat.STANDARD.tryReadInstant(
+                    t, f, e);
         }
 
         public OptionalLong trySeconds(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.tryParseLong(t) : EpochSeconds.tryParseLong(t, f, e);
+            return w ? EpochSecondsFormat.STANDARD.tryReadLong(t) : EpochSecondsFormat.STANDARD.tryReadLong(t, f, e);
         }
 
         public Optional<String> tryText(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.tryParseText(t) : EpochSeconds.tryParseText(t, f, e);
+            return w ? Written.text(EpochSecondsFormat.STANDARD.tryReadLong(t)) : Written.text(
+                    EpochSecondsFormat.STANDARD.tryReadLong(t, f, e));
         }
 
         public boolean isValid(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.isValid(t) : EpochSeconds.isValid(t, f, e);
+            return w ? EpochSecondsFormat.STANDARD.isValid(t) : EpochSecondsFormat.STANDARD.isValid(t, f, e);
         }
 
         public boolean isValid(byte[] t, int f, int e) {
-            return EpochSeconds.isValid(t, f, e);
+            return EpochSecondsFormat.STANDARD.isValid(t, f, e);
         }
     };
 
@@ -567,7 +573,7 @@ final class HubEpochSeconds {
         p.violation(seconds).ifPresent(broken -> q.differences.add("format.violation answered " + broken));
         if (accepted.get("date_time") instanceof String dateTime) {
             q.ask("date_time");
-            String converted = DateTimes.text(EpochSeconds.dateTime(seconds), ZeroOffset.UNKNOWN);
+            String converted = Written.dateTime(EpochSeconds.dateTime(seconds), ZeroOffset.UNKNOWN);
             if (!converted.equals(dateTime)) {
                 q.differences.add(HubSuite.differs("dateTime, as DateTimes.text writes it", dateTime, converted));
             }

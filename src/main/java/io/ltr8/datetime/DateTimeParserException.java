@@ -1,9 +1,9 @@
 package io.ltr8.datetime;
 
 /**
- * Every refusal of a text by a read of {@link Dates}, {@link Times}, {@link DateTimes} and {@link EpochSeconds} and
- * their formats, and of a value by a format's write, of one of three kinds, each asking its receiver for a different
- * remedy:
+ * Every refusal of a text by a read of {@link DateFormat}, {@link TimeFormat}, {@link DateTimeFormat} and
+ * {@link EpochSecondsFormat}, and of a value by their writes, of one of three kinds, each asking its receiver for a
+ * different remedy:
  * <ul>
  * <li>{@link DateTimeSyntaxException}: the text is not of the form, or a field is out of its range, and the text
  * must change;</li>

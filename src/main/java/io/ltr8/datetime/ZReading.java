@@ -6,9 +6,8 @@ package io.ltr8.datetime;
  * UTC. The instant is the same either way, and so is every bound's answer.
  *
  * <p>A format reads under it ({@link TimeFormat.Builder#zReading}, {@link DateTimeFormat.Builder#zReading}), giving a
- * caller's value function {@code unknownOffset}, and a writer from fields writes under it
- * ({@link Times#writeText}, {@link DateTimes#writeText}). A text read under one reading and written under the same
- * gives back what it said; written under the other, it says something else.
+ * caller's value function {@code unknownOffset}, and writes under it. A text read under one reading and written under
+ * the same gives back what it said; written under the other, it says something else.
  *
  * <table>
  *   <caption>Each offset of zero, read and written</caption>

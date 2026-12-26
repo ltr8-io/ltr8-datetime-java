@@ -16,15 +16,15 @@ import org.junit.jupiter.api.Test;
 class ConfigurableParserTest {
 
     private static LocalDate date(String text) {
-        return Dates.parse(text);
+        return DateFormat.STANDARD.readLocalDate(text);
     }
 
     private static OffsetTime time(String text) {
-        return Times.parse(text);
+        return TimeFormat.STANDARD.readOffsetTime(text);
     }
 
     private static OffsetDateTime dateTime(String text) {
-        return DateTimes.parse(text);
+        return DateTimeFormat.STANDARD.readOffsetDateTime(text);
     }
 
     @Test

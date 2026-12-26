@@ -196,7 +196,8 @@ class EpochSecondsTest {
         Set<String> texts = new LinkedHashSet<>(List.of("", "-", "+", "+1", "-x", "x", "1.5", "1.", ".5", "1e3",
                 "1E3", " 1", "1 ", "1_000", "0x10", "0", "-0", "00", "-00", "000", "007", "-007", "07", "0-", "1-",
                 "--1", "-+1", "+-1", "1659578233", "-1659578233", "1659578234", "-1659578234", "1659578232",
-                "\uFF11", "1\uFF12", "\u0661", "1\u0662", "\uD83D\uDE00", "1\uD83D\uDE00", "\uD800", "1\uDC00", "\u00E9",
+                "\uFF11", "1\uFF12", "\u0661", "1\u0662", "\uD83D\uDE00", "1\uD83D\uDE00", "\uD800", "1\uDC00",
+                "\u00E9",
                 "1\u0000", "\u00001", "1\n", "\t1", "-\uFF10", "9223372036854775807", "9223372036854775808",
                 "-9223372036854775808", "-9223372036854775809", "18446744073709551616", "1" + "0".repeat(63),
                 "-" + "9".repeat(63), "9".repeat(64), "9".repeat(65), "0".repeat(63) + "1", "0".repeat(64) + "1",
@@ -259,13 +260,13 @@ class EpochSecondsTest {
     }
 
     @Test
-    void theFacadeReadsAsTheParserOfNoOption() {
+    void theStandardFormatReadsAsTheOracleOfNoOption() {
         Options none = Options.none();
         int asked = 0;
         for (String text : texts()) {
             Answer expected = none.judge(text);
             asked += everyRead(EpochSecondsFormat.STANDARD, text, expected);
-            asked += facade(text, expected);
+            asked += standard(text, expected);
         }
         assertTrue(asked > 0);
     }
@@ -343,7 +344,7 @@ class EpochSecondsTest {
     /**
      * The three answers and the verdict agree with the oracle and with each other: the text answered is
      * {@code given}, which is the text as it was given for a format's {@code readString} and the writer's for the
-     * facade's {@code parseText}.
+     * count's text of {@code STANDARD}'s {@code readLong}.
      */
     private static void assertRead(Answer expected, int from, String what, String given, Read instant, Read count,
             Read text, Optional<Instant> tryInstant, OptionalLong tryCount, Optional<String> tryText, boolean valid) {
@@ -420,53 +421,54 @@ class EpochSecondsTest {
                 (text, from, to, p, constraint, seconds) -> List.of("constraint", constraint, p, seconds))).build();
     }
 
-    private static int facade(String text, Answer expected) {
+    /** {@code STANDARD}'s reads, with the count's text as {@link EpochSeconds#text(long)} writes the count read. */
+    private static int standard(String text, Answer expected) {
+        EpochSecondsFormat f = EpochSecondsFormat.STANDARD;
         String buffer = "ab" + text + "yz";
         int to = 2 + text.length();
         String written = expected.accepted() ? expected.count().toString() : null;
-        assertRead(expected, 0, text, written, () -> EpochSeconds.parse(text), () -> EpochSeconds.parseLong(text),
-                () -> EpochSeconds.parseText(text), EpochSeconds.tryParse(text), EpochSeconds.tryParseLong(text),
-                EpochSeconds.tryParseText(text), EpochSeconds.isValid(text));
-        assertRead(expected, 2, text, written, () -> EpochSeconds.parse(buffer, 2, to),
-                () -> EpochSeconds.parseLong(buffer, 2, to), () -> EpochSeconds.parseText(buffer, 2, to),
-                EpochSeconds.tryParse(buffer, 2, to), EpochSeconds.tryParseLong(buffer, 2, to),
-                EpochSeconds.tryParseText(buffer, 2, to), EpochSeconds.isValid(buffer, 2, to));
+        assertRead(expected, 0, text, written, () -> f.readInstant(text), () -> f.readLong(text),
+                () -> EpochSeconds.text(f.readLong(text)), f.tryReadInstant(text), f.tryReadLong(text),
+                Written.text(f.tryReadLong(text)), f.isValid(text));
+        assertRead(expected, 2, text, written, () -> f.readInstant(buffer, 2, to), () -> f.readLong(buffer, 2, to),
+                () -> EpochSeconds.text(f.readLong(buffer, 2, to)), f.tryReadInstant(buffer, 2, to),
+                f.tryReadLong(buffer, 2, to), Written.text(f.tryReadLong(buffer, 2, to)), f.isValid(buffer, 2, to));
         if (text.codePoints().noneMatch(c -> c >= 0xD800 && c <= 0xDFFF)) {
             byte[] octets = buffer.getBytes(StandardCharsets.UTF_8);
             int octetTo = 2 + text.getBytes(StandardCharsets.UTF_8).length;
-            boolean valid = EpochSeconds.isValid(octets, 2, octetTo);
-            assertRead(expected, 2, text + " as octets", written, () -> EpochSeconds.parse(octets, 2, octetTo),
-                    () -> EpochSeconds.parseLong(octets, 2, octetTo), () -> EpochSeconds.parseText(octets, 2, octetTo),
-                    valid ? Optional.of(EpochSeconds.parse(octets, 2, octetTo)) : Optional.empty(),
-                    valid ? OptionalLong.of(EpochSeconds.parseLong(octets, 2, octetTo)) : OptionalLong.empty(),
-                    valid ? Optional.of(EpochSeconds.parseText(octets, 2, octetTo)) : Optional.empty(), valid);
+            boolean valid = f.isValid(octets, 2, octetTo);
+            assertRead(expected, 2, text + " as octets", written, () -> f.readInstant(octets, 2, octetTo),
+                    () -> f.readLong(octets, 2, octetTo), () -> EpochSeconds.text(f.readLong(octets, 2, octetTo)),
+                    valid ? Optional.of(f.readInstant(octets, 2, octetTo)) : Optional.empty(),
+                    valid ? OptionalLong.of(f.readLong(octets, 2, octetTo)) : OptionalLong.empty(),
+                    valid ? Optional.of(EpochSeconds.text(f.readLong(octets, 2, octetTo))) : Optional.empty(), valid);
         }
         return 1;
     }
 
     @Test
     void theIssuesCasesAreAnsweredAsItStatesThem() {
-        assertEquals(0, EpochSeconds.parseLong("0"));
-        assertEquals(0, EpochSeconds.parseLong("-0"));
-        assertEquals("0", EpochSeconds.parseText("-0"));
-        assertEquals(Instant.ofEpochSecond(1_659_578_233), EpochSeconds.parse("1659578233"));
-        assertEquals(-1_659_578_233, EpochSeconds.parseLong("-1659578233"));
-        assertEquals(Instant.parse("9999-12-31T23:59:59Z"), EpochSeconds.parse("253402300799"));
-        assertConstraint(Constraint.MAX, () -> EpochSeconds.parse("253402300800"));
-        assertEquals(Instant.parse("0000-01-01T00:00:00Z"), EpochSeconds.parse("-62167219200"));
-        assertConstraint(Constraint.MIN, () -> EpochSeconds.parse("-62167219201"));
-        assertDigit(1, () -> EpochSeconds.parse("007"));
+        assertEquals(0, EpochSecondsFormat.STANDARD.readLong("0"));
+        assertEquals(0, EpochSecondsFormat.STANDARD.readLong("-0"));
+        assertEquals("0", EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong("-0")));
+        assertEquals(Instant.ofEpochSecond(1_659_578_233), EpochSecondsFormat.STANDARD.readInstant("1659578233"));
+        assertEquals(-1_659_578_233, EpochSecondsFormat.STANDARD.readLong("-1659578233"));
+        assertEquals(Instant.parse("9999-12-31T23:59:59Z"), EpochSecondsFormat.STANDARD.readInstant("253402300799"));
+        assertConstraint(Constraint.MAX, () -> EpochSecondsFormat.STANDARD.readInstant("253402300800"));
+        assertEquals(Instant.parse("0000-01-01T00:00:00Z"), EpochSecondsFormat.STANDARD.readInstant("-62167219200"));
+        assertConstraint(Constraint.MIN, () -> EpochSecondsFormat.STANDARD.readInstant("-62167219201"));
+        assertDigit(1, () -> EpochSecondsFormat.STANDARD.readInstant("007"));
         EpochSecondsFormat zeros = EpochSecondsFormat.builder().allowLeadingZeros(true).build();
         assertEquals(7, zeros.readLong("007"));
         assertEquals("7", EpochSeconds.text(zeros.readLong("007")));
         assertEquals("007", zeros.readString("007"));
         assertEquals(Instant.ofEpochSecond(7), zeros.readInstant("007"));
         assertEquals("0", EpochSeconds.text(zeros.readLong("-000")));
-        assertDigit(0, () -> EpochSeconds.parse("+1"));
-        assertDigit(1, () -> EpochSeconds.parse("1.5"));
-        assertDigit(0, () -> EpochSeconds.parse(""));
-        assertDigit(1, () -> EpochSeconds.parse("-"));
-        assertDigit(1, () -> EpochSeconds.parse("-x"));
+        assertDigit(0, () -> EpochSecondsFormat.STANDARD.readInstant("+1"));
+        assertDigit(1, () -> EpochSecondsFormat.STANDARD.readInstant("1.5"));
+        assertDigit(0, () -> EpochSecondsFormat.STANDARD.readInstant(""));
+        assertDigit(1, () -> EpochSecondsFormat.STANDARD.readInstant("-"));
+        assertDigit(1, () -> EpochSecondsFormat.STANDARD.readInstant("-x"));
         EpochSecondsFormat widest = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST).build();
         assertEquals(WIDEST, widest.readLong("999999999999999"));
         assertEquals(-WIDEST, widest.readLong("-999999999999999"));
@@ -484,7 +486,7 @@ class EpochSecondsTest {
                 assertConstraint(Constraint.MAX, () -> widest.readInstant(text));
                 assertConstraint(Constraint.MIN, () -> widest.readInstant("-" + text));
                 String within = text.substring(0, Math.min(64, digits));
-                assertConstraint(Constraint.MAX, () -> EpochSeconds.parse(within));
+                assertConstraint(Constraint.MAX, () -> EpochSecondsFormat.STANDARD.readInstant(within));
             }
         }
         // 2^64 and 2^64 + 1 wrap to 0 and 1 in a long, and are past every bound here.
@@ -505,10 +507,10 @@ class EpochSecondsTest {
 
     @Test
     void theLengthIsJudgedFirstThenTheFormThenTheBounds() {
-        assertConstraint(Constraint.MAX_LENGTH, 64, () -> EpochSeconds.parse("x".repeat(65)));
-        assertConstraint(Constraint.MAX_LENGTH, 64, () -> EpochSeconds.parse("9".repeat(65)));
-        assertDigit(63, () -> EpochSeconds.parse("9".repeat(63) + "x"));
-        assertConstraint(Constraint.MAX, () -> EpochSeconds.parse("9".repeat(64)));
+        assertConstraint(Constraint.MAX_LENGTH, 64, () -> EpochSecondsFormat.STANDARD.readInstant("x".repeat(65)));
+        assertConstraint(Constraint.MAX_LENGTH, 64, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(65)));
+        assertDigit(63, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(63) + "x"));
+        assertConstraint(Constraint.MAX, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(64)));
         assertConstraint(Constraint.MIN_LENGTH, 3,
                 () -> EpochSecondsFormat.builder().minLength(3).build().readInstant("-x"));
         assertDigit(1, () -> EpochSecondsFormat.builder().minLength(3).build().readInstant("1x99999999999999"));
@@ -558,7 +560,8 @@ class EpochSecondsTest {
             assertEquals(0, one.readLong("-0"));
             assertEquals(9, one.readLong("9"));
         }
-        assertDigit(2, () -> EpochSecondsFormat.builder().allowLeadingZeros(true).maxDigits(2).build().readInstant("007"));
+        assertDigit(2, () -> EpochSecondsFormat.builder().allowLeadingZeros(true).maxDigits(2).build().readInstant(
+                "007"));
         assertDigit(1, () -> EpochSecondsFormat.builder().maxDigits(2).build().readInstant("007"));
         // A bound the length never lets a text reach refuses nothing; one that admits no count refuses every text.
         EpochSecondsFormat above = EpochSecondsFormat.builder().allowLeadingZeros(true).maxDigits(100).build();
@@ -631,7 +634,8 @@ class EpochSecondsTest {
         EpochSecondsFormat nothing = EpochSecondsFormat.builder().exclusiveMin(5).exclusiveMax(6).build();
         assertConstraint(Constraint.EXCLUSIVE_MIN, () -> nothing.readInstant("5"));
         assertConstraint(Constraint.EXCLUSIVE_MAX, () -> nothing.readInstant("6"));
-        assertEquals(GREATEST, EpochSecondsFormat.builder().exclusiveMin(GREATEST - 1).build().readLong("253402300799"));
+        assertEquals(GREATEST, EpochSecondsFormat.builder().exclusiveMin(GREATEST - 1).build().readLong(
+                "253402300799"));
     }
 
     @Test
@@ -659,10 +663,12 @@ class EpochSecondsTest {
     @Test
     void aConstraintRefusalStatesTheOptionAndItsFigure() {
         assertEquals("the instant is after max 253402300799",
-                assertThrows(EpochSecondsConstraintException.class, () -> EpochSeconds.parse("253402300800"))
+                assertThrows(EpochSecondsConstraintException.class, () -> EpochSecondsFormat.STANDARD.readInstant(
+                "253402300800"))
                         .getMessage());
         assertEquals("the instant is before min -62167219200",
-                assertThrows(EpochSecondsConstraintException.class, () -> EpochSeconds.parse("-62167219201"))
+                assertThrows(EpochSecondsConstraintException.class, () -> EpochSecondsFormat.STANDARD.readInstant(
+                "-62167219201"))
                         .getMessage());
         assertEquals("the instant is not after exclusiveMin 10",
                 assertThrows(EpochSecondsConstraintException.class,
@@ -671,17 +677,20 @@ class EpochSecondsTest {
                 assertThrows(EpochSecondsConstraintException.class,
                         () -> EpochSecondsFormat.builder().exclusiveMax(10).build().readInstant("10")).getMessage());
         assertEquals("the text is longer than maxLength, 64 code points",
-                assertThrows(EpochSecondsConstraintException.class, () -> EpochSeconds.parse("1".repeat(65)))
-                        .getMessage());
+                assertThrows(EpochSecondsConstraintException.class,
+                        () -> EpochSecondsFormat.STANDARD.readInstant("1".repeat(65))).getMessage());
         assertEquals("the text is shorter than minLength, 3 code points",
                 assertThrows(EpochSecondsConstraintException.class,
                         () -> EpochSecondsFormat.builder().minLength(3).build().readInstant("1")).getMessage());
         assertEquals("expected a digit at index 1, where the text ends",
-                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("-")).getMessage());
+                assertThrows(DateTimeSyntaxException.class, () -> EpochSecondsFormat.STANDARD.readInstant("-"))
+                        .getMessage());
         assertEquals("unexpected character at index 4",
-                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("ab-1xy", 2, 5)).getMessage());
+                assertThrows(DateTimeSyntaxException.class,
+                        () -> EpochSecondsFormat.STANDARD.readInstant("ab-1xy", 2, 5)).getMessage());
         assertEquals("the digit at index 1 follows a leading 0, which allowLeadingZeros admits where maxDigits is not 1",
-                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("007")).getMessage());
+                assertThrows(DateTimeSyntaxException.class, () -> EpochSecondsFormat.STANDARD.readInstant("007"))
+                        .getMessage());
         assertEquals("the digit at index 2 follows a leading 0, which allowLeadingZeros admits where maxDigits is not 1",
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSecondsFormat.builder().allowLeadingZeros(true)
                         .maxDigits(1).build().readInstant("-00")).getMessage());
@@ -692,7 +701,8 @@ class EpochSecondsTest {
                 assertThrows(DateTimeSyntaxException.class, () -> EpochSecondsFormat.builder().allowLeadingZeros(true)
                         .maxDigits(2).build().readInstant("-007")).getMessage());
         assertEquals("unexpected character at index 1",
-                assertThrows(DateTimeSyntaxException.class, () -> EpochSeconds.parse("0x")).getMessage());
+                assertThrows(DateTimeSyntaxException.class, () -> EpochSecondsFormat.STANDARD.readInstant("0x"))
+                .getMessage());
     }
 
     @Test
@@ -701,11 +711,12 @@ class EpochSecondsTest {
         for (String text : List.of("86x420", "-86x42", "8642.0", "08642", "-08642", "+86420", "86420", "-86420x",
                 "8".repeat(70), "86420" + "8".repeat(30), "7", "-8642")) {
             byte[] octets = text.getBytes(StandardCharsets.US_ASCII);
-            List<Read> reads = new ArrayList<>(List.<Read>of(() -> narrow.readInstant(text), () -> narrow.readLong(text),
+            List<Read> reads = new ArrayList<>(
+                    List.<Read>of(() -> narrow.readInstant(text), () -> narrow.readLong(text),
                     () -> narrow.readString(text), () -> narrow.readInstant(octets, 0, octets.length)));
-            if (!EpochSeconds.isValid(text)) {
-                reads.addAll(List.<Read>of(() -> EpochSeconds.parse(text),
-                        () -> EpochSeconds.parseLong(octets, 0, octets.length)));
+            if (!EpochSecondsFormat.STANDARD.isValid(text)) {
+                reads.addAll(List.<Read>of(() -> EpochSecondsFormat.STANDARD.readInstant(text),
+                        () -> EpochSecondsFormat.STANDARD.readLong(octets, 0, octets.length)));
             }
             for (Read read : reads) {
                 RuntimeException refused = assertThrows(DateTimeParserException.class, read::read, text);
@@ -767,13 +778,13 @@ class EpochSecondsTest {
     void aCountIsADateTimeAtTheUnknownOffset() {
         assertEquals(OffsetDateTime.parse("2022-08-04T01:57:13Z"), EpochSeconds.dateTime(1_659_578_233));
         assertEquals(ZoneOffset.UTC, EpochSeconds.dateTime(0).getOffset());
-        assertEquals("1970-01-01T00:00:00Z", DateTimes.text(EpochSeconds.dateTime(0), ZeroOffset.UNKNOWN));
-        assertEquals("0000-01-01T00:00:00Z", DateTimes.text(EpochSeconds.dateTime(LEAST), ZeroOffset.UNKNOWN));
-        assertEquals("9999-12-31T23:59:59Z", DateTimes.text(EpochSeconds.dateTime(GREATEST), ZeroOffset.UNKNOWN));
+        assertEquals("1970-01-01T00:00:00Z", Written.dateTime(EpochSeconds.dateTime(0), ZeroOffset.UNKNOWN));
+        assertEquals("0000-01-01T00:00:00Z", Written.dateTime(EpochSeconds.dateTime(LEAST), ZeroOffset.UNKNOWN));
+        assertEquals("9999-12-31T23:59:59Z", Written.dateTime(EpochSeconds.dateTime(GREATEST), ZeroOffset.UNKNOWN));
         assertEquals(OffsetDateTime.of(-1, 12, 31, 23, 59, 59, 0, ZoneOffset.UTC), EpochSeconds.dateTime(LEAST - 1));
         assertEquals(OffsetDateTime.of(10_000, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC), EpochSeconds.dateTime(GREATEST + 1));
         assertEquals(DateTimeTextException.Reason.YEAR, assertThrows(DateTimeTextException.class,
-                () -> DateTimes.text(EpochSeconds.dateTime(GREATEST + 1), ZeroOffset.UNKNOWN)).reason());
+                () -> Written.dateTime(EpochSeconds.dateTime(GREATEST + 1), ZeroOffset.UNKNOWN)).reason());
         assertEquals(31_690_708, EpochSeconds.dateTime(WIDEST).getYear());
         assertEquals(-31_686_769, EpochSeconds.dateTime(-WIDEST).getYear());
         assertThrows(DateTimeException.class, () -> EpochSeconds.dateTime(Long.MAX_VALUE));
@@ -830,13 +841,13 @@ class EpochSecondsTest {
         assertThrows(NullPointerException.class, () -> EpochSecondsFormat.builder().writeRefusal(null));
         assertThrows(NullPointerException.class, () -> format.readValue("7", null));
         assertThrows(NullPointerException.class, () -> format.tryReadValue("7", null));
-        assertThrows(NullPointerException.class, () -> EpochSeconds.parse((CharSequence) null));
-        assertThrows(NullPointerException.class, () -> EpochSeconds.parseLong((CharSequence) null));
-        assertThrows(NullPointerException.class, () -> EpochSeconds.parseLong((byte[]) null, 0, 0));
-        assertThrows(NullPointerException.class, () -> EpochSeconds.isValid((CharSequence) null));
-        assertThrows(IndexOutOfBoundsException.class, () -> EpochSeconds.parseLong("12", 1, 3));
-        assertThrows(IndexOutOfBoundsException.class, () -> EpochSeconds.isValid("12", -1, 1));
-        assertThrows(IndexOutOfBoundsException.class, () -> EpochSeconds.tryParseLong("12", 2, 1));
+        assertThrows(NullPointerException.class, () -> EpochSecondsFormat.STANDARD.readInstant((CharSequence) null));
+        assertThrows(NullPointerException.class, () -> EpochSecondsFormat.STANDARD.readLong((CharSequence) null));
+        assertThrows(NullPointerException.class, () -> EpochSecondsFormat.STANDARD.readLong((byte[]) null, 0, 0));
+        assertThrows(NullPointerException.class, () -> EpochSecondsFormat.STANDARD.isValid((CharSequence) null));
+        assertThrows(IndexOutOfBoundsException.class, () -> EpochSecondsFormat.STANDARD.readLong("12", 1, 3));
+        assertThrows(IndexOutOfBoundsException.class, () -> EpochSecondsFormat.STANDARD.isValid("12", -1, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> EpochSecondsFormat.STANDARD.tryReadLong("12", 2, 1));
     }
 
     @Test

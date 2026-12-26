@@ -1,8 +1,8 @@
 package io.ltr8.datetime;
 
 /**
- * Every refusal of a text by a read of {@link Durations} and {@link Periods} and their formats, and of a value by a
- * format's write, of one of three kinds, each asking its receiver for a different remedy:
+ * Every refusal of a text by a read of {@link DurationFormat} and {@link PeriodFormat}, and of a value by their
+ * writes, of one of three kinds, each asking its receiver for a different remedy:
  * <ul>
  * <li>{@link SpanSyntaxException}: the text is not of the form, and must change;</li>
  * <li>{@link DurationConstraintException} and {@link PeriodConstraintException}: an option of the format refuses the

@@ -11,37 +11,46 @@ port; its patch is this port's own.
   `readRefusal` and `writeRefusal`, each answering the exception to throw. Each reads by `read` and the type's name
   (`readLocalDate`, `readLong`), `readString`, the text as given, and `readValue`, through a value function given at the
   read; each read has its `tryRead…` and `isValid` beside it. Each writes to a `StringBuilder` the value, its parts and
-  a `String`, appending what the same format reads back and refusing where it would refuse. A time's and a
-  date-time's builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset`
-  spells an offset of zero by.
+  a `String`, appending what the same format reads back and refusing where it would refuse, and writes the parts into
+  a `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. A time's and a date-time's
+  builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset` spells an offset
+  of zero by. `STANDARD` of each is the format of no option.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller
   builds a format, gives its value function to `readValue`, and its refusal to the builder's `readRefusal`, as
   `XFormat.ReadRefusal`, whose methods answer the exception to throw and no value. A refusal that answered a value in
-  place of the exception has no replacement but a try read. The facades `Dates` to `EpochSeconds` keep their `parse`,
-  `tryParse`, `isValid`, `text`, `writeText` and `of`, reading through each format's `STANDARD`. The sealed bases keep
-  their names, `DateTimeParserException` and `SpanParserException`.
+  place of the exception has no replacement but a try read. The sealed bases keep their names,
+  `DateTimeParserException` and `SpanParserException`.
+- **The static helpers' reads and writes are removed, a change no caller compiled against 1.0.0 survives** (the same
+  experiment). Each was a call on a format's `STANDARD`, which a caller makes instead: `Dates.parse(text)` is
+  `DateFormat.STANDARD.readLocalDate(text)`, `tryParse` `tryReadLocalDate` and `isValid` `isValid`, and the same of
+  `Times`, `DateTimes`, `Durations` and `Periods`. `text(value)` is `write(sink, value)` into the caller's
+  `StringBuilder`, and `text(value, zeroOffset)` `write(sink, value, zeroOffset)`. `writeText(parts…, destination,
+  offset)` is `write(destination, offset, parts…)`, the destination first, and a time's and a date-time's
+  `writeText(…, zReading, destination, offset)` the same write of a format built with that `zReading`. `Dates` and
+  `Durations`, left with nothing, are removed. `Times.of`, `DateTimes.of` and `Periods.of`, the value functions of the
+  formats' own reads, stay. A write of parts given a year outside 0000 to 9999 or an offset not of whole minutes is
+  refused by the write refusal's `unwritable`, a `DateTimeTextException`, and of a duration's parts past
+  2<sup>63</sup> - 1 nanoseconds a `SpanTextException`, where `writeText` threw an `IllegalArgumentException`. The
+  README's From 1.0.0's helpers lists each call and its replacement.
 - **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat.Builder.maxDigits(int)`, unset
   unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the
   sign not, as RFC 9651 counts an Integer's. A digit past it is refused for `DateTimeSyntaxException.Reason.DIGIT` at
   its place, after the lengths and before the bounds on the count. `EpochSecondsFormat.maxDigits()` answers it, an
   `OptionalInt`. A format of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds reads RFC 9651's Date
   after its `@`. With it unset every read answers as before.
-- **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSeconds` and
-  `EpochSecondsFormat` read `["-"] 1*DIGIT`, the seconds from 1970-01-01T00:00:00Z, leap seconds
-  not counted. `EpochSeconds` answers each count three ways: `parse` as an `Instant`; `parseLong` as
-  a `long`, which allocates nothing; and `parseText` as the count's text, `-` and digits with no
-  leading zero. Each has its `tryParse` and range forms, and `isValid` stands beside them. The
-  format reads `readInstant`, `readLong`, `readString` and `readValue`, through an
-  `EpochSecondsValue`. A format's options are `allowLeadingZeros`, off unless set;
-  `minLength` and `maxLength`, 64 unless set and 512 at most; and `min`, `exclusiveMin`, `max` and
-  `exclusiveMax`, which are the years 0000 to 9999 where no bound of a side is set, and may be set
-  to ±999,999,999,999,999 and no further. A text not of the form is refused for
+- **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat` reads `["-"] 1*DIGIT`, the
+  seconds from 1970-01-01T00:00:00Z, leap seconds not counted, by `readInstant`; `readLong`, which allocates nothing;
+  `readString`; and `readValue`, through an `EpochSecondsValue`, each with its `tryRead…` and range forms, and `isValid`
+  beside them. A format's options are `allowLeadingZeros`, off unless set; `minLength` and `maxLength`, 64 unless set
+  and 512 at most; and `min`, `exclusiveMin`, `max` and `exclusiveMax`, which are the years 0000 to 9999 where no bound
+  of a side is set, and may be set to ±999,999,999,999,999 and no further. A text not of the form is refused for
   `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
-  `EpochSecondsConstraintException`. `EpochSeconds.text` and `writeText` write a count, and
-  refuse an `Instant` with a fraction for the new `DateTimeTextException.Reason.FRACTION`.
-  `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count at the unknown offset.
+  `EpochSecondsConstraintException`. The format writes a count within its bounds, and `EpochSeconds.text` and
+  `writeText` write any count; each refuses an `Instant` with a fraction for the new
+  `DateTimeTextException.Reason.FRACTION`. `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count at the unknown
+  offset.
 - **Two `switch`es with no `default` stop compiling.** `DateTimeParserException` permits a new
   kind, `EpochSecondsConstraintException`, and `DateTimeTextException.Reason` has a new constant,
   `FRACTION`. A caller's `switch` expression over either with no `default` fails to compile

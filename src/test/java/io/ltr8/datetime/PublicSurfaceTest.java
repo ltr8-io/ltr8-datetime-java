@@ -13,11 +13,9 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalInt;
-import java.util.OptionalLong;
 import java.util.Set;
 import java.util.StringJoiner;
 import java.util.TreeSet;
@@ -27,28 +25,26 @@ import org.junit.jupiter.api.Test;
 
 class PublicSurfaceTest {
 
-    private static final Set<String> STATIC_ENTRY = Set.of("parse(CharSequence)", "parse(CharSequence,int,int)",
-            "tryParse(CharSequence)", "tryParse(CharSequence,int,int)", "isValid(CharSequence)",
-            "isValid(CharSequence,int,int)", "parse(byte[],int,int)", "isValid(byte[],int,int)");
     private static final String TIME_FIELDS = "int,int,int,int,int,boolean";
     private static final String DATE_TIME_FIELDS = "int,int,int," + TIME_FIELDS;
-    private static final List<Class<?>> FORMATTED = List.of(Dates.class, Times.class, DateTimes.class,
-            Durations.class, Periods.class);
+    private static final List<Class<?>> FORMATTED = List.of(DateFormat.class, TimeFormat.class, DateTimeFormat.class,
+            DurationFormat.class, PeriodFormat.class);
+    private static final String PACKAGE = DateFormat.class.getPackageName();
 
     /** The name each format's types share: {@code Date} of {@code DateValue}, {@code DateFormat} and the rest. */
     private static String format(Class<?> type) {
-        return type.getSimpleName().substring(0, type.getSimpleName().length() - 1);
+        return type.getSimpleName().substring(0, type.getSimpleName().length() - "Format".length());
     }
 
     /** The fields its value function receives, as {@link #publicMembers} names their types. */
     private static String fields(Class<?> type) {
-        return type == Dates.class ? "int,int,int" : type == Times.class ? TIME_FIELDS
-                : type == DateTimes.class ? DATE_TIME_FIELDS : type == Durations.class ? "long,int" : "int";
+        return type == DateFormat.class ? "int,int,int" : type == TimeFormat.class ? TIME_FIELDS
+                : type == DateTimeFormat.class ? DATE_TIME_FIELDS : type == DurationFormat.class ? "long,int" : "int";
     }
 
     @Test
     void theOnlyPublicTypesAreTheSettled() throws Exception {
-        Path dir = root().resolve(Dates.class.getPackageName().replace('.', '/'));
+        Path dir = root().resolve(PACKAGE.replace('.', '/'));
         Set<String> exported = new TreeSet<>();
         try (Stream<Path> files = Files.list(dir)) {
             for (Path file : (Iterable<Path>) files::iterator) {
@@ -57,16 +53,16 @@ class PublicSurfaceTest {
                     continue;
                 }
                 String simple = name.substring(0, name.length() - ".class".length());
-                if (accessible(Class.forName(Dates.class.getPackageName() + "." + simple))) {
+                if (accessible(Class.forName(PACKAGE + "." + simple))) {
                     exported.add(simple);
                 }
             }
         }
-        assertEquals(new TreeSet<>(Set.of("Dates", "Times", "DateTimes", "DateTimeSyntaxException",
+        assertEquals(new TreeSet<>(Set.of("Times", "DateTimes", "DateTimeSyntaxException",
                 "DateTimeSyntaxException$Reason", "DateConstraintException", "DateConstraintException$Constraint",
                 "TimeConstraintException", "TimeConstraintException$Constraint", "DateTimeConstraintException",
                 "DateTimeConstraintException$Constraint", "DateTimeTextException", "DateTimeTextException$Reason",
-                "Durations", "Periods", "SpanSyntaxException", "SpanSyntaxException$Reason",
+                "Periods", "SpanSyntaxException", "SpanSyntaxException$Reason",
                 "DurationConstraintException", "DurationConstraintException$Constraint", "PeriodConstraintException",
                 "PeriodConstraintException$Constraint", "SpanTextException", "SpanTextException$Reason", "DateValue",
                 "TimeValue", "DateTimeValue", "DurationValue", "PeriodValue", "DateTimeParserException",
@@ -82,18 +78,19 @@ class PublicSurfaceTest {
                 exported);
     }
 
+    /**
+     * What is left of the static helpers is what no format does: the value functions of the formats' own reads, and
+     * the text of a count past every format's bounds. {@code Dates} and {@code Durations}, left with nothing, are
+     * gone, and no read is static.
+     */
     @Test
-    void theStaticEntriesHaveExactlyTheSettledMembers() {
-        for (Class<?> type : FORMATTED) {
-            String value = type == Dates.class ? "LocalDate" : type == Times.class ? "OffsetTime"
-                    : type == DateTimes.class ? "OffsetDateTime" : type == Durations.class ? "Duration" : "Period";
-            boolean offset = type == Times.class || type == DateTimes.class;
-            Set<String> expected = union(STATIC_ENTRY, "text(" + value + (offset ? ",ZeroOffset)" : ")"),
-                    "writeText(" + fields(type) + (offset ? ",ZReading" : "") + ",byte[],int)");
-            if (type == Times.class || type == DateTimes.class || type == Periods.class) {
-                expected.add("of(" + fields(type) + ")");
-            }
-            assertEquals(expected, publicMembers(type), type::getSimpleName);
+    void theStaticHelpersHoldOnlyWhatNoFormatDoes() {
+        assertEquals(Set.of("of(" + TIME_FIELDS + ")"), publicMembers(Times.class));
+        assertEquals(Set.of("of(" + DATE_TIME_FIELDS + ")"), publicMembers(DateTimes.class));
+        assertEquals(Set.of("of(int)"), publicMembers(Periods.class));
+        assertEquals(Set.of("dateTime(long)", "text(long)", "text(Instant)", "writeText(long,byte[],int)"),
+                publicMembers(EpochSeconds.class));
+        for (Class<?> type : List.of(Times.class, DateTimes.class, Periods.class, EpochSeconds.class)) {
             for (Method method : type.getDeclaredMethods()) {
                 assertTrue(Modifier.isStatic(method.getModifiers()), method::toString);
             }
@@ -101,61 +98,30 @@ class PublicSurfaceTest {
                 assertTrue(Modifier.isPrivate(constructor.getModifiers()), constructor::toString);
             }
         }
-    }
-
-    /** A count of seconds is read three ways, each in every form a read of the other formats has. */
-    @Test
-    void theCountOfSecondsHasExactlyTheSettledMembers() {
-        Set<String> reads = new TreeSet<>();
-        for (String answer : List.of("", "Long", "Text")) {
-            reads.addAll(Set.of("parse" + answer + "(CharSequence)", "parse" + answer + "(CharSequence,int,int)",
-                    "parse" + answer + "(byte[],int,int)", "tryParse" + answer + "(CharSequence)",
-                    "tryParse" + answer + "(CharSequence,int,int)"));
+        for (String gone : List.of("Dates", "Durations")) {
+            assertThrows(ClassNotFoundException.class, () -> Class.forName(PACKAGE + "." + gone), gone);
         }
-        reads.addAll(Set.of("isValid(CharSequence)", "isValid(CharSequence,int,int)", "isValid(byte[],int,int)"));
-        assertEquals(union(reads, "text(long)", "text(Instant)", "writeText(long,byte[],int)",
-                "dateTime(long)"), publicMembers(EpochSeconds.class));
-        for (Method method : EpochSeconds.class.getDeclaredMethods()) {
-            assertTrue(Modifier.isStatic(method.getModifiers()), method::toString);
-        }
-        for (Constructor<?> constructor : EpochSeconds.class.getDeclaredConstructors()) {
-            assertTrue(Modifier.isPrivate(constructor.getModifiers()), constructor::toString);
-        }
-        assertEquals(long.class, accessor(EpochSeconds.class, "parseLong", CharSequence.class).getReturnType());
-        assertEquals(OptionalLong.class, accessor(EpochSeconds.class, "tryParseLong", CharSequence.class)
-                .getReturnType());
-        assertEquals(String.class, accessor(EpochSeconds.class, "parseText", CharSequence.class).getReturnType());
-        assertEquals(Instant.class, accessor(EpochSeconds.class, "parse", CharSequence.class).getReturnType());
         assertEquals(Set.of("of(long)"), publicMembers(EpochSecondsValue.class));
         assertTrue(EpochSecondsValue.class.isInterface()
                 && EpochSecondsValue.class.isAnnotationPresent(FunctionalInterface.class));
-        for (Method method : EpochSeconds.class.getDeclaredMethods()) {
-            assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(type -> type == EpochSecondsValue.class),
-                    method::toString);
-        }
     }
 
     /**
-     * A caller's value function is a functional interface of one method, given to a format's {@code readValue}; no
-     * facade takes one, and there is no parser, refusal interface of the old kind or reader.
+     * A caller's value function is a functional interface of one method, given to a format's {@code readValue}, and
+     * there is no parser, refusal interface of the old kind or reader.
      */
     @Test
     void theValueFunctionsHaveExactlyTheSettledMembersAndNoParserIsLeft() throws Exception {
         for (Class<?> type : FORMATTED) {
             String format = format(type);
-            Class<?> value = Class.forName(Dates.class.getPackageName() + "." + format + "Value");
+            Class<?> value = Class.forName(PACKAGE + "." + format + "Value");
             assertEquals(Set.of("of(" + fields(type) + ")"), publicMembers(value), format);
             assertTrue(value.isInterface() && value.isAnnotationPresent(FunctionalInterface.class), format);
-            for (Method method : type.getDeclaredMethods()) {
-                if (Modifier.isPublic(method.getModifiers())) {
-                    assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(value::equals), method::toString);
-                }
-            }
         }
         for (String format : List.of("Date", "Time", "DateTime", "Duration", "Period", "EpochSeconds")) {
             for (String gone : List.of("Parser", "Refusal", "Reader")) {
                 assertThrows(ClassNotFoundException.class,
-                        () -> Class.forName(Dates.class.getPackageName() + "." + format + gone), format + gone);
+                        () -> Class.forName(PACKAGE + "." + format + gone), format + gone);
             }
         }
     }
@@ -279,11 +245,11 @@ class PublicSurfaceTest {
 
     @Test
     void thePublicClassesAreFinal() {
-        for (Class<?> type : List.of(Dates.class, Times.class, DateTimes.class, DateFormat.class,
+        for (Class<?> type : List.of(Times.class, DateTimes.class, DateFormat.class,
                 DateFormat.Builder.class, TimeFormat.class, TimeFormat.Builder.class, DateTimeFormat.class,
                 DateTimeFormat.Builder.class, DateTimeSyntaxException.class, DateConstraintException.class,
                 TimeConstraintException.class, DateTimeConstraintException.class, DateTimeTextException.class,
-                Durations.class, Periods.class, DurationFormat.class, DurationFormat.Builder.class, PeriodFormat.class,
+                Periods.class, DurationFormat.class, DurationFormat.Builder.class, PeriodFormat.class,
                 PeriodFormat.Builder.class, SpanSyntaxException.class, DurationConstraintException.class,
                 PeriodConstraintException.class, SpanTextException.class, DateTimeLimitException.class,
                 SpanLimitException.class, EpochSeconds.class, EpochSecondsFormat.class, EpochSecondsFormat.Builder.class,
@@ -309,7 +275,7 @@ class PublicSurfaceTest {
     }
 
     private static Path root() throws Exception {
-        return Path.of(Dates.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        return Path.of(DateFormat.class.getProtectionDomain().getCodeSource().getLocation().toURI());
     }
 
     private static Set<String> union(Set<String> members, String... more) {

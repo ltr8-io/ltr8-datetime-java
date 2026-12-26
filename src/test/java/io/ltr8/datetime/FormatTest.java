@@ -1,5 +1,6 @@
 package io.ltr8.datetime;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -65,7 +66,7 @@ class FormatTest {
                 StringBuilder sink = new StringBuilder("on ");
                 f.write(sink, date);
                 String text = sink.substring(3);
-                assertEquals(Dates.text(date), text);
+                assertEquals(Written.date(date), text);
                 assertEquals(date, f.readLocalDate(sink, 3, sink.length()));
                 assertEquals(new DateFields(year, month, day), f.readValue(text, DateFields::new));
                 assertEquals(text, written(s -> f.write(s, year, month, day)));
@@ -98,7 +99,7 @@ class FormatTest {
                     }
                     assertEquals(value, f.readOffsetTime(text));
                     if (f.zReading() == ZReading.RFC_9557) {
-                        assertEquals(Times.text(value, zero), text);
+                        assertEquals(Written.time(value, zero), text);
                     }
                 }
             }
@@ -134,7 +135,7 @@ class FormatTest {
                     }
                     assertEquals(value, f.readOffsetDateTime(text));
                     if (f.zReading() == ZReading.RFC_9557) {
-                        assertEquals(DateTimes.text(value, zero), text);
+                        assertEquals(Written.dateTime(value, zero), text);
                     }
                 }
             }
@@ -206,7 +207,7 @@ class FormatTest {
             Duration value = Duration.ofNanos(nanos);
             for (DurationFormat f : formats) {
                 String text = written(s -> f.write(s, value));
-                assertEquals(Durations.text(value), text);
+                assertEquals(Written.duration(value), text);
                 assertEquals(value, f.readDuration(text));
                 assertEquals(new DurationFields(value.getSeconds(), value.getNano()),
                         f.readValue(text, DurationFields::new));
@@ -225,7 +226,7 @@ class FormatTest {
             Period value = Period.ofMonths(months);
             for (PeriodFormat f : formats) {
                 String text = written(s -> f.write(s, value));
-                assertEquals(Periods.text(value), text);
+                assertEquals(Written.period(value), text);
                 assertEquals(value.normalized(), f.readPeriod(text));
                 assertEquals(Integer.valueOf(months), f.<Integer>readValue(text, m -> m));
                 assertEquals(text, written(s -> f.write(s, months)));
@@ -663,5 +664,72 @@ class FormatTest {
         StringBuilder sink = new StringBuilder("ab");
         assertEquals(expected, assertThrows(Answered.class, () -> write.accept(sink)).getMessage());
         assertEquals("ab", sink.toString(), expected);
+    }
+
+    private interface ByteWrite {
+        int write(byte[] destination, int offset);
+    }
+
+    /**
+     * A write of the parts into a {@code byte[]} writes what the same write appends to a {@code StringBuilder}, from
+     * the offset, answers the index after it, and is refused as that write is, writing nothing; too little room is
+     * refused before anything is written.
+     */
+    @Test
+    void aWriteIntoOctetsIsTheWriteOfTheSamePartsUnderTheSameRefusals() {
+        DateFormat date = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build();
+        TimeFormat time = TimeFormat.builder().zReading(ZReading.RFC_3339).fractionDigits(3).build();
+        DateTimeFormat dateTime = DateTimeFormat.builder().max(OffsetDateTime.parse("2030-01-01T00:00:00Z")).build();
+        DurationFormat duration = DurationFormat.builder().max(Duration.ofHours(1)).build();
+        PeriodFormat period = PeriodFormat.builder().max(Period.ofYears(2)).build();
+        EpochSecondsFormat count = EpochSecondsFormat.builder().min(0).build();
+        StringBuilder sink = new StringBuilder();
+        date.write(sink, 2026, 1, 31);
+        octets(sink, (d, at) -> date.write(d, at, 2026, 1, 31));
+        time.write(sink, 10, 15, 30, 250_000_000, 0, false);
+        octets(sink, (d, at) -> time.write(d, at, 10, 15, 30, 250_000_000, 0, false));
+        dateTime.write(sink, 2026, 1, 31, 10, 15, 30, 0, -19_800, false);
+        octets(sink, (d, at) -> dateTime.write(d, at, 2026, 1, 31, 10, 15, 30, 0, -19_800, false));
+        duration.write(sink, -90, 5);
+        octets(sink, (d, at) -> duration.write(d, at, -90, 5));
+        period.write(sink, 18);
+        octets(sink, (d, at) -> period.write(d, at, 18));
+        count.write(sink, 1_659_578_233L);
+        octets(sink, (d, at) -> count.write(d, at, 1_659_578_233L));
+
+        refused(DateConstraintException.class, (d, at) -> date.write(d, at, 1999, 12, 31));
+        refused(TimeConstraintException.class, (d, at) -> time.write(d, at, 10, 15, 30, 250_000_001, 0, false));
+        refused(DateTimeConstraintException.class, (d, at) -> dateTime.write(d, at, 2030, 1, 1, 0, 0, 1, 0, 0, false));
+        refused(DurationConstraintException.class, (d, at) -> duration.write(d, at, 3601, 0));
+        refused(PeriodConstraintException.class, (d, at) -> period.write(d, at, 25));
+        refused(EpochSecondsConstraintException.class, (d, at) -> count.write(d, at, -1));
+        refused(EpochSecondsConstraintException.class, (d, at) -> EpochSecondsFormat.STANDARD.write(d, at,
+                253_402_300_800L));
+        EpochSecondsFormat wide = EpochSecondsFormat.builder().max(999_999_999_999_999L).build();
+        wide.write(sink, 253_402_300_800L);
+        octets(sink, (d, at) -> wide.write(d, at, 253_402_300_800L));
+    }
+
+    /** Writes into octets from offsets 0 and 3, as {@code sink} last had appended, and refuses too little room. */
+    private static void octets(StringBuilder sink, ByteWrite write) {
+        String text = sink.toString();
+        sink.setLength(0);
+        byte[] expected = text.getBytes(StandardCharsets.US_ASCII);
+        for (int offset : new int[] {0, 3}) {
+            byte[] destination = new byte[offset + expected.length];
+            assertEquals(destination.length, write.write(destination, offset), text);
+            assertEquals(text, new String(destination, offset, expected.length, StandardCharsets.US_ASCII));
+        }
+        byte[] tooShort = new byte[expected.length - 1];
+        assertThrows(IndexOutOfBoundsException.class, () -> write.write(tooShort, 0), text);
+        assertArrayEquals(new byte[tooShort.length], tooShort, text);
+        assertThrows(IndexOutOfBoundsException.class, () -> write.write(new byte[64], -1), text);
+        assertThrows(NullPointerException.class, () -> write.write(null, 0), text);
+    }
+
+    private static void refused(Class<? extends RuntimeException> type, ByteWrite write) {
+        byte[] destination = new byte[64];
+        assertThrows(type, () -> write.write(destination, 0));
+        assertArrayEquals(new byte[64], destination);
     }
 }

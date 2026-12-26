@@ -12,11 +12,11 @@ has no fixed number of seconds.
 
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time`, and the two spans cut from its Appendix A
 `duration`, to and from `java.time`'s values: `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`.
-It defines no value type of its own. `Dates`, `Times`, `DateTimes`, `Durations` and `Periods` read the text strictly and
-write it; a format, `DateFormat` and its siblings, reads and writes one type under one set of options, and also judges
-the value against bounds, a grid of fractional seconds and, for a span, a step
-([below](#formats-one-class-that-reads-and-writes)). `EpochSeconds` reads a count of seconds to an `Instant`, a `long`
-or the count's text, and writes it ([below](#a-count-of-seconds-from-the-epoch)).
+It defines no value type of its own. A format, `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` or
+`PeriodFormat`, reads the text strictly and writes it, one type under one set of options, and judges the value against
+bounds, a grid of fractional seconds and, for a span, a step; `STANDARD` of each is the format of no option
+([below](#formats-one-class-that-reads-and-writes)). `EpochSecondsFormat` reads a count of seconds to an `Instant` or
+a `long`, and writes it ([below](#a-count-of-seconds-from-the-epoch)).
 
 It is the Java port of the ltr8-datetime project, one library in several languages, whose hub is
 [ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). The documentation of the ltr8 libraries is
@@ -79,9 +79,9 @@ under both, and so is every bound's answer.
 | `-00:00` | the unknown offset | the unknown offset |
 
 **`OffsetTime` and `OffsetDateTime` cannot hold the unknown offset.** Each of `Z`, `z`, `+00:00` and `-00:00` is read
-to the one `ZoneOffset.UTC`, so the value read does not say which the text was, and `text` cannot tell them apart. A
-caller who needs the mark reads with its own value function, `readValue(text, value)`, which is told it as
-`unknownOffset`, and writes the fields back with the format's write of parts, or `writeText`, under the same reading:
+to the one `ZoneOffset.UTC`, so the value read does not say which the text was, and a write of the value cannot tell
+them apart. A caller who needs the mark reads with its own value function, `readValue(text, value)`, which is told it
+as `unknownOffset`, and writes the fields back with the format's write of parts, under the same reading:
 
 ```java
 record Stamp(OffsetDateTime at, boolean unknownOffset) {}
@@ -103,7 +103,7 @@ number of seconds:
   with no fraction. Its months lie within 32 bits, `-2147483648` to `2147483647`, the library's limit. A week, a day
   and a time part are refused.
 
-`Durations` and `Periods` state each form exactly against RFC 3339 and XML Schema. A span's refusal is a
+`DurationFormat` and `PeriodFormat` state each form exactly against RFC 3339 and XML Schema. A span's refusal is a
 `SpanSyntaxException`, with a reason and an index, or, past the magnitude, the months or a fraction's nine digits, a
 `SpanLimitException`.
 
@@ -119,27 +119,28 @@ not the value. A refusal has no cause. A caller that wants to show its text quot
 
 ## A count of seconds from the epoch
 
-`EpochSeconds` reads a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted, as POSIX counts them,
+`EpochSecondsFormat` reads a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted, as POSIX counts them,
 and a negative count as [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-3.3.7)'s Date does. Its form is
 `["-"] 1*DIGIT`: an optional `-` and one or more of `0` to `9`, with no `+`, no fraction, no exponent and no leading
 `0`. `-0` is 0. The digits are read by this library, as it reads every other digit. RFC 9651's Date after its `@`,
 and [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519#section-2)'s NumericDate without a fraction, are such counts
 under their own rules, which a format's options state ([below](#rfc-9651s-date)).
 
-`EpochSeconds` answers a count three ways, each with `parse`, `tryParse` and the range forms, and `isValid` beside
-them. Its format, `EpochSecondsFormat`, answers it as `readLong`, `readInstant`, `readValue` of a caller's function and
-`readString`, the text as given, each with its `tryRead`:
+The format answers a count as `readInstant`, `readLong`, `readValue` of a caller's function and `readString`, the text
+as given, each with its `tryRead` and the range forms, and `isValid` beside them:
 
 | Read | Returns | `007` with leading zeros allowed |
 |---|---|---|
-| `parse` | the `Instant`, the JDK's type for an instant | `1970-01-01T00:00:07Z` |
-| `parseLong` | the count, a `long`, which allocates nothing | `7` |
-| `parseText` | the count's text, as `text` writes it: `-` and digits, no leading zero, `0` for zero | `"7"` |
+| `readInstant` | the `Instant`, the JDK's type for an instant | `1970-01-01T00:00:07Z` |
+| `readLong` | the count, a `long`, which allocates nothing | `7` |
+| `readString` | the text as given, judged by every option | `"007"` |
+
+The count's own text, `-` and digits with no leading zero, is `EpochSeconds.text(readLong(text))`.
 
 ```java
-Instant at = EpochSeconds.parse("1659578233");                          // 2022-08-04T01:57:13Z
-long seconds = EpochSeconds.parseLong("-0");                            // 0
-OptionalLong none = EpochSeconds.tryParseLong("1.5");                   // empty: DIGIT at index 1
+Instant at = EpochSecondsFormat.STANDARD.readInstant("1659578233");    // 2022-08-04T01:57:13Z
+long seconds = EpochSecondsFormat.STANDARD.readLong("-0");              // 0
+OptionalLong none = EpochSecondsFormat.STANDARD.tryReadLong("1.5");     // empty: DIGIT at index 1
 EpochSecondsFormat wide = EpochSecondsFormat.builder().min(-999_999_999_999_999L)
         .max(999_999_999_999_999L).build();                             // the widest bounds
 wide.readLong("999999999999999");                                       // 999999999999999
@@ -176,13 +177,15 @@ the exception its `EpochSecondsFormat.ReadRefusal` returns, whose `syntax`, `len
 other formats' do. Every read of the format refuses through it, and its `tryRead` forms answer a refusal empty.
 
 **A count names no offset.** `EpochSeconds.dateTime(seconds)` is the `OffsetDateTime` at `ZoneOffset.UTC`, which is
-the unknown offset, written `Z` by `DateTimes.text(dateTime, ZeroOffset.UNKNOWN)`; it is a value function a format's
-`readValue` may be given. A count outside the years 0000 to 9999, which a format with wider bounds admits, is a date-time all
-the same, of a year `DateTimes.text` refuses for `YEAR`.
+the unknown offset, written `Z` by `DateTimeFormat.STANDARD.write(sink, dateTime)`; it is a value function a format's
+`readValue` may be given. A count outside the years 0000 to 9999, which a format with wider bounds admits, is a
+date-time all the same, of a year a format's write refuses for `YEAR`.
 
-**The writer** is `EpochSeconds.text(long)`, `EpochSeconds.text(Instant)` and `writeText(long, byte[], int)`. An
-`Instant` with a fraction of a second is refused, for `DateTimeTextException.Reason.FRACTION`, and not cut to whole
-seconds. Every `long` has a text; a format reads back the counts within its bounds, and its write refuses the rest.
+**The writer** is the format's `write(sink, long)`, `write(sink, Instant)` and `write(destination, offset, long)`,
+which write a count within the format's bounds and refuse the rest, as its read would. `EpochSeconds.text(long)`,
+`EpochSeconds.text(Instant)` and `EpochSeconds.writeText(long, byte[], int)` write every count, those past the widest
+bounds among them, which no format writes. An `Instant` with a fraction of a second is refused, for
+`DateTimeTextException.Reason.FRACTION`, and not cut to whole seconds.
 
 ### RFC 9651's Date
 
@@ -217,7 +220,7 @@ A caller catches the base and switches over it with no `default`, which the comp
 
 ```java
 try {
-    return Durations.parse(text);
+    return DurationFormat.STANDARD.readDuration(text);
 } catch (SpanParserException refused) {
     throw switch (refused) {
         case SpanSyntaxException e -> new BadInput(e.reason() + " at " + e.index());
@@ -254,9 +257,9 @@ every read of one holds its text to a maximum length:
 
 | What is read | Default `maxLength` | At most | What is counted |
 |---|---|---|---|
-| a duration, by every read of `Durations` and `DurationFormat` | 64 | 512 | code points of the text |
-| a period, by every read of `Periods` and `PeriodFormat` | 64 | 512 | code points of the text |
-| a count of seconds, by every read of `EpochSeconds` and `EpochSecondsFormat` | 64 | 512 | code points of the text |
+| a duration, by every read of `DurationFormat` | 64 | 512 | code points of the text |
+| a period, by every read of `PeriodFormat` | 64 | 512 | code points of the text |
+| a count of seconds, by every read of `EpochSecondsFormat` | 64 | 512 | code points of the text |
 
 The bound is this library's: RFC 3339 and XML Schema give a span none. It is of the whole text, the sign, the `P` and every
 zero included, or of the range where one is read. Every span is ASCII, a character a code point. A character beyond
@@ -278,7 +281,7 @@ length, answers `bound()` with -1, a date's, a time's and a date-time's among th
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new kind of refusal
 is a change a caller sees too ([Refusals](#refusals)).
 
-**To tell a text too long from one that is no span** where `tryParse` is empty or `isValid` false, `parse` the text and
+**To tell a text too long from one that is no span** where a `tryRead` is empty or `isValid` false, read the text and
 catch the one exception or the other, or build a format with a `DurationFormat.ReadRefusal` or a
 `PeriodFormat.ReadRefusal` ([below](#use)): it is called at `length` for the one and at `syntax` for the other.
 
@@ -286,19 +289,19 @@ catch the one exception or the other, or build a format with a `DurationFormat.R
 
 ```java
 DurationFormat longer = DurationFormat.builder().maxLength(128).build();
-longer.readDuration("PT" + "0".repeat(80) + "90M");                      // 90 minutes, which Durations.parse refuses
+longer.readDuration("PT" + "0".repeat(80) + "90M");                      // 90 minutes, which STANDARD refuses
 ```
 
 The options are `maxLength`, from 1 to the greatest bound of the table, and `minLength`, which is 0 unless it is set. Any
 other `maxLength`, a negative `minLength`, or one greater than `maxLength` is refused by `build()` with an
 `IllegalArgumentException`. There is no way to say no bound: a text longer than 512 code points takes a reader of the
-caller's own. **`text` and `writeText` write a value whatever its length**, and no value a caller holds is refused by
-`violation` for one; a format's write refuses a text its own read would refuse for its length.
+caller's own. **A format's write refuses a value whose text its own read would refuse for its length**, as it refuses
+a `String`: `PT24H` under `maxLength(3)`, though `P1D` reads.
 
 ## What it writes, and what it refuses
 
-`text` writes what `parse` reads back to an equal value, with each fraction in the fewest digits that state it. A
-period is the exception. It is written by its months, and reads back as its `normalized()` value:
+A format's write writes what its read reads back to an equal value, with each fraction in the fewest digits that state
+it. A period is the exception. It is written by its months, and reads back as its `normalized()` value:
 `Period.ofMonths(18)` is written `P1Y6M` and reads back as `Period.of(1, 6, 0)`, the same months and not an equal
 `Period`.
 
@@ -309,30 +312,34 @@ period is the exception. It is written by its months, and reads back as its `nor
 | `OffsetDateTime` | `2026-01-31T10:15:30.25+05:30`; the same | either of the above |
 | `Duration` | `PT25H30M0.5S`: hours carry the days, so `P3W` is `PT504H`; zero is `PT0S` | a magnitude past 2<sup>63</sup> - 1 ns |
 | `Period` | `P1Y6M`: years carry every twelve months; zero is `P0M` | days, or months outside 32 bits |
-| `Instant`, by `EpochSeconds.text` | `1659578233`, its count of seconds; zero is `0` | a fraction of a second |
+| `Instant`, by `EpochSecondsFormat` | `1659578233`, its count of seconds; zero is `0` | a fraction of a second |
 
-**A zero offset of an `OffsetTime` or an `OffsetDateTime` is the caller's to say**, since the value cannot: `Times.text`
-and `DateTimes.text` take a `ZeroOffset`, with no default, and write under `RFC_9557`. `ZeroOffset.UNKNOWN` is written
-`Z` and `ZeroOffset.KNOWN` `+00:00`; a value at any other offset names it, and is written so whichever is given. An
-`Instant` names no offset, and is the unknown offset:
+**A zero offset of an `OffsetTime` or an `OffsetDateTime` is the format's or the caller's to say**, since the value
+cannot: a write given a `ZeroOffset` takes it, and one given none takes the format's, `zeroOffset`, which is
+`ZeroOffset.UNKNOWN` unless set. Under the default `ZReading`, `RFC_9557`, `ZeroOffset.UNKNOWN` is written `Z` and
+`ZeroOffset.KNOWN` `+00:00`; a value at any other offset names it, and is written so whichever is given. An `Instant`
+names no offset, and is the unknown offset:
 
 ```java
-DateTimes.text(OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC), ZeroOffset.KNOWN);   // "…30+00:00"
-DateTimes.text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN);                               // "…30Z"
+StringBuilder sink = new StringBuilder();
+DateTimeFormat.STANDARD.write(sink, OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC),
+        ZeroOffset.KNOWN);                                                    // "…30+00:00"
+DateTimeFormat.STANDARD.write(sink, instant.atOffset(ZoneOffset.UTC));       // "…30Z"
 ```
 
-`Times.writeText` and `DateTimes.writeText` write the fields under the reading they are given: the unknown offset
+A format's write spells a zero offset under its `ZReading`, and so does its write of the fields: the unknown offset
 `Z` under `RFC_9557` and `-00:00` under `RFC_3339`, a known 0 `+00:00` under the first and `Z` under the second. A
 text read and written under one reading says what it said; written under the other, it says something else.
 
 ## Use
 
 ```java
-LocalDate day = Dates.parse("2026-01-31");                                // DateTimeSyntaxException if not
-Optional<OffsetDateTime> at = DateTimes.tryParse(text);
-boolean isOne = Times.isValid(buffer, from, to);                          // a range of a larger CharSequence
-Duration elapsed = Durations.parse("PT1H30M");                            // SpanSyntaxException if not
-String written = Periods.text(Period.ofMonths(18));                       // "P1Y6M"
+LocalDate day = DateFormat.STANDARD.readLocalDate("2026-01-31");          // DateTimeSyntaxException if not
+Optional<OffsetDateTime> at = DateTimeFormat.STANDARD.tryReadOffsetDateTime(text);
+boolean isOne = TimeFormat.STANDARD.isValid(buffer, from, to);            // a range of a larger CharSequence
+Duration elapsed = DurationFormat.STANDARD.readDuration("PT1H30M");       // SpanSyntaxException if not
+StringBuilder sink = new StringBuilder();
+PeriodFormat.STANDARD.write(sink, Period.ofMonths(18));                   // "P1Y6M"
 ```
 
 A format admits only the values within its bounds, on its grid or step, and refuses the rest with the type's
@@ -369,7 +376,7 @@ A read answers through the two, whole, over a range or over a range of a `byte[]
 as a `CharSequence`, a character an octet, so that an index into it is an index into the array. `tryReadValue` makes
 its value with the value function and answers a refusal empty itself, never calling the refusal; `isValid` and
 `violation` call neither. A value function that returns null makes `readValue` return null and `tryReadValue` empty.
-The fields are written back by the format's write of parts, or into a `byte[]` by `writeText`:
+The fields are written back by the format's write of parts, into a `StringBuilder` or from an offset of a `byte[]`:
 
 ```java
 record Day(int year, int month, int day) {}
@@ -377,7 +384,7 @@ Day day = DateFormat.STANDARD.tryReadValue("2026-01-31", Day::new).orElse(null);
 long elapsed = DurationFormat.STANDARD.readValue("PT1.5S", (seconds, nano) -> seconds * 1_000_000_000L + nano);
 StringBuilder sink = new StringBuilder();
 DateFormat.STANDARD.write(sink, day.year(), day.month(), day.day());
-int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false, ZReading.RFC_9557, buffer, at);
+int end = DateTimeFormat.STANDARD.write(buffer, at, 2026, 1, 31, 10, 15, 30, 0, 0, false);  // the index after
 ```
 
 A refusal answers an exception and never a value, so a validating read that says why, answering a value in place of a
@@ -394,10 +401,11 @@ refusal where it wants the reason and the index.
 | period | `int months` |
 
 `offsetSeconds` is the offset as written, to `±23:59`, and `unknownOffset` is set for the unknown offset, which is
-`-00:00`, and `Z` or `z` under the default reading. A leap second is refused whatever the functions, as `parse`
+`-00:00`, and `Z` or `z` under the default reading. A leap second is refused whatever the functions, as every read
 refuses it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a format's own reads;
 `LocalDate::of`, `Duration::ofSeconds` and `Instant::ofEpochSecond` are the others. A writer refuses fields no read
-gives, and a `byte[]` too short, before it writes anything. A format's `write` appends to a `StringBuilder`
+gives, and a `byte[]` too short, before it writes anything. A format's `write` appends to a `StringBuilder`, or writes
+the parts into a `byte[]` from an offset and answers the index after the text
 ([Formats](#formats-one-class-that-reads-and-writes)).
 
 ## Formats: one class that reads and writes
@@ -437,16 +445,17 @@ written `Z`, as `Instant.toString()` writes it. Under `RFC_3339` the unknown off
 reads `Z` as a known 0 and writes it back as `Z` sets `zeroOffset(ZeroOffset.KNOWN)`. A write given a `ZeroOffset`
 uses that one. The option is no constraint and changes no read.
 
-**A write appends what the same format's read gives back as the same value, and refuses where that read would
-refuse.** It writes the value's type, the parts its value function is handed, and a `String`, which it appends as
-given where `readString` reads it. A refused write appends nothing. The text is what `text` writes, but that a time's
-and a date-time's zero offset is the format's or the one given, spelt under the format's `ZReading`, as `writeText`
-spells it. Since a write is judged
-by the format's options, it refuses a value they refuse, a text outside the lengths, a count of more digits than
-`maxDigits`, and a count past the format's bounds, which are the years 0000 to 9999 unless set: a format writes only
-what it reads. A value the form has no text for is refused with the `…TextException` `text` refuses it with, and a
-part outside what a read hands a value function, a month of 13 or an hour of 24, is the caller's error and an
-`IllegalArgumentException`.
+**A write appends what the same format's read gives back as the same value, and refuses where that read would refuse.**
+It writes the value's type, the parts its value function is handed, and a `String`, which it appends as given where
+`readString` reads it. The parts are also written into a `byte[]`, the destination and the offset first,
+`write(destination, offset, parts…)`, which answers the index after the text and refuses as the write into a
+`StringBuilder` does. A refused write appends nothing and writes nothing, and a `byte[]` too short is refused before
+anything is written. A time's and a date-time's zero offset is the format's or the one given, spelt under the format's
+`ZReading`. Since a write is judged by the format's options, it refuses a value they refuse, a text outside the lengths,
+a count of more digits than `maxDigits`, and a count past the format's bounds, which are the years 0000 to 9999 unless
+set: a format writes only what it reads. A value the form has no text for is refused with a `…TextException`, a year
+outside 0000 to 9999 given as a part among them, and a part outside what a read hands a value function, a month of 13 or
+an hour of 24, is the caller's error and an `IllegalArgumentException`.
 
 | A format's write refuses | For |
 |---|---|
@@ -456,12 +465,50 @@ part outside what a read hands a value function, a month of 13 or an hour of 24,
 | a `String` the read refuses | the read's reason and index, constraint or limit |
 | a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException` or `SpanTextException`, by `writeRefusal.unwritable` |
 
+### From 1.0.0's helpers
+
+The static helpers' reads and writes are gone, since each was a call on a format's `STANDARD`. `Dates` and
+`Durations`, left with nothing, are gone; `Times.of`, `DateTimes.of` and `Periods.of`, the value functions of the
+formats' own reads, stay, and so do `EpochSeconds.dateTime` and the count's text, which no format writes past its
+bounds. `X` is `Date`, `Time`, `DateTime`, `Duration` or `Period`, and `Host` its value's type: `LocalDate`,
+`OffsetTime`, `OffsetDateTime`, `Duration` or `Period`.
+
+| 1.0.0 | Now |
+|---|---|
+| `Xs.parse(text)`, and of a range or a `byte[]` | `XFormat.STANDARD.readHost(text)`, the same arguments: `DateFormat.STANDARD.readLocalDate(text)` |
+| `Xs.tryParse(text)`, and of a range | `XFormat.STANDARD.tryReadHost(text)`, the same arguments |
+| `Xs.isValid(text)`, and of a range or a `byte[]` | `XFormat.STANDARD.isValid(text)`, the same arguments |
+| `Dates.text(date)`, `Durations.text(duration)`, `Periods.text(period)` | `XFormat.STANDARD.write(sink, value)`, into the caller's `StringBuilder` |
+| `Times.text(time, zeroOffset)`, `DateTimes.text(dateTime, zeroOffset)` | `XFormat.STANDARD.write(sink, value, zeroOffset)`, or `write(sink, value)` at the format's `zeroOffset`, `UNKNOWN` unless set |
+| `Dates.writeText(year, month, day, destination, offset)` | `DateFormat.STANDARD.write(destination, offset, year, month, day)` |
+| `Times.writeText(…fields, zReading, destination, offset)`, and `DateTimes.writeText` | `write(destination, offset, …fields)` of a format built with that `zReading`: `TimeFormat.STANDARD` for `RFC_9557` |
+| `Durations.writeText(seconds, nano, destination, offset)` | `DurationFormat.STANDARD.write(destination, offset, seconds, nano)` |
+| `Periods.writeText(months, destination, offset)` | `PeriodFormat.STANDARD.write(destination, offset, months)` |
+| `Times.of`, `DateTimes.of`, `Periods.of` | the same |
+
+The writes into a `byte[]` take the destination first, as the writes into a `StringBuilder` take the sink, and answer
+the index after the text. A format's write is judged by its options, so `STANDARD`'s refuses a value it would refuse to
+read; 1.0.0's helpers refused the same. A year outside 0000 to 9999, and an offset not of whole minutes, given as
+parts, are refused through the write refusal's `unwritable`, a `DateTimeTextException`, where `writeText` threw an
+`IllegalArgumentException`; a duration's parts past 2<sup>63</sup> - 1 nanoseconds are a `SpanTextException` of
+`MAGNITUDE` the same way.
+
+`EpochSeconds`' reads were added after 1.0.0 and are gone before a release:
+
+| Unreleased | Now |
+|---|---|
+| `EpochSeconds.parse(text)` / `tryParse` | `EpochSecondsFormat.STANDARD.readInstant(text)` / `tryReadInstant` |
+| `EpochSeconds.parseLong(text)` / `tryParseLong` | `EpochSecondsFormat.STANDARD.readLong(text)` / `tryReadLong` |
+| `EpochSeconds.parseText(text)` / `tryParseText` | `EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(text))`, or of `tryReadLong` |
+| `EpochSeconds.isValid(text)` | `EpochSecondsFormat.STANDARD.isValid(text)` |
+| `EpochSeconds.text(long)`, `text(Instant)`, `writeText(long, byte[], int)`, `dateTime(long)` | the same; a format's `write` writes a count within its bounds |
+
 ## What a parse allocates
 
 Bytes allocated per call, for `2026-01-31`, `10:15:30.25+05:30`, `2026-01-31T10:15:30.25+05:30`, `P1DT1H30M0.5S`,
 `P1Y6M` and the count `1659578233`, each refused with one character out of place or one field out of range. **Beyond
 the value** is what a successful call allocates and drops: its bytes less those of the value built directly. A
-`tryParse`'s `Optional` (16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is
+`tryRead`'s `Optional` (16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is
 everything it allocates. A thrown refusal is the exception, its message and its stack trace, most of it the stack
 trace, which grows with the caller's stack: these were measured with the parse called from a frame 104 deep, as the
 trace counts frames. A constraint exception's message is made when it is asked for, so its refusal is the exception
@@ -473,38 +520,37 @@ figure in its row.
 
 | Entry point | Returns | Beyond the value, on success | Refusal, throwing | Refusal, not throwing |
 |---|---|---|---|---|
-| `Dates.parse`, `DateFormat.STANDARD.readLocalDate` | `LocalDate` (24) | 0 | 2,880 | |
-| `Dates.tryParse` and `STANDARD`'s | `Optional<LocalDate>` | 16: the `Optional` | | 0 |
-| `Dates.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
+| `DateFormat.STANDARD.readLocalDate` | `LocalDate` (24) | 0 | 2,880 | |
+| `DateFormat.STANDARD.tryReadLocalDate` | `Optional<LocalDate>` | 16: the `Optional` | | 0 |
+| `DateFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
 | a bounded `DateFormat`, `.readLocalDate` | `LocalDate` (24) | 0 | 2,800, outside its bounds | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `Times.parse`, `TimeFormat.STANDARD.readOffsetTime` | `OffsetTime` (48) | 0 | 2,888 | |
-| `Times.tryParse` and `STANDARD`'s | `Optional<OffsetTime>` | 16 | | 0 |
-| `Times.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
+| `TimeFormat.STANDARD.readOffsetTime` | `OffsetTime` (48) | 0 | 2,888 | |
+| `TimeFormat.STANDARD.tryReadOffsetTime` | `Optional<OffsetTime>` | 16 | | 0 |
+| `TimeFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
 | a bounded `TimeFormat`, `.readOffsetTime` | `OffsetTime` (48) | 0 | 2,800 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `DateTimes.parse`, `DateTimeFormat.STANDARD.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,872 | |
-| `DateTimes.tryParse` and `STANDARD`'s | `Optional<OffsetDateTime>` | 16 | | 0 |
-| `DateTimes.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
+| `DateTimeFormat.STANDARD.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,872 | |
+| `DateTimeFormat.STANDARD.tryReadOffsetDateTime` | `Optional<OffsetDateTime>` | 16 | | 0 |
+| `DateTimeFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
 | a bounded `DateTimeFormat`, `.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,800 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `Durations.parse`, `DurationFormat.STANDARD.readDuration` | `Duration` (24) | 0 | 2,864 | |
-| `Durations.tryParse` and `STANDARD`'s | `Optional<Duration>` | 16 | | 0 |
-| `Durations.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
+| `DurationFormat.STANDARD.readDuration` | `Duration` (24) | 0 | 2,864 | |
+| `DurationFormat.STANDARD.tryReadDuration` | `Optional<Duration>` | 16 | | 0 |
+| `DurationFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
 | a configured `DurationFormat`, `.readDuration` | `Duration` (24) | 0 | 2,800, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `Periods.parse`, `PeriodFormat.STANDARD.readPeriod` | `Period` (24) | 0 | 2,952 | |
-| `Periods.tryParse` and `STANDARD`'s | `Optional<Period>` | 16 | | 0 |
-| `Periods.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
+| `PeriodFormat.STANDARD.readPeriod` | `Period` (24) | 0 | 2,952 | |
+| `PeriodFormat.STANDARD.tryReadPeriod` | `Optional<Period>` | 16 | | 0 |
+| `PeriodFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
 | a configured `PeriodFormat`, `.readPeriod` | `Period` (24) | 0 | 2,800, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `EpochSeconds.parseLong`, `EpochSecondsFormat.STANDARD.readLong` | `long` | 0 | 2,872 | |
-| `EpochSeconds.tryParseLong` and `STANDARD`'s | `OptionalLong` | 24: the `OptionalLong` | | 0 |
-| `EpochSeconds.parse`, `EpochSecondsFormat.STANDARD.readInstant` | `Instant` (24) | 0 | 2,872 | |
-| `EpochSeconds.tryParse` and `STANDARD`'s | `Optional<Instant>` | 16 | | 0 |
-| `EpochSeconds.parseText` / `tryParseText` | `String` (56) / its `Optional` | 0 / 16 | 2,872 | 0 |
+| `EpochSecondsFormat.STANDARD.readLong` | `long` | 0 | 2,872 | |
+| `EpochSecondsFormat.STANDARD.tryReadLong` | `OptionalLong` | 24: the `OptionalLong` | | 0 |
+| `EpochSecondsFormat.STANDARD.readInstant` | `Instant` (24) | 0 | 2,872 | |
+| `EpochSecondsFormat.STANDARD.tryReadInstant` | `Optional<Instant>` | 16 | | 0 |
 | a format's `readString` of a whole `String` | the same `String` | 0 | | 0 |
-| `EpochSeconds.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
+| `EpochSecondsFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
 | a bounded `EpochSecondsFormat`, `.readInstant` / `.readLong` | | 0 | 2,800, outside its bounds | |
 | an `EpochSecondsFormat` of `maxDigits`, `.readInstant` / `.readLong` | | 0 | 2,872, past its digits | |
 | the same format, `.tryReadInstant` / `.tryReadLong` / `.isValid` | | 16 / 24 / 0 | | 0 |
@@ -515,7 +561,7 @@ figure in its row.
 | a time or a date-time past a limit, by a read: a fraction of ten digits | | | 2,968 | 0 |
 | a duration past its magnitude, `P106752D`, by a read | | | 2,944 | 0 |
 | a period past its months, `P2147483648M`, by a read | | | 2,952 | 0 |
-| `writeText` of any format | the index after it | 0 | | |
+| a format's `write` of the parts into a `byte[]`, and `EpochSeconds.writeText` | the index after it | 0 | | |
 | a format's `write` of a value, its parts or a `String`, into a `StringBuilder` with room | | 0 | | |
 
 **A time or a date-time allocates more for some offsets.** An offset of a whole number of quarter hours, as the
@@ -536,14 +582,13 @@ back by the offset. Here the value is counted with its offset already made:
 these.
 
 The caller's functions measured capture nothing and build nothing; a caller's refusal answers one exception, made once
-without a stack trace. `text` allocates the `String` it returns and,
-beyond it, the `byte[]` the text is built in: 32 bytes for the date, 40 for the time, 56 for the date-time, 48 for
-the duration and 24 for the period above, and none for a count of seconds, whose `String` is the one it is written in.
+without a stack trace. `EpochSeconds.text` allocates the `String` it returns and nothing beyond it, the `String`
+being the one the count is written in.
 
 Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and class pointers and without compact
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
 on every run; compiled code only allocates less, because C2's escape analysis removes an object, such as the
-`Optional` a `tryParse` returns, at some call sites and not at others. So each figure is the most that call allocates,
+`Optional` a `tryRead` returns, at some call sites and not at others. So each figure is the most that call allocates,
 of the text measured. Each is the same on JDK 21 and JDK 27, whose default is compact object headers: the
 measurement turns them off, so that one layout is measured.
 
@@ -565,8 +610,10 @@ to the scan of one character at a time, which alone names a refusal's reason and
 the two to one answer. A span is read by the scan alone. `java.time`'s parsers are not used: they read ISO 8601's
 wider forms, so their answer is not this grammar's.
 
-Nanoseconds a call, measured of 1.0.0's parsers, which the formats' reads replace with the same scanner and have not
-been measured again; "reading a caller's functions" is the parser's of then, a format's `readValue` now. Median of 14
+Nanoseconds a call, measured of 1.0.0's facades and parsers, which the formats' reads and writes replace with the same
+scanner and writer, and have not been measured again. The table names the calls measured: `Dates.parse` is now
+`DateFormat.STANDARD.readLocalDate`, `text` a format's write into a `StringBuilder`, `writeText` its write into a
+`byte[]`, and "reading a caller's functions" the parser's of then, a format's `readValue` now. Median of 14
 timed runs over two JVMs, cycling through 1,024 distinct texts or values with
 fractions of 0 to 9 digits and offsets of `Z` and whole hours, JDK 25.0.2, Apple M3 Max, JIT warmed, with
 `java.time`'s call beside each:

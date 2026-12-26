@@ -45,12 +45,12 @@ import org.junit.jupiter.api.TestFactory;
 
 /**
  * The hub's conformance suite ({@code ltr8-datetime/conformance/cases/}). A case of a read format is judged through
- * each entry point of its format and, where it sets no option, of its facade: the value function, which receives the
- * fields as written, given to {@code readValue} and {@code tryReadValue}, and the {@code java.time} value; whole and
- * over a range; as text and as UTF-8 octets. An accepted case's {@code written} is {@code writeText} of the fields
- * read, under the case's {@code z_reading}. A case of a {@code value} is a host value written by {@code text}, given
- * the value's {@code unknown_offset} as the caller's word for a zero offset, and its fields by {@code writeText};
- * {@code text} writes under {@code rfc9557} alone.
+ * each entry point of its format and, where it sets no option, of the format's {@code STANDARD}: the value function,
+ * which receives the fields as written, given to {@code readValue} and {@code tryReadValue}, and the {@code java.time}
+ * value; whole and over a range; as text and as UTF-8 octets. An accepted case's {@code written} is a format's write
+ * of the fields read into a {@code byte[]}, under the case's {@code z_reading}. A case of a {@code value} is a host
+ * value written by {@code STANDARD}'s write, given the value's {@code unknown_offset} as the caller's word for a zero
+ * offset, and its fields by the write into a {@code byte[]}; the write of a value is of {@code rfc9557} alone.
  */
 class HubVectorsTest {
 
@@ -125,7 +125,8 @@ class HubVectorsTest {
 
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
-        return HubSuite.tests("ltr8-datetime", FORMATS, HubEpochSeconds::marks, Set.of(), COUNTS, HubVectorsTest::judge);
+        return HubSuite.tests(
+                "ltr8-datetime", FORMATS, HubEpochSeconds::marks, Set.of(), COUNTS, HubVectorsTest::judge);
     }
 
     /**
@@ -193,7 +194,7 @@ class HubVectorsTest {
             return built;
         }
         if (c.options() == null) {
-            readers.add(facade(c.format()));
+            readers.add(standard(c.format()));
         }
         List<String> differences = new ArrayList<>();
         Object host = c.accepted() == null ? null : host(c.format(), fields(c.accepted()));
@@ -207,9 +208,9 @@ class HubVectorsTest {
         formatted(c, formatted(c), host, differences);
         if (c.accepted() != null) {
             Map<String, Object> fields = fields(c.accepted());
-            String writes = writeText(c.format(), fields, zReading(c));
+            String writes = writeOctets(c.format(), fields, zReading(c));
             if (!writes.equals(c.written())) {
-                differences.add(HubSuite.differs("writeText", c.written(), writes));
+                differences.add(HubSuite.differs("a write into a byte[]", c.written(), writes));
             }
             if (exact(fields) && zReading(c) == ZReading.RFC_9557) {
                 String text = text(host, fields);
@@ -222,7 +223,7 @@ class HubVectorsTest {
                         + broken));
             }
         } else if (c.refused().constraint() != null && !c.refused().constraint().endsWith("_length")) {
-            Object read = facade(c.format()).host().whole(c.input());
+            Object read = standard(c.format()).host().whole(c.input());
             for (Reads r : readers.subList(0, 1)) {
                 Optional<String> broken = r.violation().apply(read);
                 if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
@@ -338,7 +339,7 @@ class HubVectorsTest {
         }
     }
 
-    // The entry points of one format or facade, each answering fields, a value or a refusal.
+    // The entry points of one format or of STANDARD, each answering fields, a value or a refusal.
 
     private interface Ranged {
         Object ranged(CharSequence text, int from, int to);
@@ -354,8 +355,8 @@ class HubVectorsTest {
 
     /**
      * Each entry point, the whole-text forms called as themselves so that each is judged. The three of the fields are a
-     * format's {@code readValue} of the fields with a caller's refusal, and a facade, which takes no function, has
-     * none.
+     * format's {@code readValue} of the fields with a caller's refusal, and {@code STANDARD}'s, which takes no
+     * function, has none.
      */
     private record Reads(String name, Both fields, Octets fieldsOctets, Both fieldsTryParse, Both host,
             Octets hostOctets, Both tryParse, BothTest isValid, OctetsTest isValidOctets,
@@ -473,13 +474,13 @@ class HubVectorsTest {
 
     private static DateFormat.Builder dateFormat(Case c) {
         DateFormat.Builder b = DateFormat.builder();
-        bounds(c, Dates::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        bounds(c, DateFormat.STANDARD::readLocalDate, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
         return b;
     }
 
     private static TimeFormat.Builder timeFormat(Case c) {
         TimeFormat.Builder b = TimeFormat.builder();
-        bounds(c, Times::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        bounds(c, TimeFormat.STANDARD::readOffsetTime, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
         if (c.option("fraction_digits") != null) {
             b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
         }
@@ -488,7 +489,7 @@ class HubVectorsTest {
 
     private static DateTimeFormat.Builder dateTimeFormat(Case c) {
         DateTimeFormat.Builder b = DateTimeFormat.builder();
-        bounds(c, DateTimes::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        bounds(c, DateTimeFormat.STANDARD::readOffsetDateTime, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
         if (c.option("fraction_digits") != null) {
             b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
         }
@@ -497,25 +498,25 @@ class HubVectorsTest {
 
     private static DurationFormat.Builder durationFormat(Case c) {
         DurationFormat.Builder b = DurationFormat.builder();
-        bounds(c, Durations::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        bounds(c, DurationFormat.STANDARD::readDuration, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
         length(c, "min_length", b::minLength);
         length(c, "max_length", b::maxLength);
         if (c.option("fraction_digits") != null) {
             b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
         }
         if (c.option("multiple_of") != null) {
-            b.multipleOf(Durations.parse((String) c.option("multiple_of")));
+            b.multipleOf(DurationFormat.STANDARD.readDuration((String) c.option("multiple_of")));
         }
         return b;
     }
 
     private static PeriodFormat.Builder periodFormat(Case c) {
         PeriodFormat.Builder b = PeriodFormat.builder();
-        bounds(c, Periods::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        bounds(c, PeriodFormat.STANDARD::readPeriod, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
         length(c, "min_length", b::minLength);
         length(c, "max_length", b::maxLength);
         if (c.option("multiple_of") != null) {
-            b.multipleOf(Periods.parse((String) c.option("multiple_of")));
+            b.multipleOf(PeriodFormat.STANDARD.readPeriod((String) c.option("multiple_of")));
         }
         return b;
     }
@@ -863,39 +864,45 @@ class HubVectorsTest {
         }
     };
 
-    private static Reads facade(String format) {
+    /** The reads of a format's {@code STANDARD}, the format of no option, which takes no caller's function. */
+    private static Reads standard(String format) {
         return switch (format) {
-            case "date" -> new Reads("Dates", null, null, null,
-                    new Both(t -> raising(() -> Dates.parse(t)), (t, f, e) -> raising(() -> Dates.parse(t, f, e))),
-                    (t, f, e) -> raising(() -> Dates.parse(t, f, e)),
-                    new Both(Dates::tryParse, Dates::tryParse), new BothTest(Dates::isValid, Dates::isValid),
-                    Dates::isValid, v -> Optional.empty());
-            case "time" -> new Reads("Times", null, null, null,
-                    new Both(t -> raising(() -> Times.parse(t)), (t, f, e) -> raising(() -> Times.parse(t, f, e))),
-                    (t, f, e) -> raising(() -> Times.parse(t, f, e)),
-                    new Both(Times::tryParse, Times::tryParse), new BothTest(Times::isValid, Times::isValid),
-                    Times::isValid, v -> Optional.empty());
-            case "date-time" -> new Reads("DateTimes", null, null, null,
-                    new Both(t -> raising(() -> DateTimes.parse(t)),
-                            (t, f, e) -> raising(() -> DateTimes.parse(t, f, e))),
-                    (t, f, e) -> raising(() -> DateTimes.parse(t, f, e)),
-                    new Both(DateTimes::tryParse, DateTimes::tryParse),
-                    new BothTest(DateTimes::isValid, DateTimes::isValid),
-                    DateTimes::isValid, v -> Optional.empty());
-            case "duration" -> new Reads("Durations", null, null, null,
-                    new Both(t -> raising(() -> Durations.parse(t)),
-                            (t, f, e) -> raising(() -> Durations.parse(t, f, e))),
-                    (t, f, e) -> raising(() -> Durations.parse(t, f, e)),
-                    new Both(Durations::tryParse, Durations::tryParse),
-                    new BothTest(Durations::isValid, Durations::isValid),
-                    Durations::isValid, v -> Optional.empty());
-            case "period" -> new Reads("Periods", null, null, null,
-                    new Both(t -> raising(() -> Periods.parse(t)),
-                            (t, f, e) -> raising(() -> Periods.parse(t, f, e))),
-                    (t, f, e) -> raising(() -> Periods.parse(t, f, e)),
-                    new Both(Periods::tryParse, Periods::tryParse),
-                    new BothTest(Periods::isValid, Periods::isValid),
-                    Periods::isValid, v -> Optional.empty());
+            case "date" -> new Reads("DateFormat.STANDARD", null, null, null,
+                    new Both(t -> raising(() -> DateFormat.STANDARD.readLocalDate(t)),
+                            (t, f, e) -> raising(() -> DateFormat.STANDARD.readLocalDate(t, f, e))),
+                    (t, f, e) -> raising(() -> DateFormat.STANDARD.readLocalDate(t, f, e)),
+                    new Both(DateFormat.STANDARD::tryReadLocalDate, DateFormat.STANDARD::tryReadLocalDate),
+                    new BothTest(DateFormat.STANDARD::isValid, DateFormat.STANDARD::isValid),
+                    DateFormat.STANDARD::isValid, v -> Optional.empty());
+            case "time" -> new Reads("TimeFormat.STANDARD", null, null, null,
+                    new Both(t -> raising(() -> TimeFormat.STANDARD.readOffsetTime(t)),
+                            (t, f, e) -> raising(() -> TimeFormat.STANDARD.readOffsetTime(t, f, e))),
+                    (t, f, e) -> raising(() -> TimeFormat.STANDARD.readOffsetTime(t, f, e)),
+                    new Both(TimeFormat.STANDARD::tryReadOffsetTime, TimeFormat.STANDARD::tryReadOffsetTime),
+                    new BothTest(TimeFormat.STANDARD::isValid, TimeFormat.STANDARD::isValid),
+                    TimeFormat.STANDARD::isValid, v -> Optional.empty());
+            case "date-time" -> new Reads("DateTimeFormat.STANDARD", null, null, null,
+                    new Both(t -> raising(() -> DateTimeFormat.STANDARD.readOffsetDateTime(t)),
+                            (t, f, e) -> raising(() -> DateTimeFormat.STANDARD.readOffsetDateTime(t, f, e))),
+                    (t, f, e) -> raising(() -> DateTimeFormat.STANDARD.readOffsetDateTime(t, f, e)),
+                    new Both(DateTimeFormat.STANDARD::tryReadOffsetDateTime,
+                            DateTimeFormat.STANDARD::tryReadOffsetDateTime),
+                    new BothTest(DateTimeFormat.STANDARD::isValid, DateTimeFormat.STANDARD::isValid),
+                    DateTimeFormat.STANDARD::isValid, v -> Optional.empty());
+            case "duration" -> new Reads("DurationFormat.STANDARD", null, null, null,
+                    new Both(t -> raising(() -> DurationFormat.STANDARD.readDuration(t)),
+                            (t, f, e) -> raising(() -> DurationFormat.STANDARD.readDuration(t, f, e))),
+                    (t, f, e) -> raising(() -> DurationFormat.STANDARD.readDuration(t, f, e)),
+                    new Both(DurationFormat.STANDARD::tryReadDuration, DurationFormat.STANDARD::tryReadDuration),
+                    new BothTest(DurationFormat.STANDARD::isValid, DurationFormat.STANDARD::isValid),
+                    DurationFormat.STANDARD::isValid, v -> Optional.empty());
+            case "period" -> new Reads("PeriodFormat.STANDARD", null, null, null,
+                    new Both(t -> raising(() -> PeriodFormat.STANDARD.readPeriod(t)),
+                            (t, f, e) -> raising(() -> PeriodFormat.STANDARD.readPeriod(t, f, e))),
+                    (t, f, e) -> raising(() -> PeriodFormat.STANDARD.readPeriod(t, f, e)),
+                    new Both(PeriodFormat.STANDARD::tryReadPeriod, PeriodFormat.STANDARD::tryReadPeriod),
+                    new BothTest(PeriodFormat.STANDARD::isValid, PeriodFormat.STANDARD::isValid),
+                    PeriodFormat.STANDARD::isValid, v -> Optional.empty());
             default -> throw new IllegalStateException(format);
         };
     }
@@ -1081,31 +1088,33 @@ class HubVectorsTest {
 
     private static String text(Object value, Map<String, Object> f) {
         return switch (value) {
-            case LocalDate date -> Dates.text(date);
-            case OffsetTime time -> Times.text(time, zeroOffset(f));
-            case OffsetDateTime dateTime -> DateTimes.text(dateTime, zeroOffset(f));
-            case Duration duration -> Durations.text(duration);
-            case Period period -> Periods.text(period);
+            case LocalDate date -> Written.date(date);
+            case OffsetTime time -> Written.time(time, zeroOffset(f));
+            case OffsetDateTime dateTime -> Written.dateTime(dateTime, zeroOffset(f));
+            case Duration duration -> Written.duration(duration);
+            case Period period -> Written.period(period);
             default -> throw new IllegalStateException(String.valueOf(value));
         };
     }
 
-    private static String writeText(String format, Map<String, Object> f, ZReading zReading) {
+    private static String writeOctets(String format, Map<String, Object> f, ZReading zReading) {
         byte[] destination = new byte[64];
         int at = 3;
         int end = switch (format) {
-            case "date" -> Dates.writeText(field(f, "year"), field(f, "month"), field(f, "day"), destination, at);
-            case "time" -> Times.writeText(field(f, "hour"), field(f, "minute"), field(f, "second"),
-                    field(f, "nanosecond"), field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset"),
-                    zReading, destination, at);
-            case "date-time" -> DateTimes.writeText(field(f, "year"), field(f, "month"), field(f, "day"),
-                    field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
-                    field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset"), zReading, destination, at);
+            case "date" -> DateFormat.STANDARD.write(
+                    destination, at, field(f, "year"), field(f, "month"), field(f, "day"));
+            case "time" -> Written.times(zReading).write(
+                    destination, at, field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
+                    field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset"));
+            case "date-time" -> Written.dateTimes(zReading).write(
+                    destination, at, field(f, "year"), field(f, "month"), field(f, "day"), field(f, "hour"), field(
+                    f, "minute"), field(f, "second"), field(f, "nanosecond"), field(f, "offset_minutes") * 60, (
+                    Boolean) f.get("unknown_offset"));
             case "duration" -> {
                 Duration d = duration(f);
-                yield Durations.writeText(d.getSeconds(), d.getNano(), destination, at);
+                yield DurationFormat.STANDARD.write(destination, at, d.getSeconds(), d.getNano());
             }
-            case "period" -> Periods.writeText(field(f, "months"), destination, at);
+            case "period" -> PeriodFormat.STANDARD.write(destination, at, field(f, "months"));
             default -> throw new IllegalStateException(format);
         };
         return new String(destination, at, end - at, StandardCharsets.US_ASCII);
@@ -1114,7 +1123,7 @@ class HubVectorsTest {
     /**
      * A case of a {@code value}: the host value its fields make, written by {@code text}, the writer that meets a
      * value wider than its form, and which writes under {@code rfc9557} alone; and, of a time and a date-time the form
-     * writes, the fields written by {@code writeText} under the case's {@code z_reading}. A period's months past an
+     * writes, the fields written into a {@code byte[]} under the case's {@code z_reading}. A period's months past an
      * {@code int} are years and months, as a {@code Period} holds them.
      */
     private static List<String> written(Case c) {
@@ -1123,9 +1132,9 @@ class HubVectorsTest {
         List<String> differences = new ArrayList<>();
         formattedValue(c, f, differences);
         if (c.written() != null && (c.format().equals("time") || c.format().equals("date-time"))) {
-            String writes = writeText(c.format(), f, zReading);
+            String writes = writeOctets(c.format(), f, zReading);
             if (!writes.equals(c.written())) {
-                differences.add(HubSuite.differs("writeText", c.written(), writes));
+                differences.add(HubSuite.differs("a write into a byte[]", c.written(), writes));
             }
         }
         if (zReading != ZReading.RFC_9557) {

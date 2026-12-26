@@ -99,31 +99,26 @@ class ZReadingTest {
                 .getMessage());
         assertEquals("zReading", assertThrows(NullPointerException.class, () -> DateTimeFormat.builder().zReading(null))
                 .getMessage());
-        byte[] destination = new byte[40];
-        assertEquals("zReading", assertThrows(NullPointerException.class,
-                () -> Times.writeText(10, 15, 30, 0, 0, true, null, destination, 0)).getMessage());
-        assertEquals("zReading", assertThrows(NullPointerException.class,
-                () -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, true, null, destination, 0)).getMessage());
     }
 
     @Test
     void theWriterOfATimeWritesAZeroOffsetAsTheCallerSaysAndAnyOtherAsItIs() {
         OffsetTime zero = OffsetTime.of(10, 15, 30, 250_000_000, ZoneOffset.UTC);
         OffsetTime other = OffsetTime.of(10, 15, 30, 250_000_000, PLUS_FIVE_THIRTY);
-        assertEquals("10:15:30.25+00:00", Times.text(zero, ZeroOffset.KNOWN));
-        assertEquals("10:15:30.25Z", Times.text(zero, ZeroOffset.UNKNOWN));
-        assertEquals("10:15:30.25+05:30", Times.text(other, ZeroOffset.KNOWN));
-        assertEquals("10:15:30.25+05:30", Times.text(other, ZeroOffset.UNKNOWN));
+        assertEquals("10:15:30.25+00:00", Written.time(zero, ZeroOffset.KNOWN));
+        assertEquals("10:15:30.25Z", Written.time(zero, ZeroOffset.UNKNOWN));
+        assertEquals("10:15:30.25+05:30", Written.time(other, ZeroOffset.KNOWN));
+        assertEquals("10:15:30.25+05:30", Written.time(other, ZeroOffset.UNKNOWN));
     }
 
     @Test
     void theWriterOfADateTimeWritesAZeroOffsetAsTheCallerSaysAndAnyOtherAsItIs() {
         OffsetDateTime zero = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC);
         OffsetDateTime other = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.ofHours(-8));
-        assertEquals("2026-01-31T10:15:30+00:00", DateTimes.text(zero, ZeroOffset.KNOWN));
-        assertEquals("2026-01-31T10:15:30Z", DateTimes.text(zero, ZeroOffset.UNKNOWN));
-        assertEquals("2026-01-31T10:15:30-08:00", DateTimes.text(other, ZeroOffset.KNOWN));
-        assertEquals("2026-01-31T10:15:30-08:00", DateTimes.text(other, ZeroOffset.UNKNOWN));
+        assertEquals("2026-01-31T10:15:30+00:00", Written.dateTime(zero, ZeroOffset.KNOWN));
+        assertEquals("2026-01-31T10:15:30Z", Written.dateTime(zero, ZeroOffset.UNKNOWN));
+        assertEquals("2026-01-31T10:15:30-08:00", Written.dateTime(other, ZeroOffset.KNOWN));
+        assertEquals("2026-01-31T10:15:30-08:00", Written.dateTime(other, ZeroOffset.UNKNOWN));
     }
 
     @Test
@@ -159,22 +154,22 @@ class ZReadingTest {
     @Test
     void anInstantIsTheUnknownOffset() {
         Instant instant = Instant.parse("2026-01-31T10:15:30.5Z");
-        String text = DateTimes.text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN);
+        String text = Written.dateTime(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN);
         assertEquals("2026-01-31T10:15:30.5Z", text);
         assertEquals("0 unknown", DateTimeFormat.STANDARD.readValue(text, DATE_TIME));
-        assertEquals(instant, DateTimes.parse(text).toInstant());
+        assertEquals(instant, DateTimeFormat.STANDARD.readOffsetDateTime(text).toInstant());
     }
 
     private static String time(int offsetSeconds, boolean unknownOffset, ZReading reading) {
         byte[] destination = new byte[40];
-        int end = Times.writeText(10, 15, 30, 0, offsetSeconds, unknownOffset, reading, destination, 0);
+        int end = Written.times(reading).write(destination, 0, 10, 15, 30, 0, offsetSeconds, unknownOffset);
         return new String(destination, 0, end, StandardCharsets.US_ASCII);
     }
 
     private static String dateTime(int offsetSeconds, boolean unknownOffset, ZReading reading) {
         byte[] destination = new byte[40];
-        int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, offsetSeconds, unknownOffset, reading, destination,
-                0);
+        int end = Written.dateTimes(reading).write(destination, 0, 2026, 1, 31, 10, 15, 30, 0, offsetSeconds,
+                unknownOffset);
         return new String(destination, 0, end, StandardCharsets.US_ASCII);
     }
 }

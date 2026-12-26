@@ -12,25 +12,55 @@ import java.util.OptionalInt;
  * Reads a duration and writes it, under one set of options: from {@link #builder()}. Immutable, and as safe to share
  * between threads as the refusals it is built with; safe where it is given none.
  *
+ * <p>Elapsed time read strictly to a {@link Duration}: a signed exact number of seconds, of which a day is 86400 and a
+ * week seven days, so {@code PT90M}, {@code PT1H30M} and {@code P0DT5400S} are one value, and {@code PT0S},
+ * {@code P0D} and {@code -PT0S} are one value.
+ *
+ * <p><b>The form is RFC 3339 Appendix A's {@code duration}, cut as XML Schema 1.1 Part 2 cuts ISO 8601's duration</b>:
+ * this is the cut of a fixed length, {@code dayTimeDuration} (§3.4.27), and {@link PeriodFormat} reads the other,
+ * {@code yearMonthDuration} (§3.4.26). A year and a month have no fixed number of seconds, so neither is a
+ * component here: {@code P1M} is a month and a period's, a minute being {@code PT1M}. What is read is an optional
+ * {@code -}, then {@code P}, then either a week, {@code nW}, standing alone as in RFC 3339's ABNF, or an optional
+ * day, {@code nD}, and an optional time part, {@code T} with {@code nH}, {@code nM} and {@code nS} in that order,
+ * any of them omitted, a {@code T} being followed by at least one. Each {@code n} is one or more of {@code 0} to
+ * {@code 9}; the seconds alone may carry a fraction of one to nine digits after a {@code .}.
+ *
+ * <p>Against RFC 3339's {@code duration} that is wider by the sign, the fraction and a time component omitted
+ * between two others ({@code PT1H30S}, as {@link Duration#toString()} writes it); and narrower by the cut, by the
+ * nine digits of the fraction, and by the magnitude. Against {@code dayTimeDuration} it is wider by the week, and
+ * narrower by the nine digits and the magnitude. {@code P1DT}, a {@code T} with nothing after it, is refused as
+ * RFC 3339's {@code dur-time} and XML Schema's production [13] refuse it ({@link SpanSyntaxException.Reason#END}).
+ *
+ * <p><b>The magnitude is at most 2<sup>63</sup> - 1 nanoseconds</b>, about 292 years, either side of zero, and a
+ * text naming a longer span is refused ({@link SpanLimitException.Limit#MAGNITUDE}): that is this library's limit,
+ * a signed 64-bit count of nanoseconds, which every common host holds, and a range that depends on which host read
+ * the text is not a range. Stated as a magnitude, so that negating a duration read is one that reads. A fraction
+ * finer than a nanosecond is refused whatever its digits ({@link SpanLimitException.Limit#FRACTION_LENGTH}), not
+ * rounded. No option moves either limit.
+ *
+ * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
+ * {@link DurationConstraintException}: the bound is this library's, and {@link DurationFormat#builder()} makes a format
+ * of another, 512 at most, and a write refuses a duration whose text is outside the lengths.
+ *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
- * ASCII or UTF-8. It judges the text's length first, against {@code minLength} and {@code maxLength}, in code points,
- * as {@link Durations} counts them: a text of more than {@code maxLength}, 64 unless it is set, is refused whatever it
- * spells. It then reads the form as {@link Durations#parse} does, and judges the duration against
- * {@code fractionDigits}, then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or
- * {@code exclusiveMax}, then {@code multipleOf}. The bounds compare the signed value, as {@link Duration#compareTo}
- * does; {@code multipleOf} judges the magnitude, so {@code -PT30M} is a multiple of {@code PT15M}. Each read is named
- * for what it answers: {@link #readDuration}, {@link #readString}, the text as given, and
- * {@link #readValue(CharSequence, DurationValue)}, what the caller's value function makes of the seconds and the
- * nanosecond, given at the read. A refused read throws what the format's {@link ReadRefusal} answers. {@code tryRead}
- * and its siblings answer empty in place of refusing, and {@link #isValid} a boolean; neither calls the refusal, and
- * neither makes an exception.
+ * ASCII or UTF-8. It judges the text's length first, against {@code minLength} and {@code maxLength}, in code points, a
+ * pair one and a lone surrogate one: a text of more than {@code maxLength}, 64 unless it is set, is refused whatever it
+ * spells. It then reads the form strictly, as above, and judges the duration against {@code fractionDigits}, then its
+ * lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}, then
+ * {@code multipleOf}. The bounds compare the signed value, as {@link Duration#compareTo} does; {@code multipleOf}
+ * judges the magnitude, so {@code -PT30M} is a multiple of {@code PT15M}. Each read is named for what it answers:
+ * {@link #readDuration}, {@link #readString}, the text as given, and {@link #readValue(CharSequence, DurationValue)},
+ * what the caller's value function makes of the seconds and the nanosecond, given at the read. A refused read throws
+ * what the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in place of refusing,
+ * and {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as an equal duration:
  * {@code PT}, then hours, minutes and seconds, each left out where it is zero, the hours carrying the days, so that
  * {@code P3W} is written {@code PT504H}; the seconds' fraction in the fewest digits that state it; {@code -} before a
  * negative duration; and {@code PT0S} for zero. It refuses where that read would refuse the text, its length among it,
  * and a value the form has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A
- * write of a {@code String} appends it as given, where a read of it would succeed.
+ * write of a {@code String} appends it as given, where a read of it would succeed. A write of the parts also writes
+ * into a {@code byte[]}, from an offset, and answers the index after the text, under the same refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -326,7 +356,32 @@ public final class DurationFormat {
         sink.append(text);
     }
 
+    /**
+     * Writes the duration of {@code seconds} and {@code nano}, as a {@link DurationValue} is handed them, into
+     * {@code destination} from {@code offset}: ASCII octets, as {@link #write(StringBuilder, long, int)} appends them,
+     * under the same refusals.
+     *
+     * @return the index after the last octet written
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write to a {@code StringBuilder}
+     *         refuses
+     * @throws IllegalArgumentException if {@code nano} is outside {@code 0} to {@code 999999999}
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, long seconds, int nano) {
+        Objects.requireNonNull(destination, "destination");
+        check(seconds, nano, true);
+        return SpanText.writeDuration(seconds, nano, destination, offset);
+    }
+
     private void write(StringBuilder sink, long seconds, int nano, boolean fields) {
+        check(seconds, nano, fields);
+        SpanText.appendDuration(sink, seconds, nano);
+    }
+
+    /** Refuses a duration the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
+    private void check(long seconds, int nano, boolean fields) {
         if (fields) {
             DateTimeText.checkField("nano", nano, 0, NANOS_PER_SECOND - 1);
         }
@@ -345,7 +400,6 @@ public final class DurationFormat {
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
-        SpanText.appendDuration(sink, seconds, nano);
     }
 
     /**

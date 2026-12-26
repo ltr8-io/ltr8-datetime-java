@@ -161,9 +161,11 @@ class SpanEquivalenceTest {
                 durations::readDuration, durations::tryReadDuration, durations::isValid)) + agree(text,
                 RegexSpanReads::period,
                 periods::readPeriod, periods::tryReadPeriod, periods::isValid);
-        durations.tryReadDuration(text).ifPresent(duration -> assertEquals(duration, Durations.parse(Durations.text(
-                duration)), text));
-        periods.tryReadPeriod(text).ifPresent(period -> assertEquals(period, Periods.parse(Periods.text(period)), text));
+        durations.tryReadDuration(text).ifPresent(
+                duration -> assertEquals(
+                duration, DurationFormat.STANDARD.readDuration(Written.duration(duration)), text));
+        periods.tryReadPeriod(text).ifPresent(
+                period -> assertEquals(period, PeriodFormat.STANDARD.readPeriod(Written.period(period)), text));
         return accepted;
     }
 
@@ -172,11 +174,11 @@ class SpanEquivalenceTest {
      * Appendix A's {@code dur-time} refuses, so the library ends the form there, whatever the day's magnitude.
      */
     private static int bareT(String text) {
-        Refused thrown = refusal(text, Durations::parse);
+        Refused thrown = refusal(text, DurationFormat.STANDARD::readDuration);
         assertEquals(Reason.END, thrown.why(), thrown.message());
         assertEquals(text.length(), thrown.index(), thrown.message());
-        assertFalse(Durations.isValid(text), text);
-        assertTrue(Durations.tryParse(text).isEmpty(), text);
+        assertFalse(DurationFormat.STANDARD.isValid(text), text);
+        assertTrue(DurationFormat.STANDARD.tryReadDuration(text).isEmpty(), text);
         return 0;
     }
 

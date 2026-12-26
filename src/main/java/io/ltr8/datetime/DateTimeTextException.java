@@ -1,10 +1,10 @@
 package io.ltr8.datetime;
 
 /**
- * Thrown by {@link Dates#text}, {@link Times#text}, {@link DateTimes#text} and {@link
- * EpochSeconds#text(java.time.Instant)}, and by a format's write through its write refusal's {@code unwritable} by
- * default, when the form has no text for the value: the value is a {@code java.time} one, which holds more than the
- * form spells, and it is refused rather than written as text {@code parse} would refuse or read to another value.
+ * Thrown by a write of {@link DateFormat}, {@link TimeFormat}, {@link DateTimeFormat} and {@link EpochSecondsFormat},
+ * through its write refusal's {@code unwritable} by default, when the form has no text for the value: the value is a
+ * {@code java.time} one, which holds more than the form spells, and it is refused rather than written as text a read
+ * would refuse or read to another value.
  * {@link #reason()} says which part the form cannot spell. The message says it too, and holds nothing of the value,
  * which may be personal data; it is for reading, and may change.
  */

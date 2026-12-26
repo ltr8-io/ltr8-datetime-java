@@ -3,11 +3,11 @@ package io.ltr8.datetime;
 import java.util.Objects;
 
 /**
- * The one scanner and the one writer behind every form of {@link EpochSeconds}, over a {@link CharSequence} or octets
- * ({@link Input}). The form is {@code ["-"] 1*DIGIT}, a digit {@code 0} to {@code 9} and nothing else, with no
- * leading {@code 0} unless the format allows one, and no more digits than the format's {@code maxDigits}, where it
- * is set. A scan answers a {@code long}: the count where the text is of the form, or a refusal at an index, below every
- * count, so that it builds nothing.
+ * The one scanner and the one writer behind every read and write of {@link EpochSecondsFormat}, over a
+ * {@link CharSequence} or octets ({@link Input}). The form is {@code ["-"] 1*DIGIT}, a digit {@code 0} to {@code 9} and
+ * nothing else, with no leading {@code 0} unless the format allows one, and no more digits than the format's
+ * {@code maxDigits}, where it is set. A scan answers a {@code long}: the count where the text is of the form, or a
+ * refusal at an index, below every count, so that it builds nothing.
  *
  * <p>A count is exact to {@link #PAST}, ten times the widest bound, and every count of more digits is held there:
  * no bound reaches it, so the count is refused for its bound whatever its digits, and the sum never wraps.
@@ -95,7 +95,7 @@ final class EpochSecondsGrammar {
     }
 
     /**
-     * The text of a count, which every read of {@link EpochSeconds} answers as its text and every writer writes:
+     * The text of a count, which every write of {@link EpochSecondsFormat} writes:
      * {@code -} before a negative count, then its digits with no leading zero, and {@code 0} for zero, so that
      * {@code -0} and {@code 007} are answered {@code 0} and {@code 7}.
      */

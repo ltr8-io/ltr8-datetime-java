@@ -15,6 +15,29 @@ import java.util.OptionalLong;
  * {@code 0} itself, unless {@code allowLeadingZeros} is set. Immutable, and as safe to share between threads as the
  * refusals it is built with; safe where it is given none.
  *
+ * <p>Leap seconds are not counted, as POSIX counts them. RFC 9651's Date after its {@code @}, and RFC 7519's
+ * NumericDate without a fraction, are of this form. A format of {@code allowLeadingZeros(true)},
+ * {@code maxDigits(15)} and the widest bounds reads RFC 9651's Date after its {@code @}, its fifteen digits counted by
+ * {@link EpochSecondsFormat.Builder#maxDigits}.
+ *
+ * <p><b>The form is {@code ["-"] 1*DIGIT}</b>: an optional {@code -}, then one or more of {@code 0} to {@code 9}, and
+ * nothing else: no {@code +}, no fraction, no exponent, no space, and no leading {@code 0} unless a format allows
+ * them ({@link EpochSecondsFormat.Builder#allowLeadingZeros}). {@code -0} is 0. The one reason a text is refused for
+ * is {@link DateTimeSyntaxException.Reason#DIGIT}, at the first character where a digit belongs and is not, or, where
+ * leading zeros are not allowed, at the character after a {@code 0} that leads more: {@code 007} is refused at index
+ * 1. The digits are read by this library, as it reads every other digit.
+ *
+ * <p><b>The count is held to the years 0000 to 9999 of the other formats</b>, {@code -62167219200} to
+ * {@code 253402300799}, and a text naming one outside is refused by an {@link EpochSecondsConstraintException},
+ * {@code MIN} or {@code MAX}: {@link EpochSecondsFormat#builder()} makes a format of other bounds, to
+ * {@code -999999999999999} and {@code 999999999999999} seconds, the fifteen digits of RFC 9651's {@code sf-integer},
+ * some 31.7 million years either side. A count of more digits is refused for its bound whatever its digits are, and
+ * never wraps.
+ *
+ * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by an
+ * {@link EpochSecondsConstraintException}: leading zeros, where a format allows them, leave a count's text of any
+ * length. A format may set another bound, 512 at most, and a write refuses a count whose text is outside the lengths.
+ *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
  * ASCII or UTF-8. It judges the text's length first, against {@code minLength} and {@code maxLength}, in code points,
  * then reads the form, at most {@code maxDigits} digits of it, then judges the count against its lower bound,
@@ -26,11 +49,12 @@ import java.util.OptionalLong;
  * empty in place of refusing, and {@link #isValid} a boolean; neither calls the refusal, and neither makes an
  * exception.
  *
- * <p>A write appends to a {@link StringBuilder} the count's text, {@code -} before a negative count and its digits
- * with no leading zero, which a read of this format gives back as the same count. It refuses where that read would
- * refuse the text, its length and its digits among it, and an instant with a fraction of a second, which the form
- * has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a
- * {@code String} appends it as given, where a read of it would succeed.
+ * <p>A write appends to a {@link StringBuilder} the count's text, {@code -} before a negative count and its digits with
+ * no leading zero, which a read of this format gives back as the same count. It refuses where that read would refuse
+ * the text, its length and its digits among it, and an instant with a fraction of a second, which the form has no text
+ * for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a {@code String} appends
+ * it as given, where a read of it would succeed. A write of the parts also writes into a {@code byte[]}, from an
+ * offset, and answers the index after the text, under the same refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -326,6 +350,29 @@ public final class EpochSecondsFormat {
      */
     public void write(StringBuilder sink, long seconds) {
         Objects.requireNonNull(sink, "sink");
+        check(seconds);
+        EpochSecondsGrammar.append(sink, seconds);
+    }
+
+    /**
+     * Writes the count {@code seconds} into {@code destination} from {@code offset}: ASCII octets, as
+     * {@link #write(StringBuilder, long)} appends them, under the same refusals.
+     *
+     * @return the index after the last octet written
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write to a {@code StringBuilder}
+     *         refuses
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, long seconds) {
+        Objects.requireNonNull(destination, "destination");
+        check(seconds);
+        return EpochSecondsGrammar.write(seconds, destination, offset);
+    }
+
+    /** Refuses a count the options refuse: its length, its digits or its bounds. */
+    private void check(long seconds) {
         int length = EpochSecondsGrammar.length(seconds);
         if (length < minLength) {
             throw writeRefusal.constraint(this, Constraint.MIN_LENGTH);
@@ -341,7 +388,6 @@ public final class EpochSecondsFormat {
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
-        EpochSecondsGrammar.append(sink, seconds);
     }
 
     /**

@@ -153,7 +153,7 @@ class SpanConfigurableParserTest {
         DurationConstraintException thrown = assertThrows(DurationConstraintException.class,
                 () -> parser.readDuration(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(Durations.parse(text)));
+        assertEquals(Optional.of(constraint), parser.violation(DurationFormat.STANDARD.readDuration(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadDuration(text).isEmpty());
     }
@@ -161,7 +161,7 @@ class SpanConfigurableParserTest {
     private static void assertPeriod(PeriodFormat parser, String text, PeriodConstraintException.Constraint constraint) {
         PeriodConstraintException thrown = assertThrows(PeriodConstraintException.class, () -> parser.readPeriod(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(Periods.parse(text)));
+        assertEquals(Optional.of(constraint), parser.violation(PeriodFormat.STANDARD.readPeriod(text)));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadPeriod(text).isEmpty());
     }

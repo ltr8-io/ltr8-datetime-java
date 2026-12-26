@@ -32,7 +32,7 @@ class ConstraintEquivalenceTest {
     @Test
     void dateOptionsJudgeAsTheOracleOverTheCalendar() {
         Random random = new Random(1);
-        List<LocalDate> pool = pool(random, ConstraintEquivalenceTest::randomDate, Dates::parse);
+        List<LocalDate> pool = pool(random, ConstraintEquivalenceTest::randomDate, DateFormat.STANDARD::readLocalDate);
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<LocalDate> bounds = Bounds.random(random, pool);
             DateFormat.Builder builder = DateFormat.builder();
@@ -56,7 +56,8 @@ class ConstraintEquivalenceTest {
     @Test
     void timeOptionsJudgeAsTheOracleOverTheTimeOfDayInUtc() {
         Random random = new Random(2);
-        List<OffsetTime> pool = pool(random, ConstraintEquivalenceTest::randomTime, Times::parse);
+        List<OffsetTime> pool = pool(
+                random, ConstraintEquivalenceTest::randomTime, TimeFormat.STANDARD::readOffsetTime);
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<OffsetTime> bounds = Bounds.random(random, pool);
             Optional<Long> fractionDigits = randomFractionDigits(random);
@@ -84,7 +85,8 @@ class ConstraintEquivalenceTest {
     @Test
     void dateTimeOptionsJudgeAsTheOracleOverTheInstant() {
         Random random = new Random(3);
-        List<OffsetDateTime> pool = pool(random, ConstraintEquivalenceTest::randomDateTime, DateTimes::parse);
+        List<OffsetDateTime> pool = pool(random, ConstraintEquivalenceTest::randomDateTime,
+                DateTimeFormat.STANDARD::readOffsetDateTime);
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<OffsetDateTime> bounds = Bounds.random(random, pool);
             Optional<Long> fractionDigits = randomFractionDigits(random);
@@ -122,8 +124,9 @@ class ConstraintEquivalenceTest {
         for (LocalDate date = LocalDate.of(0, 1, 1); !date.isAfter(last); date = date.plusDays(1)) {
             LocalTime time = LocalTime.ofSecondOfDay(random.nextInt(86_400));
             int offsetMinutes = random.nextInt(-1439, 1440);
-            int end = DateTimes.writeText(date.getYear(), date.getMonthValue(), date.getDayOfMonth(), time.getHour(),
-                    time.getMinute(), time.getSecond(), 0, offsetMinutes * 60, false, ZReading.RFC_9557, text, 0);
+            int end = DateTimeFormat.STANDARD.write(
+                    text, 0, date.getYear(), date.getMonthValue(), date.getDayOfMonth(), time.getHour(), time.getMinute(
+                    ), time.getSecond(), 0, offsetMinutes * 60, false);
             OffsetDateTime instant = OffsetDateTime.of(LocalDateTime.of(date, time).minusMinutes(offsetMinutes),
                     ZoneOffset.UTC);
             assertTrue(DateTimeFormat.builder().min(instant).max(instant).build().isValid(text, 0, end),

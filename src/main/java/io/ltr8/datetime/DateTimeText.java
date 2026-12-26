@@ -1,11 +1,5 @@
 package io.ltr8.datetime;
 
-import io.ltr8.datetime.DateTimeTextException.Reason;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.OffsetTime;
-import java.time.ZoneOffset;
 import java.util.Objects;
 
 /**
@@ -27,41 +21,6 @@ final class DateTimeText {
         100_000_000};
 
     private DateTimeText() {
-    }
-
-    static String date(LocalDate date) {
-        Objects.requireNonNull(date, "date");
-        checkYear(date.getYear());
-        byte[] text = new byte[DATE];
-        writeDate(text, 0, date.getYear(), date.getMonthValue(), date.getDayOfMonth());
-        return new String(text, StandardCharsets.ISO_8859_1);
-    }
-
-    static String time(OffsetTime time, ZeroOffset zeroOffset) {
-        Objects.requireNonNull(time, "time");
-        Objects.requireNonNull(zeroOffset, "zeroOffset");
-        int offset = offsetSeconds(time.getOffset());
-        byte[] text = new byte[LONGEST_TIME];
-        int end = writeTime(text, 0, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset,
-                unknown(offset, zeroOffset), ZReading.RFC_9557);
-        return new String(text, 0, end, StandardCharsets.ISO_8859_1);
-    }
-
-    static String dateTime(OffsetDateTime dateTime, ZeroOffset zeroOffset) {
-        Objects.requireNonNull(dateTime, "dateTime");
-        Objects.requireNonNull(zeroOffset, "zeroOffset");
-        checkYear(dateTime.getYear());
-        int offset = offsetSeconds(dateTime.getOffset());
-        byte[] text = new byte[DATE + 1 + LONGEST_TIME];
-        int end = writeDateTime(text, 0, dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth(),
-                dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), dateTime.getNano(), offset,
-                unknown(offset, zeroOffset), ZReading.RFC_9557);
-        return new String(text, 0, end, StandardCharsets.ISO_8859_1);
-    }
-
-    /** The caller's word is asked only of an offset of zero: a value at any other names its offset. */
-    private static boolean unknown(int offsetSeconds, ZeroOffset zeroOffset) {
-        return offsetSeconds == 0 && zeroOffset == ZeroOffset.UNKNOWN;
     }
 
     static int writeDate(int year, int month, int day, byte[] destination, int offset) {
@@ -86,20 +45,6 @@ final class DateTimeText {
         checkRoom(destination, offset, DATE + 1, nano, letter(offsetSeconds, unknownOffset, zReading));
         return writeDateTime(destination, offset, year, month, day, hour, minute, second, nano, offsetSeconds,
                 unknownOffset, zReading);
-    }
-
-    private static void checkYear(int year) {
-        if (year < 0 || year > LARGEST_YEAR) {
-            throw new DateTimeTextException(Reason.YEAR);
-        }
-    }
-
-    private static int offsetSeconds(ZoneOffset offset) {
-        int seconds = offset.getTotalSeconds();
-        if (seconds % 60 != 0) {
-            throw new DateTimeTextException(Reason.OFFSET_SECONDS);
-        }
-        return seconds;
     }
 
     /** The fields of a date a read gives, and no other: a writer writes only what its reader reads back. */

@@ -12,11 +12,32 @@ import java.util.Optional;
  * Reads a period and writes it, under one set of options: from {@link #builder()}. Immutable, and as safe to share
  * between threads as the refusals it is built with; safe where it is given none.
  *
+ * <p>A calendar span read strictly to a {@link Period}: a signed whole number of months, of which a year is twelve, so
+ * {@code P1Y} and {@code P12M} are one value, and {@code P0Y}, {@code P0M} and {@code -P0M} are one value. The period
+ * returned is in years and months, each of the sign of the whole, as {@link Period#normalized()} gives, and has no
+ * days.
+ *
+ * <p><b>The form is RFC 3339 Appendix A's {@code duration}, cut as XML Schema 1.1 Part 2 cuts ISO 8601's duration</b>:
+ * this is the calendar cut, {@code yearMonthDuration} (§3.4.26), and {@link DurationFormat} reads the other,
+ * {@code dayTimeDuration} (§3.4.27). A week, a day and a time part each have a fixed number of seconds and no number
+ * of months, so none is a component here. What is read is an optional {@code -}, then {@code P}, then {@code nY},
+ * {@code nM}, or both in that order, each {@code n} one or more of {@code 0} to {@code 9}, with no fraction.
+ *
+ * <p>Against RFC 3339's {@code duration} that is wider by the sign, and narrower by the cut, which drops the day
+ * {@code dur-month} may carry ({@code P1M15D}) and the time part of {@code dur-date}; it is {@code yearMonthDuration}'s
+ * form. Its range is narrower than either form's: this library's range is a signed 32-bit number of months,
+ * {@code -2147483648} to {@code 2147483647}, which every common host holds, and a text naming more is refused for
+ * that limit, which no option moves ({@link SpanLimitException.Limit#MONTHS_RANGE}).
+ *
+ * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
+ * {@link PeriodConstraintException}: the bound is this library's, and {@link PeriodFormat#builder()} makes a format of
+ * another, 512 at most, and a write refuses a period whose text is outside the lengths.
+ *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
- * ASCII or UTF-8. It judges the text's length first, against {@code minLength} and {@code maxLength}, in code points,
- * as {@link Periods} counts them: a text of more than {@code maxLength}, 64 unless it is set, is refused whatever it
- * spells. It then reads the form as {@link Periods#parse} does, and judges the period against its lower bound,
- * {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}, then {@code multipleOf}.
+ * ASCII or UTF-8. It judges the text's length first, against {@code minLength} and {@code maxLength}, in code points, a
+ * pair one and a lone surrogate one: a text of more than {@code maxLength}, 64 unless it is set, is refused whatever it
+ * spells. It then reads the form strictly, as above, and judges the period against its lower bound, {@code min} or
+ * {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}, then {@code multipleOf}.
  * <b>Each compares the number of months</b>, {@link Period#toTotalMonths()}: {@code P1Y} and {@code P12M} are one
  * bound. {@code multipleOf} judges the magnitude, so {@code -P6M} is a multiple of {@code P3M}. Each read is named for
  * what it answers: {@link #readPeriod}, {@link #readString}, the text as given, and
@@ -30,7 +51,8 @@ import java.util.Optional;
  * which reads back as {@code Period.of(1, 6, 0)}, its {@code normalized()} value. It refuses where that read would
  * refuse the text, its length among it, and a value the form has no text for, through the format's
  * {@link WriteRefusal}, and the sink is then as it was. A write of a {@code String} appends it as given, where a read
- * of it would succeed.
+ * of it would succeed. A write of the parts also writes into a {@code byte[]}, from an offset, and answers the index
+ * after the text, under the same refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -309,6 +331,29 @@ public final class PeriodFormat {
      */
     public void write(StringBuilder sink, int months) {
         Objects.requireNonNull(sink, "sink");
+        check(months);
+        SpanText.appendPeriod(sink, months);
+    }
+
+    /**
+     * Writes the period of {@code months}, as a {@link PeriodValue} is handed them, into {@code destination} from
+     * {@code offset}: ASCII octets, as {@link #write(StringBuilder, int)} appends them, under the same refusals.
+     *
+     * @return the index after the last octet written
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write to a {@code StringBuilder}
+     *         refuses
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, int months) {
+        Objects.requireNonNull(destination, "destination");
+        check(months);
+        return SpanText.writePeriod(months, destination, offset);
+    }
+
+    /** Refuses a period the options refuse. */
+    private void check(int months) {
         int length = SpanText.periodLength(months);
         if (length < minLength) {
             throw writeRefusal.constraint(this, Constraint.MIN_LENGTH);
@@ -320,7 +365,6 @@ public final class PeriodFormat {
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
-        SpanText.appendPeriod(sink, months);
     }
 
     /**

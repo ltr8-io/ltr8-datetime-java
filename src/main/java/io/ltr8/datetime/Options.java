@@ -76,10 +76,10 @@ final class Options {
         };
     }
 
-    /** Refuses a duration, unless null, whose magnitude is past what {@link Durations} reads. */
+    /** Refuses a duration, unless null, whose magnitude is past what {@link DurationFormat} reads. */
     static void checkMagnitude(String name, Duration duration) {
-        if (duration != null && (duration.compareTo(Durations.LONGEST) > 0
-                || duration.compareTo(Durations.LONGEST_NEGATED) < 0)) {
+        if (duration != null && (duration.compareTo(SpanText.LONGEST) > 0
+                || duration.compareTo(SpanText.LONGEST_NEGATED) < 0)) {
             throw new IllegalArgumentException(name + " " + duration + " has a magnitude past 2^63 - 1 nanoseconds, "
                     + "which no duration read has");
         }

@@ -19,7 +19,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Every limit is refused as the limit kind of its family, with its figure and its index, through every entry point:
- * the facade and the format, whole, over a range and over octets, the throwing refusal and a caller's own.
+ * the format's {@code STANDARD} and the format, whole, over a range and over octets, the throwing refusal and a
+ * caller's own.
  */
 class LimitTest {
 
@@ -139,21 +140,21 @@ class LimitTest {
     enum Format {
         TIME, DATE_TIME, DURATION, PERIOD;
 
-        Object facade(CharSequence text, int from, int to) {
+        Object standard(CharSequence text, int from, int to) {
             return switch (this) {
-                case TIME -> Times.parse(text, from, to);
-                case DATE_TIME -> DateTimes.parse(text, from, to);
-                case DURATION -> Durations.parse(text, from, to);
-                case PERIOD -> Periods.parse(text, from, to);
+                case TIME -> TimeFormat.STANDARD.readOffsetTime(text, from, to);
+                case DATE_TIME -> DateTimeFormat.STANDARD.readOffsetDateTime(text, from, to);
+                case DURATION -> DurationFormat.STANDARD.readDuration(text, from, to);
+                case PERIOD -> PeriodFormat.STANDARD.readPeriod(text, from, to);
             };
         }
 
-        Object facade(byte[] text, int from, int to) {
+        Object standard(byte[] text, int from, int to) {
             return switch (this) {
-                case TIME -> Times.parse(text, from, to);
-                case DATE_TIME -> DateTimes.parse(text, from, to);
-                case DURATION -> Durations.parse(text, from, to);
-                case PERIOD -> Periods.parse(text, from, to);
+                case TIME -> TimeFormat.STANDARD.readOffsetTime(text, from, to);
+                case DATE_TIME -> DateTimeFormat.STANDARD.readOffsetDateTime(text, from, to);
+                case DURATION -> DurationFormat.STANDARD.readDuration(text, from, to);
+                case PERIOD -> PeriodFormat.STANDARD.readPeriod(text, from, to);
             };
         }
 
@@ -186,19 +187,19 @@ class LimitTest {
 
         boolean tryParses(CharSequence text) {
             return switch (this) {
-                case TIME -> Times.tryParse(text).isPresent();
-                case DATE_TIME -> DateTimes.tryParse(text).isPresent();
-                case DURATION -> Durations.tryParse(text).isPresent();
-                case PERIOD -> Periods.tryParse(text).isPresent();
+                case TIME -> TimeFormat.STANDARD.tryReadOffsetTime(text).isPresent();
+                case DATE_TIME -> DateTimeFormat.STANDARD.tryReadOffsetDateTime(text).isPresent();
+                case DURATION -> DurationFormat.STANDARD.tryReadDuration(text).isPresent();
+                case PERIOD -> PeriodFormat.STANDARD.tryReadPeriod(text).isPresent();
             };
         }
 
         boolean isValid(CharSequence text) {
             return switch (this) {
-                case TIME -> Times.isValid(text);
-                case DATE_TIME -> DateTimes.isValid(text);
-                case DURATION -> Durations.isValid(text);
-                case PERIOD -> Periods.isValid(text);
+                case TIME -> TimeFormat.STANDARD.isValid(text);
+                case DATE_TIME -> DateTimeFormat.STANDARD.isValid(text);
+                case DURATION -> DurationFormat.STANDARD.isValid(text);
+                case PERIOD -> PeriodFormat.STANDARD.isValid(text);
             };
         }
     }
@@ -253,9 +254,9 @@ class LimitTest {
         String buffer = "P1" + text + "D-";
         byte[] octets = buffer.getBytes(StandardCharsets.UTF_8);
         int to = 2 + text.length();
-        assertEquals(expected, thrown(() -> format.facade(text, 0, text.length())), "the facade");
-        assertEquals(shifted, thrown(() -> format.facade(buffer, 2, to)), "the facade over a range");
-        assertEquals(shifted, thrown(() -> format.facade(octets, 2, to)), "the facade over octets");
+        assertEquals(expected, thrown(() -> format.standard(text, 0, text.length())), "STANDARD");
+        assertEquals(shifted, thrown(() -> format.standard(buffer, 2, to)), "STANDARD over a range");
+        assertEquals(shifted, thrown(() -> format.standard(octets, 2, to)), "STANDARD over octets");
         assertEquals(expected, thrown(() -> format.any(text, 0, text.length())), "the format");
         assertEquals(shifted, thrown(() -> format.any(buffer, 2, to)), "the format over a range");
         assertEquals(expected, format.reading(text, 0, text.length()), "a caller's refusal");
@@ -267,7 +268,7 @@ class LimitTest {
     @ParameterizedTest
     @MethodSource("limits")
     void theMessageNamesTheIndexAndTheBound(Format format, String text, Enum<?> limit, long bound, int index) {
-        String message = assertThrows(IllegalArgumentException.class, () -> format.facade(text, 0, text.length()))
+        String message = assertThrows(IllegalArgumentException.class, () -> format.standard(text, 0, text.length()))
                 .getMessage();
         assertTrue(Pattern.compile("\\bindex " + index + "\\b").matcher(message).find(), message);
         assertTrue(Pattern.compile("(^|[^0-9-])" + bound + "\\b").matcher(message).find(), message);
@@ -277,17 +278,21 @@ class LimitTest {
     @Test
     void aSwitchOverEachBaseNeedsNoDefault() {
         assertEquals("limit", kind(assertThrows(DateTimeParserException.class,
-                () -> Times.parse("12:00:00.0000000000Z"))));
-        assertEquals("syntax", kind(assertThrows(DateTimeParserException.class, () -> Dates.parse("2026-13-01"))));
+                () -> TimeFormat.STANDARD.readOffsetTime("12:00:00.0000000000Z"))));
+        assertEquals("syntax", kind(
+                assertThrows(DateTimeParserException.class, () -> DateFormat.STANDARD.readLocalDate("2026-13-01"))));
         assertEquals("constraint", kind(assertThrows(DateTimeParserException.class,
                 () -> TimeFormat.builder().fractionDigits(0).build().readOffsetTime("12:00:00.5Z"))));
         assertEquals("constraint", kind(assertThrows(DateTimeParserException.class,
-                () -> EpochSeconds.parse("253402300800"))));
-        assertEquals("syntax", kind(assertThrows(DateTimeParserException.class, () -> EpochSeconds.parse("007"))));
-        assertEquals("limit", kind(assertThrows(SpanParserException.class, () -> Periods.parse("P2147483648M"))));
-        assertEquals("syntax", kind(assertThrows(SpanParserException.class, () -> Durations.parse("P1M"))));
+                () -> EpochSecondsFormat.STANDARD.readInstant("253402300800"))));
+        assertEquals("syntax", kind(
+                assertThrows(DateTimeParserException.class, () -> EpochSecondsFormat.STANDARD.readInstant("007"))));
+        assertEquals("limit", kind(
+                assertThrows(SpanParserException.class, () -> PeriodFormat.STANDARD.readPeriod("P2147483648M"))));
+        assertEquals("syntax", kind(
+                assertThrows(SpanParserException.class, () -> DurationFormat.STANDARD.readDuration("P1M"))));
         assertEquals("constraint", kind(assertThrows(SpanParserException.class,
-                () -> Durations.parse("PT" + "0".repeat(64) + "1S"))));
+                () -> DurationFormat.STANDARD.readDuration("PT" + "0".repeat(64) + "1S"))));
     }
 
     private static String kind(DateTimeParserException refusal) {

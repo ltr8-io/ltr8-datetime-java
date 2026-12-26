@@ -69,36 +69,36 @@ class CharSequenceInputTest {
         int to = from + text.length();
         CharSequence alone = new Guarded(text, 0, text.length(), false);
         CharSequence ranged = new Guarded(buffer, from, to, false);
-        Object date = Dates.tryParse(text).orElse(null);
-        OffsetTime time = Times.tryParse(text).orElse(null);
-        Object dateTime = DateTimes.tryParse(text).orElse(null);
-        assertEquals(date, Dates.tryParse(alone).orElse(null));
-        assertEquals(date, Dates.tryParse(ranged, from, to).orElse(null));
-        assertEquals(date != null, Dates.isValid(ranged, from, to));
+        Object date = DateFormat.STANDARD.tryReadLocalDate(text).orElse(null);
+        OffsetTime time = TimeFormat.STANDARD.tryReadOffsetTime(text).orElse(null);
+        Object dateTime = DateTimeFormat.STANDARD.tryReadOffsetDateTime(text).orElse(null);
+        assertEquals(date, DateFormat.STANDARD.tryReadLocalDate(alone).orElse(null));
+        assertEquals(date, DateFormat.STANDARD.tryReadLocalDate(ranged, from, to).orElse(null));
+        assertEquals(date != null, DateFormat.STANDARD.isValid(ranged, from, to));
         assertEquals(date, DateFormat.STANDARD.tryReadLocalDate(ranged, from, to).orElse(null));
         assertEquals(date != null, DateFormat.STANDARD.isValid(alone));
-        assertEquals(time, Times.tryParse(alone).orElse(null));
-        assertEquals(time, Times.tryParse(ranged, from, to).orElse(null));
-        assertEquals(time != null, Times.isValid(ranged, from, to));
+        assertEquals(time, TimeFormat.STANDARD.tryReadOffsetTime(alone).orElse(null));
+        assertEquals(time, TimeFormat.STANDARD.tryReadOffsetTime(ranged, from, to).orElse(null));
+        assertEquals(time != null, TimeFormat.STANDARD.isValid(ranged, from, to));
         assertEquals(time, TimeFormat.STANDARD.tryReadOffsetTime(ranged, from, to).orElse(null));
         TimeFormat millis = TimeFormat.builder().fractionDigits(3).build();
         boolean onTheGrid = time != null && millis.violation(time).isEmpty();
         assertEquals(onTheGrid, millis.isValid(alone));
         assertEquals(onTheGrid, millis.tryReadOffsetTime(ranged, from, to).isPresent());
-        assertEquals(dateTime, DateTimes.tryParse(alone).orElse(null));
-        assertEquals(dateTime, DateTimes.tryParse(ranged, from, to).orElse(null));
-        assertEquals(dateTime != null, DateTimes.isValid(ranged, from, to));
+        assertEquals(dateTime, DateTimeFormat.STANDARD.tryReadOffsetDateTime(alone).orElse(null));
+        assertEquals(dateTime, DateTimeFormat.STANDARD.tryReadOffsetDateTime(ranged, from, to).orElse(null));
+        assertEquals(dateTime != null, DateTimeFormat.STANDARD.isValid(ranged, from, to));
         assertEquals(dateTime, DateTimeFormat.STANDARD.tryReadOffsetDateTime(ranged, from, to).orElse(null));
         if (date != null) {
-            assertEquals(date, Dates.parse(ranged, from, to));
+            assertEquals(date, DateFormat.STANDARD.readLocalDate(ranged, from, to));
             assertEquals(date, DateFormat.STANDARD.readLocalDate(alone));
         }
         if (time != null) {
-            assertEquals(time, Times.parse(ranged, from, to));
+            assertEquals(time, TimeFormat.STANDARD.readOffsetTime(ranged, from, to));
             assertEquals(time, TimeFormat.STANDARD.readOffsetTime(alone));
         }
         if (dateTime != null) {
-            assertEquals(dateTime, DateTimes.parse(ranged, from, to));
+            assertEquals(dateTime, DateTimeFormat.STANDARD.readOffsetDateTime(ranged, from, to));
             assertEquals(dateTime, DateTimeFormat.STANDARD.readOffsetDateTime(alone));
         }
     }
@@ -137,22 +137,22 @@ class CharSequenceInputTest {
         int to = from + text.length();
         CharSequence alone = new Guarded(text, 0, text.length(), false);
         CharSequence ranged = new Guarded(buffer, from, to, false);
-        Object duration = Durations.tryParse(text).orElse(null);
-        Object period = Periods.tryParse(text).orElse(null);
-        assertEquals(duration, Durations.tryParse(alone).orElse(null));
-        assertEquals(duration, Durations.tryParse(ranged, from, to).orElse(null));
-        assertEquals(duration != null, Durations.isValid(ranged, from, to));
+        Object duration = DurationFormat.STANDARD.tryReadDuration(text).orElse(null);
+        Object period = PeriodFormat.STANDARD.tryReadPeriod(text).orElse(null);
+        assertEquals(duration, DurationFormat.STANDARD.tryReadDuration(alone).orElse(null));
         assertEquals(duration, DurationFormat.STANDARD.tryReadDuration(ranged, from, to).orElse(null));
-        assertEquals(period, Periods.tryParse(alone).orElse(null));
-        assertEquals(period, Periods.tryParse(ranged, from, to).orElse(null));
-        assertEquals(period != null, Periods.isValid(ranged, from, to));
+        assertEquals(duration != null, DurationFormat.STANDARD.isValid(ranged, from, to));
+        assertEquals(duration, DurationFormat.STANDARD.tryReadDuration(ranged, from, to).orElse(null));
+        assertEquals(period, PeriodFormat.STANDARD.tryReadPeriod(alone).orElse(null));
+        assertEquals(period, PeriodFormat.STANDARD.tryReadPeriod(ranged, from, to).orElse(null));
+        assertEquals(period != null, PeriodFormat.STANDARD.isValid(ranged, from, to));
         assertEquals(period, PeriodFormat.STANDARD.tryReadPeriod(ranged, from, to).orElse(null));
         if (duration != null) {
-            assertEquals(duration, Durations.parse(ranged, from, to));
+            assertEquals(duration, DurationFormat.STANDARD.readDuration(ranged, from, to));
             assertEquals(duration, DurationFormat.STANDARD.readDuration(alone));
         }
         if (period != null) {
-            assertEquals(period, Periods.parse(ranged, from, to));
+            assertEquals(period, PeriodFormat.STANDARD.readPeriod(ranged, from, to));
             assertEquals(period, PeriodFormat.STANDARD.readPeriod(alone));
         }
     }

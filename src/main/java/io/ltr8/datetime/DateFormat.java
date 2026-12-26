@@ -10,8 +10,14 @@ import java.util.Optional;
  * Reads RFC 3339's {@code full-date} and writes it, under one set of options: from {@link #builder()}. Immutable, and
  * as safe to share between threads as the refusals it is built with; safe where it is given none.
  *
+ * <p>RFC 3339's {@code full-date} read strictly to a {@link LocalDate}: {@code YYYY-MM-DD}, exactly four digits of year
+ * and two each of month and day, {@code 0} to {@code 9} only, separated by single hyphens, the day within its month
+ * in the proleptic Gregorian calendar. Nothing else is accepted: no sign or fifth digit of year, which
+ * {@link LocalDate#parse} accepts, no short field, no space before or after. Every year from {@code 0000} to
+ * {@code 9999} is one, {@code 0000} a leap year. {@link LocalDate#toString()} writes the same form for those years.
+ *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
- * ASCII or UTF-8. It reads the form as {@link Dates#parse} does, then judges the date against its lower bound,
+ * ASCII or UTF-8. It reads the form strictly, as above, then judges the date against its lower bound,
  * {@code min} or {@code exclusiveMin}, and then its upper, {@code max} or {@code exclusiveMax}, in the calendar's
  * order. Each read is named for what it answers: {@link #readLocalDate}, {@link #readString}, the text as given, and
  * {@link #readValue(CharSequence, DateValue)}, what the caller's value function makes of the fields, given at the read. A
@@ -21,7 +27,8 @@ import java.util.Optional;
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value:
  * {@code YYYY-MM-DD}, the one spelling a date has. It refuses where that read would refuse the text, and a value the
  * form has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a
- * {@code String} appends it as given, where a read of it would succeed.
+ * {@code String} appends it as given, where a read of it would succeed. A write of the parts also writes into a
+ * {@code byte[]}, from an offset, and answers the index after the text, under the same refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -277,8 +284,33 @@ public final class DateFormat {
         sink.append(text);
     }
 
-    /** {@code fields} where they are a caller's, which no {@code LocalDate} has checked. */
+    /**
+     * Writes the date {@code year}-{@code month}-{@code day}, the fields a {@link DateValue} is handed, into
+     * {@code destination} from {@code offset}: 10 ASCII octets, as {@link #write(StringBuilder, int, int, int)}
+     * appends them, under the same refusals.
+     *
+     * @return the index after the last octet written, {@code offset + 10}
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as {@link #write(StringBuilder,
+     *         LocalDate)} refuses
+     * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
+     *         month, which no read hands a value function
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, int year, int month, int day) {
+        Objects.requireNonNull(destination, "destination");
+        check(year, month, day, true);
+        return DateTimeText.writeDate(year, month, day, destination, offset);
+    }
+
     private void write(StringBuilder sink, int year, int month, int day, boolean fields) {
+        check(year, month, day, fields);
+        DateTimeText.appendDate(sink, year, month, day);
+    }
+
+    /** Refuses a date the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
+    private void check(int year, int month, int day, boolean fields) {
         if (year < 0 || year > Formats.LARGEST_YEAR) {
             throw writeRefusal.unwritable(DateTimeTextException.Reason.YEAR);
         }
@@ -290,7 +322,6 @@ public final class DateFormat {
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
-        DateTimeText.appendDate(sink, year, month, day);
     }
 
     /**

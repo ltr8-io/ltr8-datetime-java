@@ -92,7 +92,7 @@ class SpanParseAllocationTest {
     private static final String DURATION_PAST = "P106752D";
     private static final Duration DURATION_VALUE = Duration.ofSeconds(91_800, 500_000_000);
     // As in DateTimeParseAllocationTest: a text row's value is its String made from octets, as text makes it.
-    private static final byte[] DURATION_TEXT = Durations.text(DURATION_VALUE).getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] DURATION_TEXT = Written.duration(DURATION_VALUE).getBytes(StandardCharsets.ISO_8859_1);
     private static final DurationFormat DURATION_READING = DurationFormat.builder()
             .readRefusal(DURATION_REFUSAL).build();
     private static final DurationFormat.Builder DURATION_OPTIONS = DurationFormat.builder().min(Duration.ZERO)
@@ -130,37 +130,53 @@ class SpanParseAllocationTest {
     void duration() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("Duration");
         Runnable value = () -> sink = Duration.ofSeconds(91_800, 500_000_000);
-        ledger.noneBeyond("Durations.parse \"" + DURATION + "\"", () -> sink = Durations.parse(DURATION), value);
-        ledger.noneBeyond("Durations.parse ranged", () -> sink = Durations.parse(DURATION_IN_BUFFER, DURATION_FROM,
+        ledger.noneBeyond("DurationFormat.STANDARD.read \"" + DURATION + "\"", () ->
+                sink = DurationFormat.STANDARD.readDuration(DURATION), value);
+        ledger.noneBeyond("DurationFormat.STANDARD.read ranged", () -> sink = DurationFormat.STANDARD.readDuration(
+                DURATION_IN_BUFFER, DURATION_FROM,
                 DURATION_TO), value);
-        ledger.noneBeyond("Durations.parse StringBuilder", () -> sink = Durations.parse(DURATION_BUILDER), value);
-        ledger.noneBeyond("Durations.parse byte[]", () -> sink = Durations.parse(DURATION_OCTETS, DURATION_FROM,
+        ledger.noneBeyond("DurationFormat.STANDARD.read StringBuilder", () ->
+                sink = DurationFormat.STANDARD.readDuration(DURATION_BUILDER), value);
+        ledger.noneBeyond("DurationFormat.STANDARD.read byte[]", () -> sink = DurationFormat.STANDARD.readDuration(
+                DURATION_OCTETS, DURATION_FROM,
                 DURATION_TO), value);
-        ledger.beyondAtMost("Durations.tryParse", () -> sink = Durations.tryParse(DURATION), value, OPTIONAL);
-        ledger.beyondAtMost("Durations.tryParse ranged", () -> sink = Durations.tryParse(DURATION_IN_BUFFER,
+        ledger.beyondAtMost("DurationFormat.STANDARD.tryRead", () -> sink = DurationFormat.STANDARD.tryReadDuration(
+                DURATION), value, OPTIONAL);
+        ledger.beyondAtMost("DurationFormat.STANDARD.tryRead ranged", () ->
+                sink = DurationFormat.STANDARD.tryReadDuration(DURATION_IN_BUFFER,
                 DURATION_FROM, DURATION_TO), value, OPTIONAL);
-        ledger.none("Durations.isValid", () -> sink = Durations.isValid(DURATION));
-        ledger.none("Durations.isValid ranged", () -> sink = Durations.isValid(DURATION_IN_BUFFER, DURATION_FROM,
+        ledger.none("DurationFormat.STANDARD.isValid", () -> sink = DurationFormat.STANDARD.isValid(DURATION));
+        ledger.none("DurationFormat.STANDARD.isValid ranged", () -> sink = DurationFormat.STANDARD.isValid(
+                DURATION_IN_BUFFER, DURATION_FROM,
                 DURATION_TO));
-        ledger.none("Durations.isValid byte[]", () -> sink = Durations.isValid(DURATION_OCTETS, DURATION_FROM,
+        ledger.none("DurationFormat.STANDARD.isValid byte[]", () -> sink = DurationFormat.STANDARD.isValid(
+                DURATION_OCTETS, DURATION_FROM,
                 DURATION_TO));
-        ledger.throwsAtMost("Durations.parse refused \"" + DURATION_REFUSED + "\"", SpanSyntaxException.class,
-                () -> sink = Durations.parse(DURATION_REFUSED), 2864);
-        ledger.none("Durations.tryParse refused", () -> sink = Durations.tryParse(DURATION_REFUSED));
-        ledger.none("Durations.isValid refused", () -> sink = Durations.isValid(DURATION_REFUSED));
-        ledger.throwsAtMost("Durations.parse refused for a limit \"" + DURATION_PAST + "\"", SpanLimitException.class,
-                () -> sink = Durations.parse(DURATION_PAST), 2944);
-        ledger.none("Durations.tryParse refused for a limit", () -> sink = Durations.tryParse(DURATION_PAST));
-        ledger.none("Durations.isValid refused for a limit", () -> sink = Durations.isValid(DURATION_PAST));
+        ledger.throwsAtMost("DurationFormat.STANDARD.read refused \"" + DURATION_REFUSED + "\"",
+                SpanSyntaxException.class,
+                () -> sink = DurationFormat.STANDARD.readDuration(DURATION_REFUSED), 2864);
+        ledger.none("DurationFormat.STANDARD.tryRead refused", () -> sink = DurationFormat.STANDARD.tryReadDuration(
+                DURATION_REFUSED));
+        ledger.none("DurationFormat.STANDARD.isValid refused", () -> sink = DurationFormat.STANDARD.isValid(
+                DURATION_REFUSED));
+        ledger.throwsAtMost("DurationFormat.STANDARD.read refused for a limit \"" + DURATION_PAST + "\"",
+                SpanLimitException.class,
+                () -> sink = DurationFormat.STANDARD.readDuration(DURATION_PAST), 2944);
+        ledger.none("DurationFormat.STANDARD.tryRead refused for a limit", () ->
+                sink = DurationFormat.STANDARD.tryReadDuration(DURATION_PAST));
+        ledger.none("DurationFormat.STANDARD.isValid refused for a limit", () -> sink = DurationFormat.STANDARD.isValid(
+                DURATION_PAST));
         ledger.none("a format reading the caller's functions, refused for a limit",
                 answered(() -> sink = DURATION_READING.readValue(DURATION_PAST, DURATION_FIELDS)));
 
-        ledger.throwsAtMost("Durations.parse refused for its length", DurationConstraintException.class,
-                () -> sink = Durations.parse(LONG), 2800);
-        ledger.none("Durations.tryParse refused for its length", () -> sink = Durations.tryParse(LONG));
-        ledger.none("Durations.isValid refused for its length", () -> sink = Durations.isValid(LONG));
-        ledger.none("Durations.isValid byte[] refused for its length",
-                () -> sink = Durations.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
+        ledger.throwsAtMost("DurationFormat.STANDARD.read refused for its length", DurationConstraintException.class,
+                () -> sink = DurationFormat.STANDARD.readDuration(LONG), 2800);
+        ledger.none("DurationFormat.STANDARD.tryRead refused for its length", () ->
+                sink = DurationFormat.STANDARD.tryReadDuration(LONG));
+        ledger.none("DurationFormat.STANDARD.isValid refused for its length", () ->
+                sink = DurationFormat.STANDARD.isValid(LONG));
+        ledger.none("DurationFormat.STANDARD.isValid byte[] refused for its length",
+                () -> sink = DurationFormat.STANDARD.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
         ledger.none("a format reading the caller's functions, refused for its length",
                 answered(() -> sink = DURATION_READING.readValue(LONG, DURATION_FIELDS)));
         ledger.atMost("the same, byte[]: the octets' view", answered(() -> sink = DURATION_READING.readValue(
@@ -184,20 +200,6 @@ class SpanParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = DURATION_READING.tryReadValue(DURATION_REFUSED,
                 DURATION_FIELDS));
 
-        ledger.noneBeyond("DurationFormat.STANDARD.read", () -> sink = DurationFormat.STANDARD.readDuration(DURATION),
-                value);
-        ledger.noneBeyond("DurationFormat.STANDARD.read ranged", () -> sink = DurationFormat.STANDARD.readDuration(
-                DURATION_IN_BUFFER, DURATION_FROM, DURATION_TO), value);
-        ledger.beyondAtMost("DurationFormat.STANDARD.tryRead",
-                () -> sink = DurationFormat.STANDARD.tryReadDuration(DURATION),
-                value, OPTIONAL);
-        ledger.none("DurationFormat.STANDARD.isValid", () -> sink = DurationFormat.STANDARD.isValid(DURATION));
-        ledger.throwsAtMost("DurationFormat.STANDARD.read refused", SpanSyntaxException.class,
-                () -> sink = DurationFormat.STANDARD.readDuration(DURATION_REFUSED), 2864);
-        ledger.none("DurationFormat.STANDARD.tryRead refused", () -> sink = DurationFormat.STANDARD.tryReadDuration(
-                DURATION_REFUSED));
-        ledger.none("DurationFormat.STANDARD.isValid refused",
-                () -> sink = DurationFormat.STANDARD.isValid(DURATION_REFUSED));
 
         ledger.noneBeyond("a configured format .parse", () -> sink = DURATION_CONFIGURED.readDuration(DURATION), value);
         ledger.beyondAtMost("a configured format .tryParse", () -> sink = DURATION_CONFIGURED.tryReadDuration(
@@ -212,44 +214,58 @@ class SpanParseAllocationTest {
         ledger.none("a configured format reading the caller's functions, refused",
                 answered(() -> sink = DURATION_CONFIGURED_READING.readValue(DURATION_OUTSIDE, DURATION_FIELDS)));
 
-        ledger.beyondAtMost("Durations.text", () -> sink = Durations.text(DURATION_VALUE),
-                () -> sink = new String(DURATION_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[27]);
-        ledger.none("Durations.writeText", () -> sink = Durations.writeText(91_800, 500_000_000, DESTINATION, 0));
+        ledger.none("DurationFormat.STANDARD.write into a byte[]", () -> sink = DurationFormat.STANDARD.write(
+                DESTINATION, 0, 91_800, 500_000_000));
     }
 
     @Test
     void period() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("Period");
         Runnable value = () -> sink = Period.of(1, 6, 0);
-        ledger.noneBeyond("Periods.parse \"" + PERIOD + "\"", () -> sink = Periods.parse(PERIOD), value);
-        ledger.noneBeyond("Periods.parse ranged", () -> sink = Periods.parse(PERIOD_IN_BUFFER, PERIOD_FROM,
+        ledger.noneBeyond("PeriodFormat.STANDARD.read \"" + PERIOD + "\"", () ->
+                sink = PeriodFormat.STANDARD.readPeriod(PERIOD), value);
+        ledger.noneBeyond("PeriodFormat.STANDARD.read ranged", () -> sink = PeriodFormat.STANDARD.readPeriod(
+                PERIOD_IN_BUFFER, PERIOD_FROM,
                 PERIOD_TO), value);
-        ledger.noneBeyond("Periods.parse StringBuilder", () -> sink = Periods.parse(PERIOD_BUILDER), value);
-        ledger.noneBeyond("Periods.parse byte[]", () -> sink = Periods.parse(PERIOD_OCTETS, PERIOD_FROM, PERIOD_TO),
+        ledger.noneBeyond("PeriodFormat.STANDARD.read StringBuilder", () -> sink = PeriodFormat.STANDARD.readPeriod(
+                PERIOD_BUILDER), value);
+        ledger.noneBeyond("PeriodFormat.STANDARD.read byte[]", () -> sink = PeriodFormat.STANDARD.readPeriod(
+                PERIOD_OCTETS, PERIOD_FROM, PERIOD_TO),
                 value);
-        ledger.beyondAtMost("Periods.tryParse", () -> sink = Periods.tryParse(PERIOD), value, OPTIONAL);
-        ledger.beyondAtMost("Periods.tryParse ranged", () -> sink = Periods.tryParse(PERIOD_IN_BUFFER, PERIOD_FROM,
+        ledger.beyondAtMost("PeriodFormat.STANDARD.tryRead", () -> sink = PeriodFormat.STANDARD.tryReadPeriod(PERIOD),
+                value, OPTIONAL);
+        ledger.beyondAtMost("PeriodFormat.STANDARD.tryRead ranged", () -> sink = PeriodFormat.STANDARD.tryReadPeriod(
+                PERIOD_IN_BUFFER, PERIOD_FROM,
                 PERIOD_TO), value, OPTIONAL);
-        ledger.none("Periods.isValid", () -> sink = Periods.isValid(PERIOD));
-        ledger.none("Periods.isValid ranged", () -> sink = Periods.isValid(PERIOD_IN_BUFFER, PERIOD_FROM, PERIOD_TO));
-        ledger.none("Periods.isValid byte[]", () -> sink = Periods.isValid(PERIOD_OCTETS, PERIOD_FROM, PERIOD_TO));
-        ledger.throwsAtMost("Periods.parse refused \"" + PERIOD_REFUSED + "\"", SpanSyntaxException.class,
-                () -> sink = Periods.parse(PERIOD_REFUSED), 2952);
-        ledger.none("Periods.tryParse refused", () -> sink = Periods.tryParse(PERIOD_REFUSED));
-        ledger.none("Periods.isValid refused", () -> sink = Periods.isValid(PERIOD_REFUSED));
-        ledger.throwsAtMost("Periods.parse refused for a limit \"" + PERIOD_PAST + "\"", SpanLimitException.class,
-                () -> sink = Periods.parse(PERIOD_PAST), 2952);
-        ledger.none("Periods.tryParse refused for a limit", () -> sink = Periods.tryParse(PERIOD_PAST));
-        ledger.none("Periods.isValid refused for a limit", () -> sink = Periods.isValid(PERIOD_PAST));
+        ledger.none("PeriodFormat.STANDARD.isValid", () -> sink = PeriodFormat.STANDARD.isValid(PERIOD));
+        ledger.none("PeriodFormat.STANDARD.isValid ranged", () -> sink = PeriodFormat.STANDARD.isValid(
+                PERIOD_IN_BUFFER, PERIOD_FROM, PERIOD_TO));
+        ledger.none("PeriodFormat.STANDARD.isValid byte[]", () -> sink = PeriodFormat.STANDARD.isValid(
+                PERIOD_OCTETS, PERIOD_FROM, PERIOD_TO));
+        ledger.throwsAtMost("PeriodFormat.STANDARD.read refused \"" + PERIOD_REFUSED + "\"", SpanSyntaxException.class,
+                () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD_REFUSED), 2952);
+        ledger.none("PeriodFormat.STANDARD.tryRead refused", () -> sink = PeriodFormat.STANDARD.tryReadPeriod(
+                PERIOD_REFUSED));
+        ledger.none("PeriodFormat.STANDARD.isValid refused", () -> sink = PeriodFormat.STANDARD.isValid(
+                PERIOD_REFUSED));
+        ledger.throwsAtMost("PeriodFormat.STANDARD.read refused for a limit \"" + PERIOD_PAST + "\"",
+                SpanLimitException.class,
+                () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD_PAST), 2952);
+        ledger.none("PeriodFormat.STANDARD.tryRead refused for a limit", () ->
+                sink = PeriodFormat.STANDARD.tryReadPeriod(PERIOD_PAST));
+        ledger.none("PeriodFormat.STANDARD.isValid refused for a limit", () -> sink = PeriodFormat.STANDARD.isValid(
+                PERIOD_PAST));
         ledger.none("a format reading the caller's functions, refused for a limit",
                 answered(() -> sink = PERIOD_READING.readValue(PERIOD_PAST, PERIOD_FIELDS)));
 
-        ledger.throwsAtMost("Periods.parse refused for its length", PeriodConstraintException.class,
-                () -> sink = Periods.parse(LONG), 2800);
-        ledger.none("Periods.tryParse refused for its length", () -> sink = Periods.tryParse(LONG));
-        ledger.none("Periods.isValid refused for its length", () -> sink = Periods.isValid(LONG));
-        ledger.none("Periods.isValid byte[] refused for its length",
-                () -> sink = Periods.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
+        ledger.throwsAtMost("PeriodFormat.STANDARD.read refused for its length", PeriodConstraintException.class,
+                () -> sink = PeriodFormat.STANDARD.readPeriod(LONG), 2800);
+        ledger.none("PeriodFormat.STANDARD.tryRead refused for its length", () ->
+                sink = PeriodFormat.STANDARD.tryReadPeriod(LONG));
+        ledger.none("PeriodFormat.STANDARD.isValid refused for its length", () -> sink = PeriodFormat.STANDARD.isValid(
+                LONG));
+        ledger.none("PeriodFormat.STANDARD.isValid byte[] refused for its length",
+                () -> sink = PeriodFormat.STANDARD.isValid(LONG_OCTETS, 0, LONG_OCTETS.length));
         ledger.none("a format reading the caller's functions, refused for its length",
                 answered(() -> sink = PERIOD_READING.readValue(LONG, PERIOD_FIELDS)));
         ledger.atMost("the same, byte[]: the octets' view", answered(() -> sink = PERIOD_READING.readValue(LONG_OCTETS,
@@ -272,18 +288,6 @@ class SpanParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = PERIOD_READING.tryReadValue(PERIOD_REFUSED,
                 PERIOD_FIELDS));
 
-        ledger.noneBeyond("PeriodFormat.STANDARD.read", () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD), value);
-        ledger.noneBeyond("PeriodFormat.STANDARD.read ranged",
-                () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD_IN_BUFFER,
-                PERIOD_FROM, PERIOD_TO), value);
-        ledger.beyondAtMost("PeriodFormat.STANDARD.tryRead", () -> sink = PeriodFormat.STANDARD.tryReadPeriod(PERIOD), value,
-                OPTIONAL);
-        ledger.none("PeriodFormat.STANDARD.isValid", () -> sink = PeriodFormat.STANDARD.isValid(PERIOD));
-        ledger.throwsAtMost("PeriodFormat.STANDARD.read refused", SpanSyntaxException.class,
-                () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD_REFUSED), 2952);
-        ledger.none("PeriodFormat.STANDARD.tryRead refused",
-                () -> sink = PeriodFormat.STANDARD.tryReadPeriod(PERIOD_REFUSED));
-        ledger.none("PeriodFormat.STANDARD.isValid refused", () -> sink = PeriodFormat.STANDARD.isValid(PERIOD_REFUSED));
 
         ledger.noneBeyond("a configured format .parse", () -> sink = PERIOD_CONFIGURED.readPeriod(PERIOD), value);
         ledger.beyondAtMost("a configured format .tryParse", () -> sink = PERIOD_CONFIGURED.tryReadPeriod(PERIOD),
@@ -297,8 +301,7 @@ class SpanParseAllocationTest {
         ledger.none("a configured format reading the caller's functions, refused",
                 answered(() -> sink = PERIOD_CONFIGURED_READING.readValue(PERIOD_OUTSIDE, PERIOD_FIELDS)));
 
-        ledger.beyondAtMost("Periods.text", () -> sink = Periods.text(PERIOD_VALUE),
-                () -> sink = new String(PERIOD_TEXT, StandardCharsets.ISO_8859_1), () -> sink = new byte[5]);
-        ledger.none("Periods.writeText", () -> sink = Periods.writeText(18, DESTINATION, 0));
+        ledger.none("PeriodFormat.STANDARD.write into a byte[]", () -> sink = PeriodFormat.STANDARD.write(
+                DESTINATION, 0, 18));
     }
 }

@@ -13,8 +13,36 @@ import java.util.OptionalInt;
  * Reads RFC 3339's {@code full-time} and writes it, under one set of options: from {@link #builder()}. Immutable, and
  * as safe to share between threads as the refusals it is built with; safe where it is given none.
  *
+ * <p>RFC 3339's {@code full-time} read strictly to an {@link OffsetTime}: {@code HH:MM:SS}, an optional fraction of a
+ * second of one to nine digits after a {@code .}, and an offset, {@code Z} or {@code z}, or {@code +HH:MM} or
+ * {@code -HH:MM}, its hour {@code 00} to {@code 23} and its minute {@code 00} to {@code 59}. The offset is
+ * required.
+ *
+ * <p><b>The offset is kept as written where {@link java.time.ZoneOffset} holds it, to {@code -18:00} and
+ * {@code +18:00}; beyond that the value is returned at {@link java.time.ZoneOffset#UTC}</b>, its local time the time
+ * of day the text names in UTC: {@code 21:30:00+20:00} is {@code 01:30:00Z}. The time of day in UTC is the same
+ * either way, and it is what {@link TimeFormat}'s bounds compare.
+ *
+ * <p>Two of the times RFC 3339 admits are refused, being outside this library's range, each so that the refusal is
+ * never mistaken for one of the form:
+ *
+ * <ul>
+ *   <li><b>A leap second</b>, second {@code 60} ({@link DateTimeSyntaxException.Reason#LEAP_SECOND}). A time of day
+ *       here lies on {@code [00:00:00, 24:00:00)}, which a 61st second is not on, so the value could only be another
+ *       time; {@link java.time.LocalTime} holds the same range.</li>
+ *   <li><b>A fraction of more than nine digits</b>, finer than a nanosecond, whatever the digits are: refused rather
+ *       than rounded, for a limit that no option moves ({@link DateTimeLimitException.Limit#FRACTION_LENGTH}).</li>
+ * </ul>
+ *
+ * <p><b>An {@link OffsetTime} holds no mark of the unknown offset</b>, a time known in UTC whose local offset is
+ * not: {@code Z}, {@code z}, {@code +00:00} and {@code -00:00} are each read as {@link java.time.ZoneOffset#UTC}.
+ * Which of them is the unknown offset is the format's {@link ZReading}, and a caller's {@link TimeValue} is told it
+ * as {@code unknownOffset}; a write of the fields writes it back, and a write of an {@link OffsetTime} takes the
+ * format's {@link #zeroOffset()}, or the one given, for what a zero offset
+ * means ({@link ZeroOffset}).
+ *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
- * ASCII or UTF-8. It reads the form as {@link Times#parse} does, then judges the time against {@code fractionDigits},
+ * ASCII or UTF-8. It reads the form strictly, as above, then judges the time against {@code fractionDigits},
  * then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}.
  * <b>The bounds compare the time of day in UTC</b>, on {@code [00:00:00, 24:00:00)}: the offset is a spelling, so
  * {@code 10:00:00+01:00} and {@code 09:00:00Z} are one time, and {@code 23:30:00-02:00} is {@code 01:30:00Z}, which is
@@ -28,7 +56,8 @@ import java.util.OptionalInt;
  * seconds always, a fraction in the fewest digits that state it and none for a whole second, and the offset, an offset
  * of zero spelt under the format's {@link ZReading}. It refuses where that read would refuse the text, and a value the
  * form has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a
- * {@code String} appends it as given, where a read of it would succeed.
+ * {@code String} appends it as given, where a read of it would succeed. A write of the parts also writes into a
+ * {@code byte[]}, from an offset, and answers the index after the text, under the same refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -341,8 +370,37 @@ public final class TimeFormat {
     }
 
     /** {@code fields} where they are a caller's, which no {@code OffsetTime} has checked. */
+    /**
+     * Writes the time the fields state, the fields a {@link TimeValue} is handed, into {@code destination} from
+     * {@code offset}: ASCII octets, as {@link #write(StringBuilder, int, int, int, int, int, boolean)} appends them,
+     * under the same refusals.
+     *
+     * @return the index after the last octet written
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write to a {@code StringBuilder}
+     *         refuses
+     * @throws IllegalArgumentException if a field is outside the range a read hands a value function, or
+     *         {@code unknownOffset} is set with an offset other than 0
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset) {
+        Objects.requireNonNull(destination, "destination");
+        check(hour, minute, second, nano, offsetSeconds, unknownOffset, true);
+        return DateTimeText.writeTime(hour, minute, second, nano, offsetSeconds, unknownOffset, zReading, destination,
+                offset);
+    }
+
     private void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset, boolean fields) {
+        check(hour, minute, second, nano, offsetSeconds, unknownOffset, fields);
+        DateTimeText.appendTime(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
+    }
+
+    /** Refuses a time the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
+    private void check(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
+            boolean fields) {
         if (fields) {
             checkTime(hour, minute, second, nano, offsetSeconds);
         }
@@ -357,7 +415,6 @@ public final class TimeFormat {
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
-        DateTimeText.appendTime(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
     }
 
     /** The fields of a time a read gives, and no other, but an offset's seconds, which the form cannot spell. */

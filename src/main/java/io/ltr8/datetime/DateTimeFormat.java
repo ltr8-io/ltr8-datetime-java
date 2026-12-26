@@ -12,8 +12,25 @@ import java.util.OptionalInt;
  * Reads RFC 3339's {@code date-time} and writes it, under one set of options: from {@link #builder()}. Immutable, and
  * as safe to share between threads as the refusals it is built with; safe where it is given none.
  *
+ * <p>RFC 3339's {@code date-time} read strictly to an {@link OffsetDateTime}: a date as {@link DateFormat} reads it,
+ * {@code T} or {@code t}, and a time as {@link TimeFormat} reads it, offset included. A space in place of the
+ * {@code T}, which RFC 3339 §5.6 lets an application choose, is refused, and so is every other separator; so are a
+ * leap second and a fraction of more than nine digits, for the reasons {@link TimeFormat} gives.
+ *
+ * <p><b>The offset is kept as written where {@link java.time.ZoneOffset} holds it, to {@code -18:00} and
+ * {@code +18:00}; beyond that the value is returned at {@link java.time.ZoneOffset#UTC}</b>, the same instant:
+ * {@code 2026-01-01T20:00:00+20:00} is {@code 2026-01-01T00:00:00Z}. Its date is then the UTC date, which can lie
+ * outside {@code 0000} to {@code 9999}: {@code 0000-01-01T00:00:00+20:00} is {@code -0001-12-31T04:00:00Z}.
+ *
+ * <p><b>An {@link OffsetDateTime} holds no mark of the unknown offset</b>, as {@link TimeFormat} says of a time: the
+ * format's {@link ZReading} says which offset of zero is the unknown offset, a caller's {@link DateTimeValue} is told
+ * it as {@code unknownOffset}, and a write of the fields writes it back; a write of an {@link OffsetDateTime} takes the
+ * format's {@link #zeroOffset()}, or the one given, for what a zero offset means ({@link ZeroOffset}). An
+ * {@link java.time.Instant} names no offset, and is the unknown offset:
+ * {@code write(sink, instant.atOffset(ZoneOffset.UTC))}, under the default {@code zeroOffset}.
+ *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
- * ASCII or UTF-8. It reads the form as {@link DateTimes#parse} does, then judges the date-time against
+ * ASCII or UTF-8. It reads the form strictly, as above, then judges the date-time against
  * {@code fractionDigits}, then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or
  * {@code exclusiveMax}. <b>The bounds compare the instant</b>, as {@link OffsetDateTime#timeLineOrder()} does: the
  * offset is a spelling, so {@code 2026-01-01T10:00:00+01:00} and {@code 2026-01-01T09:00:00Z} are one date-time. Each
@@ -24,10 +41,12 @@ import java.util.OptionalInt;
  * {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value: the
- * date, {@code T}, and the time: the seconds always, a fraction in the fewest digits that state it and none for a
- * whole second, and the offset, an offset of zero spelt under the format's {@link ZReading}. It refuses where that
- * read would refuse the text, and a value the form has no text for, through the format's {@link WriteRefusal}, and the
- * sink is then as it was. A write of a {@code String} appends it as given, where a read of it would succeed.
+ * date, {@code T}, and the time: the seconds always, a fraction in the fewest digits that state it and none for a whole
+ * second, and the offset, an offset of zero spelt under the format's {@link ZReading}. It refuses where that read would
+ * refuse the text, and a value the form has no text for, through the format's {@link WriteRefusal}, and the sink is
+ * then as it was. A write of a {@code String} appends it as given, where a read of it would succeed. A write of the
+ * parts also writes into a {@code byte[]}, from an offset, and answers the index after the text, under the same
+ * refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -331,8 +350,38 @@ public final class DateTimeFormat {
     }
 
     /** {@code fields} where they are a caller's, which no {@code OffsetDateTime} has checked. */
+    /**
+     * Writes the date-time the fields state, the fields a {@link DateTimeValue} is handed, into {@code destination}
+     * from {@code offset}: ASCII octets, as the write of the fields to a {@code StringBuilder} appends them, under the
+     * same refusals.
+     *
+     * @return the index after the last octet written
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write to a {@code StringBuilder}
+     *         refuses
+     * @throws IllegalArgumentException if a field is outside the range a read hands a value function, or
+     *         {@code unknownOffset} is set with an offset other than 0
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, int year, int month, int day, int hour, int minute, int second,
+            int nano, int offsetSeconds, boolean unknownOffset) {
+        Objects.requireNonNull(destination, "destination");
+        check(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, true);
+        return DateTimeText.writeDateTime(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
+                zReading, destination, offset);
+    }
+
     private void write(StringBuilder sink, int year, int month, int day, int hour, int minute, int second, int nano,
             int offsetSeconds, boolean unknownOffset, boolean fields) {
+        check(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, fields);
+        DateTimeText.appendDateTime(sink, year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
+                zReading);
+    }
+
+    /** Refuses a date-time the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
+    private void check(int year, int month, int day, int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset, boolean fields) {
         if (year < 0 || year > Formats.LARGEST_YEAR) {
             throw writeRefusal.unwritable(DateTimeTextException.Reason.YEAR);
         }
@@ -352,8 +401,6 @@ public final class DateTimeFormat {
         if (broken != null) {
             throw writeRefusal.constraint(this, broken);
         }
-        DateTimeText.appendDateTime(sink, year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
-                zReading);
     }
 
     /**

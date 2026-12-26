@@ -77,44 +77,68 @@ class EpochSecondsParseAllocationTest {
         Runnable text = () -> sink = new String(TEXT, StandardCharsets.ISO_8859_1);
         Runnable optionalLong = () -> sink = OptionalLong.of(SECONDS);
 
-        ledger.none("EpochSeconds.parseLong \"" + COUNT_TEXT + "\"", () -> sink = EpochSeconds.parseLong(COUNT_TEXT)
+        ledger.none("EpochSecondsFormat.STANDARD.readLong \"" + COUNT_TEXT + "\"",
+                () -> sink = EpochSecondsFormat.STANDARD.readLong(COUNT_TEXT)
                 == 0);
-        ledger.none("EpochSeconds.parseLong ranged", () -> sink = EpochSeconds.parseLong(IN_BUFFER, FROM, TO) == 0);
-        ledger.none("EpochSeconds.parseLong StringBuilder", () -> sink = EpochSeconds.parseLong(BUILDER) == 0);
-        ledger.none("EpochSeconds.parseLong byte[]", () -> sink = EpochSeconds.parseLong(OCTETS, FROM, TO) == 0);
-        ledger.atMost("EpochSeconds.tryParseLong: the OptionalLong", () -> sink = EpochSeconds.tryParseLong(
+        ledger.none("EpochSecondsFormat.STANDARD.readLong ranged",
+                () -> sink = EpochSecondsFormat.STANDARD.readLong(IN_BUFFER, FROM, TO) == 0);
+        ledger.none("EpochSecondsFormat.STANDARD.readLong StringBuilder",
+                () -> sink = EpochSecondsFormat.STANDARD.readLong(BUILDER) == 0);
+        ledger.none("EpochSecondsFormat.STANDARD.readLong byte[]",
+                () -> sink = EpochSecondsFormat.STANDARD.readLong(OCTETS, FROM, TO) == 0);
+        ledger.atMost("EpochSecondsFormat.STANDARD.tryReadLong: the OptionalLong",
+                () -> sink = EpochSecondsFormat.STANDARD.tryReadLong(
                 COUNT_TEXT), optionalLong);
-        ledger.noneBeyond("EpochSeconds.parse", () -> sink = EpochSeconds.parse(COUNT_TEXT), instant);
-        ledger.noneBeyond("EpochSeconds.parse ranged", () -> sink = EpochSeconds.parse(IN_BUFFER, FROM, TO), instant);
-        ledger.noneBeyond("EpochSeconds.parse StringBuilder", () -> sink = EpochSeconds.parse(BUILDER), instant);
-        ledger.noneBeyond("EpochSeconds.parse byte[]", () -> sink = EpochSeconds.parse(OCTETS, FROM, TO), instant);
-        ledger.beyondAtMost("EpochSeconds.tryParse", () -> sink = EpochSeconds.tryParse(COUNT_TEXT), instant,
+        ledger.noneBeyond("EpochSecondsFormat.STANDARD.read", () -> sink = EpochSecondsFormat.STANDARD.readInstant(
+                COUNT_TEXT), instant);
+        ledger.noneBeyond("EpochSecondsFormat.STANDARD.read ranged",
+                () -> sink = EpochSecondsFormat.STANDARD.readInstant(IN_BUFFER, FROM, TO), instant);
+        ledger.noneBeyond("EpochSecondsFormat.STANDARD.read StringBuilder",
+                () -> sink = EpochSecondsFormat.STANDARD.readInstant(BUILDER), instant);
+        ledger.noneBeyond("EpochSecondsFormat.STANDARD.read byte[]", () ->
+                sink = EpochSecondsFormat.STANDARD.readInstant(OCTETS, FROM, TO), instant);
+        ledger.beyondAtMost("EpochSecondsFormat.STANDARD.tryRead", () ->
+                sink = EpochSecondsFormat.STANDARD.tryReadInstant(COUNT_TEXT), instant,
                 OPTIONAL);
-        ledger.beyondAtMost("EpochSeconds.parseText", () -> sink = EpochSeconds.parseText(COUNT_TEXT), text,
+        ledger.beyondAtMost("EpochSecondsFormat.STANDARD.readLong, then its text", () -> sink = EpochSeconds.text(
+                EpochSecondsFormat.STANDARD.readLong(COUNT_TEXT)), text,
                 () -> sink = new byte[10]);
-        ledger.beyondAtMost("EpochSeconds.tryParseText", () -> sink = EpochSeconds.tryParseText(COUNT_TEXT), text,
+        ledger.beyondAtMost("EpochSecondsFormat.STANDARD.tryReadLong, then its text",
+                () -> sink = Written.text(EpochSecondsFormat.STANDARD.tryReadLong(COUNT_TEXT)), text,
                 () -> {
                     sink = new byte[10];
                     sink = java.util.Optional.of(Boolean.TRUE);
                 });
-        ledger.none("EpochSeconds.isValid", () -> sink = EpochSeconds.isValid(COUNT_TEXT));
-        ledger.none("EpochSeconds.isValid ranged", () -> sink = EpochSeconds.isValid(IN_BUFFER, FROM, TO));
-        ledger.none("EpochSeconds.isValid byte[]", () -> sink = EpochSeconds.isValid(OCTETS, FROM, TO));
+        ledger.none("EpochSecondsFormat.STANDARD.isValid",
+                () -> sink = EpochSecondsFormat.STANDARD.isValid(COUNT_TEXT));
+        ledger.none("EpochSecondsFormat.STANDARD.isValid ranged",
+                () -> sink = EpochSecondsFormat.STANDARD.isValid(IN_BUFFER, FROM, TO));
+        ledger.none("EpochSecondsFormat.STANDARD.isValid byte[]", () -> sink = EpochSecondsFormat.STANDARD.isValid(
+                OCTETS, FROM, TO));
 
-        ledger.throwsAtMost("EpochSeconds.parse refused \"" + REFUSED + "\"", DateTimeSyntaxException.class,
-                () -> sink = EpochSeconds.parse(REFUSED), 2872);
-        ledger.throwsAtMost("EpochSeconds.parseLong refused", DateTimeSyntaxException.class,
-                () -> sink = EpochSeconds.parseLong(REFUSED) == 0, 2872);
-        ledger.none("EpochSeconds.tryParse refused", () -> sink = EpochSeconds.tryParse(REFUSED));
-        ledger.none("EpochSeconds.tryParseLong refused", () -> sink = EpochSeconds.tryParseLong(REFUSED));
-        ledger.none("EpochSeconds.tryParseText refused", () -> sink = EpochSeconds.tryParseText(REFUSED));
-        ledger.none("EpochSeconds.isValid refused", () -> sink = EpochSeconds.isValid(REFUSED));
-        ledger.throwsAtMost("EpochSeconds.parse outside its bounds \"" + OUTSIDE + "\"",
-                EpochSecondsConstraintException.class, () -> sink = EpochSeconds.parse(OUTSIDE), 2800);
-        ledger.none("EpochSeconds.tryParseLong outside its bounds", () -> sink = EpochSeconds.tryParseLong(OUTSIDE));
-        ledger.throwsAtMost("EpochSeconds.parse refused for its length", EpochSecondsConstraintException.class,
-                () -> sink = EpochSeconds.parse(LONG), 2800);
-        ledger.none("EpochSeconds.isValid refused for its length", () -> sink = EpochSeconds.isValid(LONG));
+        ledger.throwsAtMost("EpochSecondsFormat.STANDARD.read refused \"" + REFUSED + "\"",
+                DateTimeSyntaxException.class,
+                () -> sink = EpochSecondsFormat.STANDARD.readInstant(REFUSED), 2872);
+        ledger.throwsAtMost("EpochSecondsFormat.STANDARD.readLong refused", DateTimeSyntaxException.class,
+                () -> sink = EpochSecondsFormat.STANDARD.readLong(REFUSED) == 0, 2872);
+        ledger.none("EpochSecondsFormat.STANDARD.tryRead refused", () ->
+                sink = EpochSecondsFormat.STANDARD.tryReadInstant(REFUSED));
+        ledger.none("EpochSecondsFormat.STANDARD.tryReadLong refused", () ->
+                sink = EpochSecondsFormat.STANDARD.tryReadLong(REFUSED));
+        ledger.none("EpochSecondsFormat.STANDARD.tryReadLong, then its text refused", () -> sink = Written.text(
+                EpochSecondsFormat.STANDARD.tryReadLong(REFUSED)));
+        ledger.none("EpochSecondsFormat.STANDARD.isValid refused", () -> sink = EpochSecondsFormat.STANDARD.isValid(
+                REFUSED));
+        ledger.throwsAtMost("EpochSecondsFormat.STANDARD.read outside its bounds \"" + OUTSIDE + "\"",
+                EpochSecondsConstraintException.class, () -> sink = EpochSecondsFormat.STANDARD.readInstant(OUTSIDE),
+                2800);
+        ledger.none("EpochSecondsFormat.STANDARD.tryReadLong outside its bounds", () ->
+                sink = EpochSecondsFormat.STANDARD.tryReadLong(OUTSIDE));
+        ledger.throwsAtMost("EpochSecondsFormat.STANDARD.read refused for its length",
+                EpochSecondsConstraintException.class,
+                () -> sink = EpochSecondsFormat.STANDARD.readInstant(LONG), 2800);
+        ledger.none("EpochSecondsFormat.STANDARD.isValid refused for its length", () ->
+                sink = EpochSecondsFormat.STANDARD.isValid(LONG));
 
         ledger.none("a format reading the caller's functions", () -> sink = READING.readValue(COUNT_TEXT, COUNT));
         ledger.none("the same, ranged", () -> sink = READING.readValue(IN_BUFFER, FROM, TO, COUNT));
@@ -153,5 +177,7 @@ class EpochSecondsParseAllocationTest {
         ledger.beyondAtMost("EpochSeconds.text", () -> sink = EpochSeconds.text(SECONDS), text,
                 () -> sink = new byte[10]);
         ledger.none("EpochSeconds.writeText", () -> sink = EpochSeconds.writeText(SECONDS, DESTINATION, 0));
+        ledger.none("EpochSecondsFormat.STANDARD.write into a byte[]",
+                () -> sink = EpochSecondsFormat.STANDARD.write(DESTINATION, 0, SECONDS));
     }
 }

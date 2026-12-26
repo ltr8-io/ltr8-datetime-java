@@ -61,9 +61,9 @@ class CallerFunctionsTest {
         assertEquals(OffsetDateTime.of(2026, 1, 31, 1, 30, 0, 0, ZoneOffset.UTC), DateTimeFormat.STANDARD.readValue(
                 "2026-01-31T21:30:00+20:00", DateTimes::of));
         assertEquals(OffsetTime.of(1, 30, 0, 0, ZoneOffset.UTC), Times.of(21, 30, 0, 0, 72_000, false));
-        assertEquals(DateTimes.parse("2026-01-31T21:30:00+20:00"),
+        assertEquals(DateTimeFormat.STANDARD.readOffsetDateTime("2026-01-31T21:30:00+20:00"),
                 DateTimes.of(2026, 1, 31, 21, 30, 0, 0, 72_000, false));
-        assertEquals(Times.parse("21:30:00+20:00"), Times.of(21, 30, 0, 0, 72_000, false));
+        assertEquals(TimeFormat.STANDARD.readOffsetTime("21:30:00+20:00"), Times.of(21, 30, 0, 0, 72_000, false));
     }
 
     @Test
@@ -81,7 +81,8 @@ class CallerFunctionsTest {
     void theThrowingRefusalIsWhatAReadThrows() {
         DateFormat given = DateFormat.builder().readRefusal(DateFormat.ReadRefusal.throwing()).build();
         for (String text : List.of("2026-02-30", "2026-01-31T", "x")) {
-            DateTimeSyntaxException expected = assertThrows(DateTimeSyntaxException.class, () -> Dates.parse(text));
+            DateTimeSyntaxException expected = assertThrows(DateTimeSyntaxException.class,
+                    () -> DateFormat.STANDARD.readLocalDate(text));
             DateTimeSyntaxException thrown = assertThrows(DateTimeSyntaxException.class,
                     () -> given.readValue(text, LocalDate::of));
             assertEquals(expected.getMessage(), thrown.getMessage());
@@ -120,8 +121,10 @@ class CallerFunctionsTest {
                 (text, from, to, f, constraint, h, m, s, n, o, u) -> fail(), (text, from, to, limit, b, i) -> fail()))
                 .build();
         assertEquals("10:15:61Z SECOND 9", handed(() -> format.readOffsetTime(octets, 3, 12)));
-        assertEquals(assertThrows(DateTimeSyntaxException.class, () -> Times.parse("at 10:15:61Z;", 3, 12))
-                .getMessage(), assertThrows(DateTimeSyntaxException.class, () -> Times.parse(octets, 3, 12))
+        assertEquals(assertThrows(DateTimeSyntaxException.class,
+                () -> TimeFormat.STANDARD.readOffsetTime("at 10:15:61Z;", 3, 12))
+                .getMessage(), assertThrows(
+                DateTimeSyntaxException.class, () -> TimeFormat.STANDARD.readOffsetTime(octets, 3, 12))
                 .getMessage());
     }
 
@@ -472,22 +475,21 @@ class CallerFunctionsTest {
     void aWriterWritesWhatAReadGivesTheFieldsOf() {
         byte[] destination = new byte[40];
         Arrays.fill(destination, (byte) '#');
-        int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 250_000_000, -19_800, false, ZReading.RFC_9557,
-                destination, 2);
+        int end = DateTimeFormat.STANDARD.write(destination, 2, 2026, 1, 31, 10, 15, 30, 250_000_000, -19_800, false);
         assertEquals("##2026-01-31T10:15:30.25-05:30#", new String(destination, 0, end + 1,
                 StandardCharsets.US_ASCII));
-        end = Times.writeText(12, 0, 0, 0, 0, true, ZReading.RFC_3339, destination, 0);
+        end = Written.times(ZReading.RFC_3339).write(destination, 0, 12, 0, 0, 0, 0, true);
         assertEquals("12:00:00-00:00", new String(destination, 0, end, StandardCharsets.US_ASCII));
         assertEquals("12:0:0.0 0 true", TimeFormat.STANDARD.readValue(destination, 0, end, (h, m, s, n, o, u) -> h + ":"
                 + m + ":" + s + "." + n + " " + o + " " + u));
-        end = Dates.writeText(2024, 2, 29, destination, 0);
+        end = DateFormat.STANDARD.write(destination, 0, 2024, 2, 29);
         assertEquals("2024-02-29", new String(destination, 0, end, StandardCharsets.US_ASCII));
-        end = Durations.writeText(-2, 500_000_000, destination, 0);
+        end = DurationFormat.STANDARD.write(destination, 0, -2, 500_000_000);
         assertEquals("-PT1.5S", new String(destination, 0, end, StandardCharsets.US_ASCII));
-        end = Durations.writeText(-9_223_372_037L, 145_224_193, destination, 0);
-        assertEquals(Durations.text(Durations.LONGEST_NEGATED), new String(destination, 0, end,
+        end = DurationFormat.STANDARD.write(destination, 0, -9_223_372_037L, 145_224_193);
+        assertEquals(Written.duration(SpanText.LONGEST_NEGATED), new String(destination, 0, end,
                 StandardCharsets.US_ASCII));
-        end = Periods.writeText(Integer.MIN_VALUE, destination, 0);
+        end = PeriodFormat.STANDARD.write(destination, 0, Integer.MIN_VALUE);
         assertEquals("-P178956970Y8M", new String(destination, 0, end, StandardCharsets.US_ASCII));
     }
 
@@ -496,40 +498,41 @@ class CallerFunctionsTest {
         byte[] destination = new byte[30];
         Arrays.fill(destination, (byte) '#');
         byte[] untouched = destination.clone();
-        assertThrows(IndexOutOfBoundsException.class, () -> Dates.writeText(2026, 1, 31, destination, 21));
-        assertThrows(IndexOutOfBoundsException.class, () -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false,
-                ZReading.RFC_9557, destination, 11));
-        assertThrows(IndexOutOfBoundsException.class, () -> Times.writeText(10, 15, 30, 1, 3600, false,
-                ZReading.RFC_9557, destination, 10));
-        assertThrows(IndexOutOfBoundsException.class, () -> Durations.writeText(1, 1, destination, 20));
-        assertThrows(IndexOutOfBoundsException.class, () -> Durations.writeText(1, 0, destination, -1));
-        assertThrows(IndexOutOfBoundsException.class, () -> Periods.writeText(18, destination, 26));
+        assertThrows(IndexOutOfBoundsException.class, () -> DateFormat.STANDARD.write(destination, 21, 2026, 1, 31));
+        assertThrows(IndexOutOfBoundsException.class, () -> DateTimeFormat.STANDARD.write(
+                destination, 11, 2026, 1, 31, 10, 15, 30, 0, 0, false));
+        assertThrows(IndexOutOfBoundsException.class, () -> TimeFormat.STANDARD.write(
+                destination, 10, 10, 15, 30, 1, 3600, false));
+        assertThrows(IndexOutOfBoundsException.class, () -> DurationFormat.STANDARD.write(destination, 20, 1, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> DurationFormat.STANDARD.write(destination, -1, 1, 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> PeriodFormat.STANDARD.write(destination, 26, 18));
         assertArrayEquals(untouched, destination);
-        assertEquals(30, Times.writeText(10, 15, 30, 0, 0, false, ZReading.RFC_3339, destination, 21));
-        assertEquals(30, Durations.writeText(1, 1, destination, 16));
+        assertEquals(30, Written.times(ZReading.RFC_3339).write(destination, 21, 10, 15, 30, 0, 0, false));
+        assertEquals(30, DurationFormat.STANDARD.write(destination, 16, 1, 1));
     }
 
     /** Each writer's count of the room it needs is the length of what it writes: that much room is enough, and no less. */
     @Test
     void aWriterNeedsExactlyTheRoomItsTextTakes() {
-        List<Writer> writers = new ArrayList<>(List.of((d, at) -> Dates.writeText(2026, 1, 31, d, at)));
+        List<Writer> writers = new ArrayList<>(List.of((d, at) -> DateFormat.STANDARD.write(d, at, 2026, 1, 31)));
         for (int nano : new int[] {0, 500_000_000, 250_000_000, 123_000_000, 100_010_000, 123_456_780, 1}) {
             for (ZReading z : ZReading.values()) {
                 for (int offset : new int[] {0, 3600, -19_800, 86_340}) {
-                    writers.add((d, at) -> Times.writeText(10, 15, 30, nano, offset, false, z, d, at));
-                    writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, offset, false, z, d, at));
+                    writers.add((d, at) -> Written.times(z).write(d, at, 10, 15, 30, nano, offset, false));
+                    writers.add((d, at) -> Written.dateTimes(z).write(
+                            d, at, 2026, 1, 31, 10, 15, 30, nano, offset, false));
                 }
-                writers.add((d, at) -> Times.writeText(10, 15, 30, nano, 0, true, z, d, at));
-                writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, 0, true, z, d, at));
+                writers.add((d, at) -> Written.times(z).write(d, at, 10, 15, 30, nano, 0, true));
+                writers.add((d, at) -> Written.dateTimes(z).write(d, at, 2026, 1, 31, 10, 15, 30, nano, 0, true));
             }
             for (long seconds : new long[] {0, 5, 59, 60, 600, 3600, 3605, 36_000, 91_815, 9_223_372_035L, -1, -2, -60,
                 -61, -3600, -3601, -36_011, -9_223_372_036L}) {
-                writers.add((d, at) -> Durations.writeText(seconds, nano, d, at));
+                writers.add((d, at) -> DurationFormat.STANDARD.write(d, at, seconds, nano));
             }
         }
         for (int months : new int[] {0, 1, 11, 12, 18, 119, 120, 131, -1, -12, -23, Integer.MAX_VALUE,
             Integer.MIN_VALUE}) {
-            writers.add((d, at) -> Periods.writeText(months, d, at));
+            writers.add((d, at) -> PeriodFormat.STANDARD.write(d, at, months));
         }
         for (Writer writer : writers) {
             byte[] roomy = new byte[64];
@@ -548,48 +551,68 @@ class CallerFunctionsTest {
         int write(byte[] destination, int offset);
     }
 
-    /** One field out of its range at a time, below and above, of each writer, which names it and writes nothing. */
+    /**
+     * One field out of its range at a time, below and above, of each writer, which names it and writes nothing; a year
+     * the form cannot spell and an offset's seconds are the write refusal's, as a value's are.
+     */
     @Test
     void aWriterRefusesEachFieldOutOfItsRange() {
-        int[][] dates = {{-1, 1, 1}, {10_000, 1, 1}, {2026, 0, 1}, {2026, 13, 1}, {2026, 1, 0}, {2026, 1, 32},
+        for (int year : new int[] {-1, 10_000}) {
+            unwritable(DateTimeTextException.Reason.YEAR, (d, at) -> DateFormat.STANDARD.write(d, at, year, 1, 1));
+            unwritable(DateTimeTextException.Reason.YEAR,
+                    (d, at) -> DateTimeFormat.STANDARD.write(d, at, year, 1, 1, 10, 15, 30, 0, 0, false));
+        }
+        unwritable(DateTimeTextException.Reason.OFFSET_SECONDS,
+                (d, at) -> TimeFormat.STANDARD.write(d, at, 0, 0, 0, 0, -3601, false));
+        unwritable(DateTimeTextException.Reason.OFFSET_SECONDS,
+                (d, at) -> DateTimeFormat.STANDARD.write(d, at, 2026, 1, 31, 0, 0, 0, 0, -3601, false));
+        int[][] dates = {{2026, 0, 1}, {2026, 13, 1}, {2026, 1, 0}, {2026, 1, 32},
             {2026, 2, 29}, {2024, 2, 30}, {2026, 4, 31}};
-        String[] dateMessages = {"year -1 is outside 0 to 9999", "year 10000 is outside 0 to 9999",
-            "month 0 is outside 1 to 12", "month 13 is outside 1 to 12", "day 0 is outside 1 to 31",
+        String[] dateMessages = {"month 0 is outside 1 to 12", "month 13 is outside 1 to 12",
+                "day 0 is outside 1 to 31",
             "day 32 is outside 1 to 31", "day 29 is outside 1 to 28", "day 30 is outside 1 to 29",
             "day 31 is outside 1 to 30"};
         for (int i = 0; i < dates.length; i++) {
             int[] f = dates[i];
-            refuses(dateMessages[i], (d, at) -> Dates.writeText(f[0], f[1], f[2], d, at));
-            refuses(dateMessages[i], (d, at) -> DateTimes.writeText(f[0], f[1], f[2], 10, 15, 30, 0, 0, false,
-                    ZReading.RFC_9557, d, at));
+            refuses(dateMessages[i], (d, at) -> DateFormat.STANDARD.write(d, at, f[0], f[1], f[2]));
+            refuses(dateMessages[i], (d, at) -> DateTimeFormat.STANDARD.write(
+                    d, at, f[0], f[1], f[2], 10, 15, 30, 0, 0, false));
         }
         int[][] times = {{-1, 0, 0, 0, 0}, {24, 0, 0, 0, 0}, {0, -1, 0, 0, 0}, {0, 60, 0, 0, 0}, {0, 0, -1, 0, 0},
-            {0, 0, 60, 0, 0}, {0, 0, 0, -1, 0}, {0, 0, 0, 1_000_000_000, 0}, {0, 0, 0, 0, -86_400}, {0, 0, 0, 0, 86_400},
-            {0, 0, 0, 0, -3601}};
+            {0, 0, 60, 0, 0}, {0, 0, 0, -1, 0}, {0, 0, 0, 1_000_000_000, 0}, {0, 0, 0, 0, -86_400},
+            {0, 0, 0, 0, 86_400}};
         String[] timeMessages = {"hour -1 is outside 0 to 23", "hour 24 is outside 0 to 23",
             "minute -1 is outside 0 to 59", "minute 60 is outside 0 to 59", "second -1 is outside 0 to 59",
             "second 60 is outside 0 to 59", "nano -1 is outside 0 to 999999999",
             "nano 1000000000 is outside 0 to 999999999", "offsetSeconds -86400 is outside -86340 to 86340",
-            "offsetSeconds 86400 is outside -86340 to 86340",
-            "offsetSeconds -3601 is not a whole number of minutes, where the form's offset is hours and minutes"};
+            "offsetSeconds 86400 is outside -86340 to 86340"};
         for (int i = 0; i < times.length; i++) {
             int[] f = times[i];
-            refuses(timeMessages[i], (d, at) -> Times.writeText(f[0], f[1], f[2], f[3], f[4], false,
-                    ZReading.RFC_9557, d, at));
-            refuses(timeMessages[i], (d, at) -> DateTimes.writeText(2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false,
-                    ZReading.RFC_9557, d, at));
+            refuses(timeMessages[i], (d, at) -> TimeFormat.STANDARD.write(d, at, f[0], f[1], f[2], f[3], f[4], false));
+            refuses(timeMessages[i], (d, at) -> DateTimeFormat.STANDARD.write(
+                    d, at, 2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false));
         }
         String unknown = "unknownOffset is set with offsetSeconds 3600, where the unknown offset is 0";
-        refuses(unknown, (d, at) -> Times.writeText(0, 0, 0, 0, 3600, true, ZReading.RFC_9557, d, at));
-        refuses(unknown, (d, at) -> DateTimes.writeText(2026, 1, 31, 0, 0, 0, 0, 3600, true, ZReading.RFC_3339, d,
-                at));
-        refuses("nano -1 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, -1, d, at));
-        refuses("nano 1000000000 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, 1_000_000_000, d, at));
+        refuses(unknown, (d, at) -> TimeFormat.STANDARD.write(d, at, 0, 0, 0, 0, 3600, true));
+        refuses(unknown, (d, at) -> Written.dateTimes(ZReading.RFC_3339).write(d, at, 2026, 1, 31, 0, 0, 0, 0, 3600,
+                true));
+        refuses("nano -1 is outside 0 to 999999999", (d, at) -> DurationFormat.STANDARD.write(d, at, 0, -1));
+        refuses("nano 1000000000 is outside 0 to 999999999", (d, at) -> DurationFormat.STANDARD.write(
+                d, at, 0, 1_000_000_000));
         for (long[] f : new long[][] {{9_223_372_036L, 854_775_808}, {9_223_372_037L, 0}, {Long.MAX_VALUE, 0},
             {-9_223_372_037L, 145_224_192}, {-9_223_372_038L, 999_999_999}, {Long.MIN_VALUE, 0}}) {
-            refuses("seconds " + f[0] + " and nano " + f[1] + " have a magnitude past 2^63 - 1 nanoseconds, which no "
-                    + "duration read has", (d, at) -> Durations.writeText(f[0], (int) f[1], d, at));
+            byte[] destination = new byte[64];
+            assertEquals(SpanTextException.Reason.MAGNITUDE, assertThrows(SpanTextException.class,
+                    () -> DurationFormat.STANDARD.write(destination, 0, f[0], (int) f[1])).reason());
+            assertArrayEquals(new byte[64], destination);
         }
+    }
+
+    /** A year the form cannot spell, or an offset's seconds, is the write refusal's to answer, as a value's is. */
+    private static void unwritable(DateTimeTextException.Reason reason, Writer writer) {
+        byte[] destination = new byte[64];
+        assertEquals(reason, assertThrows(DateTimeTextException.class, () -> writer.write(destination, 0)).reason());
+        assertArrayEquals(new byte[64], destination, reason::name);
     }
 
     private static void refuses(String message, Writer writer) {
@@ -603,10 +626,11 @@ class CallerFunctionsTest {
     void theLongestDurationIsReadAndWritten() {
         byte[] destination = new byte[64];
         assertEquals(SpanLimitException.Limit.MAGNITUDE, assertThrows(SpanLimitException.class,
-                () -> Durations.parse("PT9223372036.854775808S")).limit());
-        assertEquals(Duration.ofSeconds(9_223_372_036L, 854_775_807), Durations.parse("PT9223372036.854775807S"));
-        int end = Durations.writeText(9_223_372_036L, 854_775_807, destination, 0);
-        assertEquals(Durations.text(Durations.LONGEST), new String(destination, 0, end, StandardCharsets.US_ASCII));
+                () -> DurationFormat.STANDARD.readDuration("PT9223372036.854775808S")).limit());
+        assertEquals(Duration.ofSeconds(9_223_372_036L, 854_775_807), DurationFormat.STANDARD.readDuration(
+                "PT9223372036.854775807S"));
+        int end = DurationFormat.STANDARD.write(destination, 0, 9_223_372_036L, 854_775_807);
+        assertEquals(Written.duration(SpanText.LONGEST), new String(destination, 0, end, StandardCharsets.US_ASCII));
     }
 
     /** The refusal is told which bound, what it is and the range given. */
@@ -698,7 +722,8 @@ class CallerFunctionsTest {
         String longest = "PT" + "0".repeat(100_000) + "1H";
         byte[] octets = longest.getBytes(StandardCharsets.US_ASCII);
         DurationFormat.ReadRefusal none = Handed.duration((text, from, to, reason, index) -> null,
-                (text, from, to, constraint, bound) -> text.length(), (text, from, to, format, constraint, s, n) -> null,
+                (text, from, to, constraint, bound) -> text.length(), (text, from, to, format, constraint, s, n) ->
+                null,
                 (text, from, to, limit, bound, index) -> null);
         PeriodFormat.ReadRefusal nothing = Handed.period((text, from, to, reason, index) -> null,
                 (text, from, to, constraint, bound) -> text.length(), (text, from, to, format, constraint, m) -> null,

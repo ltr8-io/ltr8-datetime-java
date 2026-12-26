@@ -110,7 +110,7 @@ class FormatSurfaceTest {
             expected.addAll(host(shape.host()));
             expected.addAll(shape.options());
             expected.addAll(Set.of("violation(" + shape.host() + ")", "write(StringBuilder," + shape.writeHost() + ")",
-                    "write(StringBuilder," + shape.parts() + ")"));
+                    "write(StringBuilder," + shape.parts() + ")", "write(byte[],int," + shape.parts() + ")"));
             String name = shape.format().getSimpleName();
             assertEquals(expected, PublicSurfaceTest.publicMembers(shape.format()), name);
             assertEquals(shape.builder(), PublicSurfaceTest.publicMembers(nested(shape.format(), "Builder")), name);
@@ -126,7 +126,9 @@ class FormatSurfaceTest {
         Set<String> expected = new TreeSet<>(reads("EpochSecondsValue"));
         expected.addAll(host("Long"));
         expected.addAll(host("Instant"));
-        expected.addAll(Set.of("violation(long)", "write(StringBuilder,long)", "write(StringBuilder,Instant)",
+        expected.addAll(Set.of(
+                "violation(long)", "write(StringBuilder,long)", "write(StringBuilder,Instant)",
+                "write(byte[],int,long)",
                 "allowLeadingZeros()", "minLength()", "maxLength()", "maxDigits()", "min()", "exclusiveMin()", "max()",
                 "exclusiveMax()"));
         assertEquals(expected, PublicSurfaceTest.publicMembers(EpochSecondsFormat.class));

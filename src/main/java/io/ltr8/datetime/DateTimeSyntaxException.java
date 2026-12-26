@@ -1,9 +1,9 @@
 package io.ltr8.datetime;
 
 /**
- * Thrown when text is not a date, a time or a date-time of the form {@link Dates}, {@link Times} or
- * {@link DateTimes} reads, or names one no {@code java.time} value holds, or is not a count of seconds of the form
- * {@link EpochSeconds} reads. {@link #reason()} and {@link #index()} say
+ * Thrown when text is not a date, a time or a date-time of the form {@link DateFormat}, {@link TimeFormat} or
+ * {@link DateTimeFormat} reads, or names one no {@code java.time} value holds, or is not a count of seconds of the
+ * form {@link EpochSecondsFormat} reads. {@link #reason()} and {@link #index()} say
  * what was wrong and where, and are the same in every port of this library; {@link #detail()} and the message are
  * for reading, and may change.
  * The message is {@link #detail()}, which holds nothing of the text: neither a character of it nor a field it

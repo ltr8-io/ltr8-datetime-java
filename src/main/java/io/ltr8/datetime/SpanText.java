@@ -1,9 +1,6 @@
 package io.ltr8.datetime;
 
-import io.ltr8.datetime.SpanTextException.Reason;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.Period;
 import java.util.Objects;
 
 /**
@@ -12,6 +9,10 @@ import java.util.Objects;
  * written, so a refusal is the only way out and no partial text escapes.
  */
 final class SpanText {
+
+    /** The longest duration read, 2<sup>63</sup> - 1 nanoseconds, and its negation, the most negative. */
+    static final Duration LONGEST = Duration.ofNanos(Long.MAX_VALUE);
+    static final Duration LONGEST_NEGATED = LONGEST.negated();
 
     private static final int NANOS_PER_SECOND = 1_000_000_000;
     private static final int SECONDS_PER_HOUR = 3600;
@@ -27,30 +28,6 @@ final class SpanText {
     private static final int LONGEST_DURATION = 27;
 
     private SpanText() {
-    }
-
-    static String duration(Duration duration) {
-        Objects.requireNonNull(duration, "duration");
-        if (duration.compareTo(Durations.LONGEST) > 0 || duration.compareTo(Durations.LONGEST_NEGATED) < 0) {
-            throw new SpanTextException(Reason.MAGNITUDE);
-        }
-        byte[] text = new byte[LONGEST_DURATION];
-        int end = writeDuration(text, 0, duration.getSeconds(), duration.getNano());
-        return new String(text, 0, end, StandardCharsets.ISO_8859_1);
-    }
-
-    static String period(Period period) {
-        Objects.requireNonNull(period, "period");
-        if (period.getDays() != 0) {
-            throw new SpanTextException(Reason.DAYS);
-        }
-        long months = period.toTotalMonths();
-        if (months < Integer.MIN_VALUE || months > Integer.MAX_VALUE) {
-            throw new SpanTextException(Reason.MONTHS_RANGE);
-        }
-        byte[] text = new byte[periodLength((int) months)];
-        writePeriod(text, 0, (int) months);
-        return new String(text, StandardCharsets.ISO_8859_1);
     }
 
     static int writeDuration(long seconds, int nano, byte[] destination, int offset) {
