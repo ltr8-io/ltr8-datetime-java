@@ -155,8 +155,8 @@ class SpanEquivalenceTest {
     static int agree(String text) {
         // The oracle has no bound on a text's length, so a text past the default is read under the greatest.
         boolean wide = text.length() > 64;
-        DurationFormat durations = wide ? LONG_DURATIONS : DurationFormat.ANY;
-        PeriodFormat periods = wide ? LONG_PERIODS : PeriodFormat.ANY;
+        DurationFormat durations = wide ? LONG_DURATIONS : DurationFormat.STANDARD;
+        PeriodFormat periods = wide ? LONG_PERIODS : PeriodFormat.STANDARD;
         int accepted = (BARE_T.matcher(text).matches() ? bareT(text) : agree(text, RegexSpanReads::duration,
                 durations::readDuration, durations::tryReadDuration, durations::isValid)) + agree(text,
                 RegexSpanReads::period,

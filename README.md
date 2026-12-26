@@ -87,8 +87,8 @@ caller who needs the mark reads with its own value function, `readValue(text, va
 record Stamp(OffsetDateTime at, boolean unknownOffset) {}
 DateTimeValue<Stamp> stamp = (year, month, day, hour, minute, second, nano, offset, unknown) -> new Stamp(
         DateTimes.of(year, month, day, hour, minute, second, nano, offset, unknown), unknown);
-DateTimeFormat.ANY.readValue("2026-01-31T10:15:30Z", stamp).unknownOffset();        // true
-DateTimeFormat.ANY.readValue("2026-01-31T10:15:30+00:00", stamp).unknownOffset();   // false
+DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z", stamp).unknownOffset();        // true
+DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30+00:00", stamp).unknownOffset();   // false
 ```
 
 **A span is one of the two cuts XML Schema 1.1 Part 2 makes of ISO 8601's duration**, because a month has no fixed
@@ -348,7 +348,7 @@ TimeFormat millis = TimeFormat.builder().fractionDigits(3).build();
 millis.isValid("10:15:30.0001Z");                                        // false: finer than a millisecond
 ```
 
-`DateFormat.ANY` and its siblings are the formats with no option set. A format is immutable, and safe to share between
+`DateFormat.STANDARD` and its siblings are the formats with no option set. A format is immutable, and safe to share between
 threads where its refusals are, as the library's own are. A builder refuses options that contradict each other or
 are out of range: both forms of one side, a lower bound above the upper or equal to it where either is exclusive, a step
 not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, a
@@ -373,10 +373,10 @@ The fields are written back by the format's write of parts, or into a `byte[]` b
 
 ```java
 record Day(int year, int month, int day) {}
-Day day = DateFormat.ANY.tryReadValue("2026-01-31", Day::new).orElse(null);          // null where not a date
-long elapsed = DurationFormat.ANY.readValue("PT1.5S", (seconds, nano) -> seconds * 1_000_000_000L + nano);
+Day day = DateFormat.STANDARD.tryReadValue("2026-01-31", Day::new).orElse(null);          // null where not a date
+long elapsed = DurationFormat.STANDARD.readValue("PT1.5S", (seconds, nano) -> seconds * 1_000_000_000L + nano);
 StringBuilder sink = new StringBuilder();
-DateFormat.ANY.write(sink, day.year(), day.month(), day.day());
+DateFormat.STANDARD.write(sink, day.year(), day.month(), day.day());
 int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false, ZReading.RFC_9557, buffer, at);
 ```
 
@@ -422,12 +422,12 @@ Duration d = slot.readDuration("PT1H45M");
 String kept = slot.readString("PT1H45M");                                // as given, judged by every option
 Optional<Duration> none = slot.tryReadDuration("PT1H50M");               // empty: off the step
 record Day(int year, int month, int day) {}
-Day day = DateFormat.ANY.readValue("2026-01-31", Day::new);
+Day day = DateFormat.STANDARD.readValue("2026-01-31", Day::new);
 StringBuilder sink = new StringBuilder();
 slot.write(sink, d);                                                     // "PT1H45M"
-DateFormat.ANY.write(sink, day.year(), day.month(), day.day());          // the parts a value function is handed
-TimeFormat.ANY.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC));                     // "10:00:00Z"
-TimeFormat.ANY.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC), ZeroOffset.KNOWN);   // "10:00:00+00:00"
+DateFormat.STANDARD.write(sink, day.year(), day.month(), day.day());          // the parts a value function is handed
+TimeFormat.STANDARD.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC));                     // "10:00:00Z"
+TimeFormat.STANDARD.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC), ZeroOffset.KNOWN);   // "10:00:00+00:00"
 ```
 
 **A time's and a date-time's zero offset is the format's**, where a write is given none: `zeroOffset(ZeroOffset)` on
@@ -473,38 +473,38 @@ figure in its row.
 
 | Entry point | Returns | Beyond the value, on success | Refusal, throwing | Refusal, not throwing |
 |---|---|---|---|---|
-| `Dates.parse`, `DateFormat.ANY.readLocalDate` | `LocalDate` (24) | 0 | 2,880 | |
-| `Dates.tryParse` and `ANY`'s | `Optional<LocalDate>` | 16: the `Optional` | | 0 |
-| `Dates.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| `Dates.parse`, `DateFormat.STANDARD.readLocalDate` | `LocalDate` (24) | 0 | 2,880 | |
+| `Dates.tryParse` and `STANDARD`'s | `Optional<LocalDate>` | 16: the `Optional` | | 0 |
+| `Dates.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
 | a bounded `DateFormat`, `.readLocalDate` | `LocalDate` (24) | 0 | 2,800, outside its bounds | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `Times.parse`, `TimeFormat.ANY.readOffsetTime` | `OffsetTime` (48) | 0 | 2,888 | |
-| `Times.tryParse` and `ANY`'s | `Optional<OffsetTime>` | 16 | | 0 |
-| `Times.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| `Times.parse`, `TimeFormat.STANDARD.readOffsetTime` | `OffsetTime` (48) | 0 | 2,888 | |
+| `Times.tryParse` and `STANDARD`'s | `Optional<OffsetTime>` | 16 | | 0 |
+| `Times.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
 | a bounded `TimeFormat`, `.readOffsetTime` | `OffsetTime` (48) | 0 | 2,800 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `DateTimes.parse`, `DateTimeFormat.ANY.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,872 | |
-| `DateTimes.tryParse` and `ANY`'s | `Optional<OffsetDateTime>` | 16 | | 0 |
-| `DateTimes.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| `DateTimes.parse`, `DateTimeFormat.STANDARD.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,872 | |
+| `DateTimes.tryParse` and `STANDARD`'s | `Optional<OffsetDateTime>` | 16 | | 0 |
+| `DateTimes.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
 | a bounded `DateTimeFormat`, `.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,800 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `Durations.parse`, `DurationFormat.ANY.readDuration` | `Duration` (24) | 0 | 2,864 | |
-| `Durations.tryParse` and `ANY`'s | `Optional<Duration>` | 16 | | 0 |
-| `Durations.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| `Durations.parse`, `DurationFormat.STANDARD.readDuration` | `Duration` (24) | 0 | 2,864 | |
+| `Durations.tryParse` and `STANDARD`'s | `Optional<Duration>` | 16 | | 0 |
+| `Durations.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
 | a configured `DurationFormat`, `.readDuration` | `Duration` (24) | 0 | 2,800, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `Periods.parse`, `PeriodFormat.ANY.readPeriod` | `Period` (24) | 0 | 2,952 | |
-| `Periods.tryParse` and `ANY`'s | `Optional<Period>` | 16 | | 0 |
-| `Periods.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| `Periods.parse`, `PeriodFormat.STANDARD.readPeriod` | `Period` (24) | 0 | 2,952 | |
+| `Periods.tryParse` and `STANDARD`'s | `Optional<Period>` | 16 | | 0 |
+| `Periods.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
 | a configured `PeriodFormat`, `.readPeriod` | `Period` (24) | 0 | 2,800, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
-| `EpochSeconds.parseLong`, `EpochSecondsFormat.ANY.readLong` | `long` | 0 | 2,872 | |
-| `EpochSeconds.tryParseLong` and `ANY`'s | `OptionalLong` | 24: the `OptionalLong` | | 0 |
-| `EpochSeconds.parse`, `EpochSecondsFormat.ANY.readInstant` | `Instant` (24) | 0 | 2,872 | |
-| `EpochSeconds.tryParse` and `ANY`'s | `Optional<Instant>` | 16 | | 0 |
+| `EpochSeconds.parseLong`, `EpochSecondsFormat.STANDARD.readLong` | `long` | 0 | 2,872 | |
+| `EpochSeconds.tryParseLong` and `STANDARD`'s | `OptionalLong` | 24: the `OptionalLong` | | 0 |
+| `EpochSeconds.parse`, `EpochSecondsFormat.STANDARD.readInstant` | `Instant` (24) | 0 | 2,872 | |
+| `EpochSeconds.tryParse` and `STANDARD`'s | `Optional<Instant>` | 16 | | 0 |
 | `EpochSeconds.parseText` / `tryParseText` | `String` (56) / its `Optional` | 0 / 16 | 2,872 | 0 |
 | a format's `readString` of a whole `String` | the same `String` | 0 | | 0 |
-| `EpochSeconds.isValid` and `ANY`'s | `boolean` | 0 | | 0 |
+| `EpochSeconds.isValid` and `STANDARD`'s | `boolean` | 0 | | 0 |
 | a bounded `EpochSecondsFormat`, `.readInstant` / `.readLong` | | 0 | 2,800, outside its bounds | |
 | an `EpochSecondsFormat` of `maxDigits`, `.readInstant` / `.readLong` | | 0 | 2,872, past its digits | |
 | the same format, `.tryReadInstant` / `.tryReadLong` / `.isValid` | | 16 / 24 / 0 | | 0 |

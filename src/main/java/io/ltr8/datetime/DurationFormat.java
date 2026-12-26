@@ -36,8 +36,11 @@ import java.util.OptionalInt;
  */
 public final class DurationFormat {
 
-    /** The format of every duration of up to 64 code points: no option set, and the library's refusals. */
-    public static final DurationFormat ANY = builder().build();
+    /**
+     * The standard's reading, the format of every duration of up to 64 code points: no option set, and the library's
+     * refusals.
+     */
+    public static final DurationFormat STANDARD = builder().build();
 
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
 

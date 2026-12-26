@@ -34,8 +34,11 @@ import java.util.OptionalInt;
  */
 public final class TimeFormat {
 
-    /** The format of every time: no option set, {@link ZReading#RFC_9557}, and the library's refusals. */
-    public static final TimeFormat ANY = builder().build();
+    /**
+     * The standard's reading, the format of every time: no option set, {@link ZReading#RFC_9557}, and the library's
+     * refusals.
+     */
+    public static final TimeFormat STANDARD = builder().build();
 
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
     private static final long NANOS_PER_DAY = 86_400L * NANOS_PER_SECOND;

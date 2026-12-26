@@ -33,8 +33,11 @@ import java.util.OptionalInt;
  */
 public final class DateTimeFormat {
 
-    /** The format of every date-time: no option set, {@link ZReading#RFC_9557}, and the library's refusals. */
-    public static final DateTimeFormat ANY = builder().build();
+    /**
+     * The standard's reading, the format of every date-time: no option set, {@link ZReading#RFC_9557}, and the
+     * library's refusals.
+     */
+    public static final DateTimeFormat STANDARD = builder().build();
 
     private static final long SECONDS_PER_DAY = 86_400L;
     /** The days from 0000-01-01 to 1970-01-01, where an epoch day counts from. */

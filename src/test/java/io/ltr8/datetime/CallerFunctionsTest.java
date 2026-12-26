@@ -38,7 +38,7 @@ class CallerFunctionsTest {
 
     @Test
     void aDateIsGivenItsFields() {
-        assertEquals("2026-1-31", DateFormat.ANY.readValue("2026-01-31", (y, m, d) -> y + "-" + m + "-" + d));
+        assertEquals("2026-1-31", DateFormat.STANDARD.readValue("2026-01-31", (y, m, d) -> y + "-" + m + "-" + d));
         DateFormat told = DateFormat.builder().readRefusal(Handed.date((text, from, to, reason, index) -> reason + " "
                 + index + " " + DateFormat.ReadRefusal.detail(text, from, to, reason, index) + " in " + text,
                 (text, from, to, format, constraint, year, month, day) -> fail())).build();
@@ -50,15 +50,15 @@ class CallerFunctionsTest {
     void aTimeIsGivenItsOffsetAsWrittenAndWhetherItIsUnknown() {
         TimeValue<String> fields = (h, m, s, n, offset, unknown) -> h + ":" + m + ":" + s + "." + n + " " + offset
                 + (unknown ? " unknown" : "");
-        assertEquals("23:59:59.999999999 86340", TimeFormat.ANY.readValue("23:59:59.999999999+23:59", fields));
-        assertEquals("12:0:0.0 0 unknown", TimeFormat.ANY.readValue("12:00:00-00:00", fields));
-        assertEquals("12:0:0.0 0", TimeFormat.ANY.readValue("12:00:00+00:00", fields));
-        assertEquals("12:0:0.500000000 -3600", TimeFormat.ANY.readValue("12:00:00.5-01:00", fields));
+        assertEquals("23:59:59.999999999 86340", TimeFormat.STANDARD.readValue("23:59:59.999999999+23:59", fields));
+        assertEquals("12:0:0.0 0 unknown", TimeFormat.STANDARD.readValue("12:00:00-00:00", fields));
+        assertEquals("12:0:0.0 0", TimeFormat.STANDARD.readValue("12:00:00+00:00", fields));
+        assertEquals("12:0:0.500000000 -3600", TimeFormat.STANDARD.readValue("12:00:00.5-01:00", fields));
     }
 
     @Test
     void anOffsetBeyondWhatJavaTimeHoldsIsTheSameInstantAtUtc() {
-        assertEquals(OffsetDateTime.of(2026, 1, 31, 1, 30, 0, 0, ZoneOffset.UTC), DateTimeFormat.ANY.readValue(
+        assertEquals(OffsetDateTime.of(2026, 1, 31, 1, 30, 0, 0, ZoneOffset.UTC), DateTimeFormat.STANDARD.readValue(
                 "2026-01-31T21:30:00+20:00", DateTimes::of));
         assertEquals(OffsetTime.of(1, 30, 0, 0, ZoneOffset.UTC), Times.of(21, 30, 0, 0, 72_000, false));
         assertEquals(DateTimes.parse("2026-01-31T21:30:00+20:00"),
@@ -69,10 +69,10 @@ class CallerFunctionsTest {
     @Test
     void aSpanIsGivenWhatItsValueHolds() {
         DurationValue<String> fields = (seconds, nano) -> seconds + " " + nano;
-        assertEquals("-2 500000000", DurationFormat.ANY.readValue("-PT1.5S", fields));
-        assertEquals("-9223372037 145224193", DurationFormat.ANY.readValue("-PT2562047H47M16.854775807S", fields));
-        assertEquals("1 0", DurationFormat.ANY.readValue("PT1S", fields));
-        assertEquals(Integer.valueOf(-18), PeriodFormat.ANY.<Integer>readValue("-P1Y6M", months -> months));
+        assertEquals("-2 500000000", DurationFormat.STANDARD.readValue("-PT1.5S", fields));
+        assertEquals("-9223372037 145224193", DurationFormat.STANDARD.readValue("-PT2562047H47M16.854775807S", fields));
+        assertEquals("1 0", DurationFormat.STANDARD.readValue("PT1S", fields));
+        assertEquals(Integer.valueOf(-18), PeriodFormat.STANDARD.<Integer>readValue("-P1Y6M", months -> months));
         assertEquals(Period.of(1, 6, 0), Periods.of(18));
         assertEquals(Period.of(-1, -6, 0), Periods.of(-18));
     }
@@ -366,18 +366,18 @@ class CallerFunctionsTest {
     /** A value function that returns null makes {@code readValue} return null and {@code tryReadValue} empty. */
     @Test
     void aValueReturningNullIsNullToReadValueAndEmptyToTryReadValue() {
-        assertNull(DateFormat.ANY.readValue("2026-01-31", (year, month, day) -> null));
-        assertEquals(Optional.empty(), DateFormat.ANY.tryReadValue("2026-01-31", (year, month, day) -> null));
+        assertNull(DateFormat.STANDARD.readValue("2026-01-31", (year, month, day) -> null));
+        assertEquals(Optional.empty(), DateFormat.STANDARD.tryReadValue("2026-01-31", (year, month, day) -> null));
         TimeValue<Object> time = (hour, minute, second, nano, offset, unknown) -> null;
-        assertNull(TimeFormat.ANY.readValue("10:15:30Z", time));
-        assertEquals(Optional.empty(), TimeFormat.ANY.tryReadValue("10:15:30Z", time));
+        assertNull(TimeFormat.STANDARD.readValue("10:15:30Z", time));
+        assertEquals(Optional.empty(), TimeFormat.STANDARD.tryReadValue("10:15:30Z", time));
         DateTimeValue<Object> dateTime = (year, month, day, hour, minute, second, nano, offset, unknown) -> null;
-        assertNull(DateTimeFormat.ANY.readValue("2026-01-31T10:15:30Z", dateTime));
-        assertEquals(Optional.empty(), DateTimeFormat.ANY.tryReadValue("2026-01-31T10:15:30Z", dateTime));
-        assertNull(DurationFormat.ANY.readValue("PT1H", (seconds, nano) -> null));
-        assertEquals(Optional.empty(), DurationFormat.ANY.tryReadValue("PT1H", (seconds, nano) -> null));
-        assertNull(PeriodFormat.ANY.readValue("P1Y", months -> null));
-        assertEquals(Optional.empty(), PeriodFormat.ANY.tryReadValue("P1Y", months -> null));
+        assertNull(DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z", dateTime));
+        assertEquals(Optional.empty(), DateTimeFormat.STANDARD.tryReadValue("2026-01-31T10:15:30Z", dateTime));
+        assertNull(DurationFormat.STANDARD.readValue("PT1H", (seconds, nano) -> null));
+        assertEquals(Optional.empty(), DurationFormat.STANDARD.tryReadValue("PT1H", (seconds, nano) -> null));
+        assertNull(PeriodFormat.STANDARD.readValue("P1Y", months -> null));
+        assertEquals(Optional.empty(), PeriodFormat.STANDARD.tryReadValue("P1Y", months -> null));
     }
 
     /** A builder changed after it built a format leaves that format as it was. */
@@ -402,14 +402,14 @@ class CallerFunctionsTest {
     @Test
     void noReadOrBuilderTakesANullFunction() {
         List<Executable> nullValues = List.of(
-                () -> DateFormat.ANY.readValue("2026-01-31", null),
-                () -> TimeFormat.ANY.readValue("10:15:30Z", null),
-                () -> DateTimeFormat.ANY.readValue("2026-01-31T10:15:30Z", null),
-                () -> DurationFormat.ANY.readValue("PT1H", null),
-                () -> PeriodFormat.ANY.readValue("P1Y", null),
-                () -> EpochSecondsFormat.ANY.readValue("1", null),
-                () -> DateFormat.ANY.tryReadValue("2026-01-31", null),
-                () -> PeriodFormat.ANY.tryReadValue("x", null));
+                () -> DateFormat.STANDARD.readValue("2026-01-31", null),
+                () -> TimeFormat.STANDARD.readValue("10:15:30Z", null),
+                () -> DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z", null),
+                () -> DurationFormat.STANDARD.readValue("PT1H", null),
+                () -> PeriodFormat.STANDARD.readValue("P1Y", null),
+                () -> EpochSecondsFormat.STANDARD.readValue("1", null),
+                () -> DateFormat.STANDARD.tryReadValue("2026-01-31", null),
+                () -> PeriodFormat.STANDARD.tryReadValue("x", null));
         for (Executable each : nullValues) {
             assertEquals("value", assertThrows(NullPointerException.class, each).getMessage());
         }
@@ -478,7 +478,7 @@ class CallerFunctionsTest {
                 StandardCharsets.US_ASCII));
         end = Times.writeText(12, 0, 0, 0, 0, true, ZReading.RFC_3339, destination, 0);
         assertEquals("12:00:00-00:00", new String(destination, 0, end, StandardCharsets.US_ASCII));
-        assertEquals("12:0:0.0 0 true", TimeFormat.ANY.readValue(destination, 0, end, (h, m, s, n, o, u) -> h + ":"
+        assertEquals("12:0:0.0 0 true", TimeFormat.STANDARD.readValue(destination, 0, end, (h, m, s, n, o, u) -> h + ":"
                 + m + ":" + s + "." + n + " " + o + " " + u));
         end = Dates.writeText(2024, 2, 29, destination, 0);
         assertEquals("2024-02-29", new String(destination, 0, end, StandardCharsets.US_ASCII));

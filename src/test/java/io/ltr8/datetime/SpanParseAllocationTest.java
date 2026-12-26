@@ -184,17 +184,20 @@ class SpanParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = DURATION_READING.tryReadValue(DURATION_REFUSED,
                 DURATION_FIELDS));
 
-        ledger.noneBeyond("DurationFormat.ANY.read", () -> sink = DurationFormat.ANY.readDuration(DURATION), value);
-        ledger.noneBeyond("DurationFormat.ANY.read ranged", () -> sink = DurationFormat.ANY.readDuration(
+        ledger.noneBeyond("DurationFormat.STANDARD.read", () -> sink = DurationFormat.STANDARD.readDuration(DURATION),
+                value);
+        ledger.noneBeyond("DurationFormat.STANDARD.read ranged", () -> sink = DurationFormat.STANDARD.readDuration(
                 DURATION_IN_BUFFER, DURATION_FROM, DURATION_TO), value);
-        ledger.beyondAtMost("DurationFormat.ANY.tryRead", () -> sink = DurationFormat.ANY.tryReadDuration(DURATION),
+        ledger.beyondAtMost("DurationFormat.STANDARD.tryRead",
+                () -> sink = DurationFormat.STANDARD.tryReadDuration(DURATION),
                 value, OPTIONAL);
-        ledger.none("DurationFormat.ANY.isValid", () -> sink = DurationFormat.ANY.isValid(DURATION));
-        ledger.throwsAtMost("DurationFormat.ANY.read refused", SpanSyntaxException.class,
-                () -> sink = DurationFormat.ANY.readDuration(DURATION_REFUSED), 2864);
-        ledger.none("DurationFormat.ANY.tryRead refused", () -> sink = DurationFormat.ANY.tryReadDuration(
+        ledger.none("DurationFormat.STANDARD.isValid", () -> sink = DurationFormat.STANDARD.isValid(DURATION));
+        ledger.throwsAtMost("DurationFormat.STANDARD.read refused", SpanSyntaxException.class,
+                () -> sink = DurationFormat.STANDARD.readDuration(DURATION_REFUSED), 2864);
+        ledger.none("DurationFormat.STANDARD.tryRead refused", () -> sink = DurationFormat.STANDARD.tryReadDuration(
                 DURATION_REFUSED));
-        ledger.none("DurationFormat.ANY.isValid refused", () -> sink = DurationFormat.ANY.isValid(DURATION_REFUSED));
+        ledger.none("DurationFormat.STANDARD.isValid refused",
+                () -> sink = DurationFormat.STANDARD.isValid(DURATION_REFUSED));
 
         ledger.noneBeyond("a configured format .parse", () -> sink = DURATION_CONFIGURED.readDuration(DURATION), value);
         ledger.beyondAtMost("a configured format .tryParse", () -> sink = DURATION_CONFIGURED.tryReadDuration(
@@ -269,16 +272,18 @@ class SpanParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = PERIOD_READING.tryReadValue(PERIOD_REFUSED,
                 PERIOD_FIELDS));
 
-        ledger.noneBeyond("PeriodFormat.ANY.read", () -> sink = PeriodFormat.ANY.readPeriod(PERIOD), value);
-        ledger.noneBeyond("PeriodFormat.ANY.read ranged", () -> sink = PeriodFormat.ANY.readPeriod(PERIOD_IN_BUFFER,
+        ledger.noneBeyond("PeriodFormat.STANDARD.read", () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD), value);
+        ledger.noneBeyond("PeriodFormat.STANDARD.read ranged",
+                () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD_IN_BUFFER,
                 PERIOD_FROM, PERIOD_TO), value);
-        ledger.beyondAtMost("PeriodFormat.ANY.tryRead", () -> sink = PeriodFormat.ANY.tryReadPeriod(PERIOD), value,
+        ledger.beyondAtMost("PeriodFormat.STANDARD.tryRead", () -> sink = PeriodFormat.STANDARD.tryReadPeriod(PERIOD), value,
                 OPTIONAL);
-        ledger.none("PeriodFormat.ANY.isValid", () -> sink = PeriodFormat.ANY.isValid(PERIOD));
-        ledger.throwsAtMost("PeriodFormat.ANY.read refused", SpanSyntaxException.class,
-                () -> sink = PeriodFormat.ANY.readPeriod(PERIOD_REFUSED), 2952);
-        ledger.none("PeriodFormat.ANY.tryRead refused", () -> sink = PeriodFormat.ANY.tryReadPeriod(PERIOD_REFUSED));
-        ledger.none("PeriodFormat.ANY.isValid refused", () -> sink = PeriodFormat.ANY.isValid(PERIOD_REFUSED));
+        ledger.none("PeriodFormat.STANDARD.isValid", () -> sink = PeriodFormat.STANDARD.isValid(PERIOD));
+        ledger.throwsAtMost("PeriodFormat.STANDARD.read refused", SpanSyntaxException.class,
+                () -> sink = PeriodFormat.STANDARD.readPeriod(PERIOD_REFUSED), 2952);
+        ledger.none("PeriodFormat.STANDARD.tryRead refused",
+                () -> sink = PeriodFormat.STANDARD.tryReadPeriod(PERIOD_REFUSED));
+        ledger.none("PeriodFormat.STANDARD.isValid refused", () -> sink = PeriodFormat.STANDARD.isValid(PERIOD_REFUSED));
 
         ledger.noneBeyond("a configured format .parse", () -> sink = PERIOD_CONFIGURED.readPeriod(PERIOD), value);
         ledger.beyondAtMost("a configured format .tryParse", () -> sink = PERIOD_CONFIGURED.tryReadPeriod(PERIOD),

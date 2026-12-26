@@ -17,14 +17,15 @@ class SpanConfigurableParserTest {
     @Test
     void theReadyMadeParsersSetNoOptionAndAdmitEveryValue() {
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty(), Optional.empty()), List.of(DurationFormat.ANY.min(),
-                DurationFormat.ANY.exclusiveMin(), DurationFormat.ANY.max(), DurationFormat.ANY.exclusiveMax(),
-                DurationFormat.ANY.fractionDigits(), DurationFormat.ANY.multipleOf()));
+                OptionalInt.empty(), Optional.empty()), List.of(DurationFormat.STANDARD.min(),
+                DurationFormat.STANDARD.exclusiveMin(), DurationFormat.STANDARD.max(),
+                DurationFormat.STANDARD.exclusiveMax(),
+                DurationFormat.STANDARD.fractionDigits(), DurationFormat.STANDARD.multipleOf()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty()), List.of(PeriodFormat.ANY.min(), PeriodFormat.ANY.exclusiveMin(),
-                PeriodFormat.ANY.max(), PeriodFormat.ANY.exclusiveMax(), PeriodFormat.ANY.multipleOf()));
-        assertEquals(Duration.ofNanos(-Long.MAX_VALUE), DurationFormat.ANY.readDuration("-PT9223372036.854775807S"));
-        assertEquals(Period.ofMonths(Integer.MIN_VALUE).normalized(), PeriodFormat.ANY.readPeriod("-P2147483648M"));
+                Optional.empty()), List.of(PeriodFormat.STANDARD.min(), PeriodFormat.STANDARD.exclusiveMin(),
+                PeriodFormat.STANDARD.max(), PeriodFormat.STANDARD.exclusiveMax(), PeriodFormat.STANDARD.multipleOf()));
+        assertEquals(Duration.ofNanos(-Long.MAX_VALUE), DurationFormat.STANDARD.readDuration("-PT9223372036.854775807S"));
+        assertEquals(Period.ofMonths(Integer.MIN_VALUE).normalized(), PeriodFormat.STANDARD.readPeriod("-P2147483648M"));
     }
 
     @Test

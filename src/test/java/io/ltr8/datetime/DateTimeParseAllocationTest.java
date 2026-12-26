@@ -191,16 +191,16 @@ class DateTimeParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = DATE_READING.tryReadValue(DATE_REFUSED,
                 DATE_FIELDS));
 
-        ledger.noneBeyond("DateFormat.ANY.read", () -> sink = DateFormat.ANY.readLocalDate(DATE), value);
-        ledger.noneBeyond("DateFormat.ANY.read ranged", () -> sink = DateFormat.ANY.readLocalDate(DATE_IN_BUFFER,
+        ledger.noneBeyond("DateFormat.STANDARD.read", () -> sink = DateFormat.STANDARD.readLocalDate(DATE), value);
+        ledger.noneBeyond("DateFormat.STANDARD.read ranged", () -> sink = DateFormat.STANDARD.readLocalDate(DATE_IN_BUFFER,
                 DATE_FROM, DATE_TO), value);
-        ledger.beyondAtMost("DateFormat.ANY.tryRead", () -> sink = DateFormat.ANY.tryReadLocalDate(DATE), value,
+        ledger.beyondAtMost("DateFormat.STANDARD.tryRead", () -> sink = DateFormat.STANDARD.tryReadLocalDate(DATE), value,
                 OPTIONAL);
-        ledger.none("DateFormat.ANY.isValid", () -> sink = DateFormat.ANY.isValid(DATE));
-        ledger.throwsAtMost("DateFormat.ANY.read refused", DateTimeSyntaxException.class,
-                () -> sink = DateFormat.ANY.readLocalDate(DATE_REFUSED), 2880);
-        ledger.none("DateFormat.ANY.tryRead refused", () -> sink = DateFormat.ANY.tryReadLocalDate(DATE_REFUSED));
-        ledger.none("DateFormat.ANY.isValid refused", () -> sink = DateFormat.ANY.isValid(DATE_REFUSED));
+        ledger.none("DateFormat.STANDARD.isValid", () -> sink = DateFormat.STANDARD.isValid(DATE));
+        ledger.throwsAtMost("DateFormat.STANDARD.read refused", DateTimeSyntaxException.class,
+                () -> sink = DateFormat.STANDARD.readLocalDate(DATE_REFUSED), 2880);
+        ledger.none("DateFormat.STANDARD.tryRead refused", () -> sink = DateFormat.STANDARD.tryReadLocalDate(DATE_REFUSED));
+        ledger.none("DateFormat.STANDARD.isValid refused", () -> sink = DateFormat.STANDARD.isValid(DATE_REFUSED));
 
         ledger.noneBeyond("a bounded format .read", () -> sink = DATE_CONFIGURED.readLocalDate(DATE), value);
         ledger.beyondAtMost("a bounded format .tryRead", () -> sink = DATE_CONFIGURED.tryReadLocalDate(DATE), value,
@@ -258,16 +258,16 @@ class DateTimeParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = TIME_READING.tryReadValue(TIME_REFUSED,
                 TIME_FIELDS));
 
-        ledger.noneBeyond("TimeFormat.ANY.read", () -> sink = TimeFormat.ANY.readOffsetTime(TIME), value);
-        ledger.noneBeyond("TimeFormat.ANY.read ranged", () -> sink = TimeFormat.ANY.readOffsetTime(TIME_IN_BUFFER,
+        ledger.noneBeyond("TimeFormat.STANDARD.read", () -> sink = TimeFormat.STANDARD.readOffsetTime(TIME), value);
+        ledger.noneBeyond("TimeFormat.STANDARD.read ranged", () -> sink = TimeFormat.STANDARD.readOffsetTime(TIME_IN_BUFFER,
                 TIME_FROM, TIME_TO), value);
-        ledger.beyondAtMost("TimeFormat.ANY.tryRead", () -> sink = TimeFormat.ANY.tryReadOffsetTime(TIME), value,
+        ledger.beyondAtMost("TimeFormat.STANDARD.tryRead", () -> sink = TimeFormat.STANDARD.tryReadOffsetTime(TIME), value,
                 OPTIONAL);
-        ledger.none("TimeFormat.ANY.isValid", () -> sink = TimeFormat.ANY.isValid(TIME));
-        ledger.throwsAtMost("TimeFormat.ANY.read refused", DateTimeSyntaxException.class,
-                () -> sink = TimeFormat.ANY.readOffsetTime(TIME_REFUSED), 2888);
-        ledger.none("TimeFormat.ANY.tryRead refused", () -> sink = TimeFormat.ANY.tryReadOffsetTime(TIME_REFUSED));
-        ledger.none("TimeFormat.ANY.isValid refused", () -> sink = TimeFormat.ANY.isValid(TIME_REFUSED));
+        ledger.none("TimeFormat.STANDARD.isValid", () -> sink = TimeFormat.STANDARD.isValid(TIME));
+        ledger.throwsAtMost("TimeFormat.STANDARD.read refused", DateTimeSyntaxException.class,
+                () -> sink = TimeFormat.STANDARD.readOffsetTime(TIME_REFUSED), 2888);
+        ledger.none("TimeFormat.STANDARD.tryRead refused", () -> sink = TimeFormat.STANDARD.tryReadOffsetTime(TIME_REFUSED));
+        ledger.none("TimeFormat.STANDARD.isValid refused", () -> sink = TimeFormat.STANDARD.isValid(TIME_REFUSED));
 
         ledger.noneBeyond("a bounded format .read", () -> sink = TIME_CONFIGURED.readOffsetTime(TIME), value);
         ledger.beyondAtMost("a bounded format .tryRead", () -> sink = TIME_CONFIGURED.tryReadOffsetTime(TIME), value,
@@ -333,18 +333,19 @@ class DateTimeParseAllocationTest {
         ledger.none("the same, tryReadValue refused", () -> sink = DATE_TIME_READING.tryReadValue(DATE_TIME_REFUSED,
                 DATE_TIME_FIELDS));
 
-        ledger.noneBeyond("DateTimeFormat.ANY.read", () -> sink = DateTimeFormat.ANY.readOffsetDateTime(DATE_TIME),
+        ledger.noneBeyond("DateTimeFormat.STANDARD.read", () -> sink = DateTimeFormat.STANDARD.readOffsetDateTime(DATE_TIME),
                 value);
-        ledger.noneBeyond("DateTimeFormat.ANY.read ranged", () -> sink = DateTimeFormat.ANY.readOffsetDateTime(
+        ledger.noneBeyond("DateTimeFormat.STANDARD.read ranged", () -> sink = DateTimeFormat.STANDARD.readOffsetDateTime(
                 DATE_TIME_IN_BUFFER, DATE_TIME_FROM, DATE_TIME_TO), value);
-        ledger.beyondAtMost("DateTimeFormat.ANY.tryRead", () -> sink = DateTimeFormat.ANY.tryReadOffsetDateTime(
+        ledger.beyondAtMost("DateTimeFormat.STANDARD.tryRead", () -> sink = DateTimeFormat.STANDARD.tryReadOffsetDateTime(
                 DATE_TIME), value, OPTIONAL);
-        ledger.none("DateTimeFormat.ANY.isValid", () -> sink = DateTimeFormat.ANY.isValid(DATE_TIME));
-        ledger.throwsAtMost("DateTimeFormat.ANY.read refused", DateTimeSyntaxException.class,
-                () -> sink = DateTimeFormat.ANY.readOffsetDateTime(DATE_TIME_REFUSED), 2872);
-        ledger.none("DateTimeFormat.ANY.tryRead refused", () -> sink = DateTimeFormat.ANY.tryReadOffsetDateTime(
+        ledger.none("DateTimeFormat.STANDARD.isValid", () -> sink = DateTimeFormat.STANDARD.isValid(DATE_TIME));
+        ledger.throwsAtMost("DateTimeFormat.STANDARD.read refused", DateTimeSyntaxException.class,
+                () -> sink = DateTimeFormat.STANDARD.readOffsetDateTime(DATE_TIME_REFUSED), 2872);
+        ledger.none("DateTimeFormat.STANDARD.tryRead refused", () -> sink = DateTimeFormat.STANDARD.tryReadOffsetDateTime(
                 DATE_TIME_REFUSED));
-        ledger.none("DateTimeFormat.ANY.isValid refused", () -> sink = DateTimeFormat.ANY.isValid(DATE_TIME_REFUSED));
+        ledger.none("DateTimeFormat.STANDARD.isValid refused",
+                () -> sink = DateTimeFormat.STANDARD.isValid(DATE_TIME_REFUSED));
 
         ledger.noneBeyond("a bounded format .read", () -> sink = DATE_TIME_CONFIGURED.readOffsetDateTime(DATE_TIME),
                 value);

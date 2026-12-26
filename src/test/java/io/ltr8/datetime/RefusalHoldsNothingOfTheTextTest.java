@@ -135,19 +135,19 @@ class RefusalHoldsNothingOfTheTextTest {
                     "PT2562047H47M16.854775808S"},
                 new Object[] {(Executable) () -> Periods.text(Period.of(13, 6, 15)), "P13Y6M15D"},
                 new Object[] {(Executable) () -> Periods.text(Period.ofYears(178_956_971)), "P178956971Y"},
-                new Object[] {(Executable) () -> DateFormat.ANY.write(new StringBuilder(), LocalDate.of(12_345, 6, 15)),
+                new Object[] {(Executable) () -> DateFormat.STANDARD.write(new StringBuilder(), LocalDate.of(12_345, 6, 15)),
                     "+12345-06-15"},
-                new Object[] {(Executable) () -> TimeFormat.ANY.write(new StringBuilder(), OffsetTime.of(13, 47, 58, 0,
+                new Object[] {(Executable) () -> TimeFormat.STANDARD.write(new StringBuilder(), OffsetTime.of(13, 47, 58, 0,
                         ZoneOffset.ofHoursMinutesSeconds(5, 0, 37)), ZeroOffset.KNOWN), "13:47:58+05:00:37"},
-                new Object[] {(Executable) () -> DateTimeFormat.ANY.write(new StringBuilder(), OffsetDateTime.of(12_345,
+                new Object[] {(Executable) () -> DateTimeFormat.STANDARD.write(new StringBuilder(), OffsetDateTime.of(12_345,
                         6, 15, 13, 47, 58, 0, ZoneOffset.UTC), ZeroOffset.UNKNOWN), "+12345-06-15T13:47:58Z"},
-                new Object[] {(Executable) () -> DurationFormat.ANY.write(new StringBuilder(),
+                new Object[] {(Executable) () -> DurationFormat.STANDARD.write(new StringBuilder(),
                         Durations.LONGEST.plusNanos(1)), "PT2562047H47M16.854775808S"},
-                new Object[] {(Executable) () -> PeriodFormat.ANY.write(new StringBuilder(), Period.of(13, 6, 15)),
+                new Object[] {(Executable) () -> PeriodFormat.STANDARD.write(new StringBuilder(), Period.of(13, 6, 15)),
                     "P13Y6M15D"},
                 new Object[] {(Executable) () -> DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build().write(
                         new StringBuilder(), LocalDate.of(1987, 6, 15)), "1987-06-15"},
-                new Object[] {(Executable) () -> EpochSecondsFormat.ANY.write(new StringBuilder(), 864_208_642_086L),
+                new Object[] {(Executable) () -> EpochSecondsFormat.STANDARD.write(new StringBuilder(), 864_208_642_086L),
                     "864208642086"})) {
             assertHoldsNothingOf((String) each[1], assertThrows(IllegalArgumentException.class, (Executable) each[0]));
         }

@@ -159,10 +159,10 @@ class LimitTest {
 
         Object any(CharSequence text, int from, int to) {
             return switch (this) {
-                case TIME -> TimeFormat.ANY.readOffsetTime(text, from, to);
-                case DATE_TIME -> DateTimeFormat.ANY.readOffsetDateTime(text, from, to);
-                case DURATION -> DurationFormat.ANY.readDuration(text, from, to);
-                case PERIOD -> PeriodFormat.ANY.readPeriod(text, from, to);
+                case TIME -> TimeFormat.STANDARD.readOffsetTime(text, from, to);
+                case DATE_TIME -> DateTimeFormat.STANDARD.readOffsetDateTime(text, from, to);
+                case DURATION -> DurationFormat.STANDARD.readDuration(text, from, to);
+                case PERIOD -> PeriodFormat.STANDARD.readPeriod(text, from, to);
             };
         }
 

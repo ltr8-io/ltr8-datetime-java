@@ -277,8 +277,8 @@ class LengthBoundTest {
         assertEquals(List.of(4, 4), List.of(periods.minLength(), periods.maxLength()));
         assertEquals(List.of(false, true, false), List.of(periods.isValid("P1Y"), periods.isValid("P10Y"),
                 periods.isValid("P100Y")));
-        assertEquals(List.of(0, 64, 0, 64), List.of(DurationFormat.ANY.minLength(), DurationFormat.ANY.maxLength(),
-                PeriodFormat.ANY.minLength(), PeriodFormat.ANY.maxLength()));
+        assertEquals(List.of(0, 64, 0, 64), List.of(DurationFormat.STANDARD.minLength(), DurationFormat.STANDARD.maxLength(),
+                PeriodFormat.STANDARD.minLength(), PeriodFormat.STANDARD.maxLength()));
     }
 
     private static List<String> refused(int min, int max) {

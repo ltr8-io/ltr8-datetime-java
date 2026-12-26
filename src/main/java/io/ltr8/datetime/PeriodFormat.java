@@ -38,8 +38,11 @@ public final class PeriodFormat {
 
     private static final Comparator<Period> MONTHS = Comparator.comparingLong(Period::toTotalMonths);
 
-    /** The format of every period of up to 64 code points: no option set, and the library's refusals. */
-    public static final PeriodFormat ANY = builder().build();
+    /**
+     * The standard's reading, the format of every period of up to 64 code points: no option set, and the library's
+     * refusals.
+     */
+    public static final PeriodFormat STANDARD = builder().build();
 
     private static final PeriodValue<Period> PERIOD = Periods::of;
     private static final PeriodValue<Boolean> ADMITTED = months -> Boolean.TRUE;

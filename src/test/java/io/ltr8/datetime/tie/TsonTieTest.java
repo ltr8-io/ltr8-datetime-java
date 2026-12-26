@@ -218,8 +218,8 @@ class TsonTieTest {
                     Optional.empty(), Optional.empty(), Optional.empty()))},
             {Period.class, configure(new PeriodType(Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty()))},
-            {long.class, EpochSecondsFormat.ANY}, {Instant.class, EpochSecondsFormat.ANY},
-            {String.class, configure(ANY_DATE)}, {String.class, EpochSecondsFormat.ANY}};
+            {long.class, EpochSecondsFormat.STANDARD}, {Instant.class, EpochSecondsFormat.STANDARD},
+            {String.class, configure(ANY_DATE)}, {String.class, EpochSecondsFormat.STANDARD}};
         for (Object[] each : ties) {
             Class<?> type = (Class<?>) each[0];
             Tie tie = tie(each[1], type);
@@ -228,7 +228,7 @@ class TsonTieTest {
         }
         assertThrows(NoSuchMethodException.class, () -> tie(configure(ANY_DATE), OffsetTime.class),
                 "a type the format does not read is refused at configuration");
-        assertThrows(NoSuchMethodException.class, () -> tie(EpochSecondsFormat.ANY, int.class));
+        assertThrows(NoSuchMethodException.class, () -> tie(EpochSecondsFormat.STANDARD, int.class));
     }
 
     @Test
@@ -342,7 +342,7 @@ class TsonTieTest {
         DateTimeSyntaxException refused = assertThrows(DateTimeSyntaxException.class, () -> {
             text.write().invokeExact(sink, "10:15:60Z");
         });
-        assertEquals(assertThrows(DateTimeSyntaxException.class, () -> TimeFormat.ANY.readOffsetTime("10:15:60Z"))
+        assertEquals(assertThrows(DateTimeSyntaxException.class, () -> TimeFormat.STANDARD.readOffsetTime("10:15:60Z"))
                 .reason(), refused.reason());
         assertEquals("10:15:30.250z", sink.toString());
     }

@@ -265,7 +265,7 @@ Each is easy to break silently; the test that holds it is named.
   `isValidAndViolationCallNeitherFunction`, `aValueReturningNullIsNullToReadValueAndEmptyToTryReadValue`).
 - A builder changed after it builds leaves the format as it was, and every field of a format is final
   (`CallerFunctionsTest.aBuilderChangedAfterItBuildsLeavesTheFormatAsItWas`, `aFormatIsImmutableByConstruction`).
-  `ANY` is each format's first static, built while the class initialises, and the facades read through it.
+  `STANDARD` is each format's first static, built while the class initialises, and the facades read through it.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A count of seconds is `["-"] 1*DIGIT` read by the library's own scanner, with no leading `0` unless

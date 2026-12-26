@@ -86,7 +86,7 @@ public final class Times {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(CharSequence text) {
-        return TimeFormat.ANY.readOffsetTime(text);
+        return TimeFormat.STANDARD.readOffsetTime(text);
     }
 
     /**
@@ -99,13 +99,13 @@ public final class Times {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(CharSequence text, int from, int to) {
-        return TimeFormat.ANY.readOffsetTime(text, from, to);
+        return TimeFormat.STANDARD.readOffsetTime(text, from, to);
     }
 
 
     /** The time {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<OffsetTime> tryParse(CharSequence text) {
-        return TimeFormat.ANY.tryReadOffsetTime(text);
+        return TimeFormat.STANDARD.tryReadOffsetTime(text);
     }
 
     /**
@@ -115,12 +115,12 @@ public final class Times {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<OffsetTime> tryParse(CharSequence text, int from, int to) {
-        return TimeFormat.ANY.tryReadOffsetTime(text, from, to);
+        return TimeFormat.STANDARD.tryReadOffsetTime(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a time. */
     public static boolean isValid(CharSequence text) {
-        return TimeFormat.ANY.isValid(text);
+        return TimeFormat.STANDARD.isValid(text);
     }
 
     /**
@@ -129,12 +129,12 @@ public final class Times {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return TimeFormat.ANY.isValid(text, from, to);
+        return TimeFormat.STANDARD.isValid(text, from, to);
     }
 
     /**
      * Reads a time from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link TimeFormat#readOffsetTime(byte[], int, int)} of {@link TimeFormat#ANY}.
+     * {@link TimeFormat#readOffsetTime(byte[], int, int)} of {@link TimeFormat#STANDARD}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
      * @throws DateTimeLimitException if its fraction has more than nine digits
@@ -142,12 +142,12 @@ public final class Times {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(byte[] text, int from, int to) {
-        return TimeFormat.ANY.readOffsetTime(text, from, to);
+        return TimeFormat.STANDARD.readOffsetTime(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a time. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return TimeFormat.ANY.isValid(text, from, to);
+        return TimeFormat.STANDARD.isValid(text, from, to);
     }
 
     /**

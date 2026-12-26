@@ -30,7 +30,7 @@ public final class Dates {
      * @throws NullPointerException if {@code text} is null
      */
     public static LocalDate parse(CharSequence text) {
-        return DateFormat.ANY.readLocalDate(text);
+        return DateFormat.STANDARD.readLocalDate(text);
     }
 
     /**
@@ -42,13 +42,13 @@ public final class Dates {
      * @throws NullPointerException if {@code text} is null
      */
     public static LocalDate parse(CharSequence text, int from, int to) {
-        return DateFormat.ANY.readLocalDate(text, from, to);
+        return DateFormat.STANDARD.readLocalDate(text, from, to);
     }
 
 
     /** The date {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<LocalDate> tryParse(CharSequence text) {
-        return DateFormat.ANY.tryReadLocalDate(text);
+        return DateFormat.STANDARD.tryReadLocalDate(text);
     }
 
     /**
@@ -58,12 +58,12 @@ public final class Dates {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<LocalDate> tryParse(CharSequence text, int from, int to) {
-        return DateFormat.ANY.tryReadLocalDate(text, from, to);
+        return DateFormat.STANDARD.tryReadLocalDate(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a date. */
     public static boolean isValid(CharSequence text) {
-        return DateFormat.ANY.isValid(text);
+        return DateFormat.STANDARD.isValid(text);
     }
 
     /**
@@ -72,24 +72,24 @@ public final class Dates {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return DateFormat.ANY.isValid(text, from, to);
+        return DateFormat.STANDARD.isValid(text, from, to);
     }
 
     /**
      * Reads a date from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link DateFormat#readLocalDate(byte[], int, int)} of {@link DateFormat#ANY}.
+     * {@link DateFormat#readLocalDate(byte[], int, int)} of {@link DateFormat#STANDARD}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or names a day its month does not have
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
     public static LocalDate parse(byte[] text, int from, int to) {
-        return DateFormat.ANY.readLocalDate(text, from, to);
+        return DateFormat.STANDARD.readLocalDate(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a date. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return DateFormat.ANY.isValid(text, from, to);
+        return DateFormat.STANDARD.isValid(text, from, to);
     }
 
     /**

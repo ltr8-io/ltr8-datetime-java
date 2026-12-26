@@ -49,7 +49,7 @@ public final class Periods {
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(CharSequence text) {
-        return PeriodFormat.ANY.readPeriod(text);
+        return PeriodFormat.STANDARD.readPeriod(text);
     }
 
     /**
@@ -63,13 +63,13 @@ public final class Periods {
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(CharSequence text, int from, int to) {
-        return PeriodFormat.ANY.readPeriod(text, from, to);
+        return PeriodFormat.STANDARD.readPeriod(text, from, to);
     }
 
 
     /** The period {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Period> tryParse(CharSequence text) {
-        return PeriodFormat.ANY.tryReadPeriod(text);
+        return PeriodFormat.STANDARD.tryReadPeriod(text);
     }
 
     /**
@@ -79,12 +79,12 @@ public final class Periods {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<Period> tryParse(CharSequence text, int from, int to) {
-        return PeriodFormat.ANY.tryReadPeriod(text, from, to);
+        return PeriodFormat.STANDARD.tryReadPeriod(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a period. */
     public static boolean isValid(CharSequence text) {
-        return PeriodFormat.ANY.isValid(text);
+        return PeriodFormat.STANDARD.isValid(text);
     }
 
     /**
@@ -93,12 +93,12 @@ public final class Periods {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return PeriodFormat.ANY.isValid(text, from, to);
+        return PeriodFormat.STANDARD.isValid(text, from, to);
     }
 
     /**
      * Reads a period from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link PeriodFormat#readPeriod(byte[], int, int)} of {@link PeriodFormat#ANY}.
+     * {@link PeriodFormat#readPeriod(byte[], int, int)} of {@link PeriodFormat#STANDARD}.
      *
      * @throws SpanSyntaxException if the text is not of the form
      * @throws SpanLimitException if the text names more months than an {@code int} holds
@@ -107,12 +107,12 @@ public final class Periods {
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(byte[] text, int from, int to) {
-        return PeriodFormat.ANY.readPeriod(text, from, to);
+        return PeriodFormat.STANDARD.readPeriod(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a period. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return PeriodFormat.ANY.isValid(text, from, to);
+        return PeriodFormat.STANDARD.isValid(text, from, to);
     }
 
     /**

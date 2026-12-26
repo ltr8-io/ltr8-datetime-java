@@ -88,7 +88,7 @@ class FormatSurfaceTest {
 
     /** The reads of a value function, of the text as given, and the check, as every format has them. */
     private static Set<String> reads(String value) {
-        return Set.of("field ANY", "builder()", "readValue(CharSequence," + value + ")",
+        return Set.of("field STANDARD", "builder()", "readValue(CharSequence," + value + ")",
                 "readValue(CharSequence,int,int," + value + ")", "readValue(byte[],int,int," + value + ")",
                 "readString(CharSequence)", "readString(CharSequence,int,int)", "readString(byte[],int,int)",
                 "tryReadValue(CharSequence," + value + ")", "tryReadValue(CharSequence,int,int," + value + ")",

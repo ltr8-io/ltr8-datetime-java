@@ -30,18 +30,19 @@ class ConfigurableParserTest {
     @Test
     void theReadyMadeParsersSetNoOptionAndAdmitEveryValue() {
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
-                List.of(DateFormat.ANY.min(), DateFormat.ANY.exclusiveMin(), DateFormat.ANY.max(),
-                        DateFormat.ANY.exclusiveMax()));
+                List.of(DateFormat.STANDARD.min(), DateFormat.STANDARD.exclusiveMin(), DateFormat.STANDARD.max(),
+                        DateFormat.STANDARD.exclusiveMax()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty()), List.of(TimeFormat.ANY.min(), TimeFormat.ANY.exclusiveMin(),
-                TimeFormat.ANY.max(), TimeFormat.ANY.exclusiveMax(), TimeFormat.ANY.fractionDigits()));
+                OptionalInt.empty()), List.of(TimeFormat.STANDARD.min(), TimeFormat.STANDARD.exclusiveMin(),
+                TimeFormat.STANDARD.max(), TimeFormat.STANDARD.exclusiveMax(), TimeFormat.STANDARD.fractionDigits()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty()), List.of(DateTimeFormat.ANY.min(), DateTimeFormat.ANY.exclusiveMin(),
-                DateTimeFormat.ANY.max(), DateTimeFormat.ANY.exclusiveMax(), DateTimeFormat.ANY.fractionDigits()));
-        assertEquals(date("0000-01-01"), DateFormat.ANY.readLocalDate("0000-01-01"));
-        assertEquals(time("23:59:59.999999999-18:00"), TimeFormat.ANY.readOffsetTime("23:59:59.999999999-18:00"));
+                OptionalInt.empty()), List.of(DateTimeFormat.STANDARD.min(), DateTimeFormat.STANDARD.exclusiveMin(),
+                DateTimeFormat.STANDARD.max(), DateTimeFormat.STANDARD.exclusiveMax(),
+                DateTimeFormat.STANDARD.fractionDigits()));
+        assertEquals(date("0000-01-01"), DateFormat.STANDARD.readLocalDate("0000-01-01"));
+        assertEquals(time("23:59:59.999999999-18:00"), TimeFormat.STANDARD.readOffsetTime("23:59:59.999999999-18:00"));
         assertEquals(dateTime("9999-12-31T23:59:59+18:00"),
-                DateTimeFormat.ANY.readOffsetDateTime("9999-12-31T23:59:59+18:00"));
+                DateTimeFormat.STANDARD.readOffsetDateTime("9999-12-31T23:59:59+18:00"));
     }
 
     @Test
@@ -285,15 +286,15 @@ class ConfigurableParserTest {
                 () -> TimeFormat.builder().exclusiveMax(null)).getMessage());
         assertEquals("exclusiveMin", assertThrows(NullPointerException.class,
                 () -> DateTimeFormat.builder().exclusiveMin(null)).getMessage());
-        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.ANY.violation(null))
+        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.violation(null))
                 .getMessage());
     }
 
     @Test
     void theReadyMadeParsersFindNoViolation() {
-        assertEquals(Optional.empty(), DateFormat.ANY.violation(date("0000-01-01")));
-        assertEquals(Optional.empty(), TimeFormat.ANY.violation(time("23:59:59Z")));
-        assertEquals(Optional.empty(), DateTimeFormat.ANY.violation(dateTime("0000-01-01T00:00:00+18:00")));
+        assertEquals(Optional.empty(), DateFormat.STANDARD.violation(date("0000-01-01")));
+        assertEquals(Optional.empty(), TimeFormat.STANDARD.violation(time("23:59:59Z")));
+        assertEquals(Optional.empty(), DateTimeFormat.STANDARD.violation(dateTime("0000-01-01T00:00:00+18:00")));
     }
 
     private static void assertRefused(String message, Runnable build) {

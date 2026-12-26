@@ -127,14 +127,14 @@ class SpanConstraintEquivalenceTest {
     @Test
     void aDurationPastTheMagnitudeHasNoVerdict() {
         for (Duration beyond : BEYOND) {
-            assertThrows(IllegalArgumentException.class, () -> DurationFormat.ANY.violation(beyond), beyond::toString);
+            assertThrows(IllegalArgumentException.class, () -> DurationFormat.STANDARD.violation(beyond), beyond::toString);
         }
     }
 
     @Test
     void aPeriodWithDaysHasNoVerdict() {
         for (Period days : List.of(Period.ofDays(3), Period.of(0, 1, 3), Period.ofDays(-1))) {
-            assertThrows(IllegalArgumentException.class, () -> PeriodFormat.ANY.violation(days), days::toString);
+            assertThrows(IllegalArgumentException.class, () -> PeriodFormat.STANDARD.violation(days), days::toString);
         }
     }
 

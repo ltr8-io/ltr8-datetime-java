@@ -42,7 +42,7 @@ public final class DateTimes {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(CharSequence text) {
-        return DateTimeFormat.ANY.readOffsetDateTime(text);
+        return DateTimeFormat.STANDARD.readOffsetDateTime(text);
     }
 
     /**
@@ -56,13 +56,13 @@ public final class DateTimes {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(CharSequence text, int from, int to) {
-        return DateTimeFormat.ANY.readOffsetDateTime(text, from, to);
+        return DateTimeFormat.STANDARD.readOffsetDateTime(text, from, to);
     }
 
 
     /** The date-time {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<OffsetDateTime> tryParse(CharSequence text) {
-        return DateTimeFormat.ANY.tryReadOffsetDateTime(text);
+        return DateTimeFormat.STANDARD.tryReadOffsetDateTime(text);
     }
 
     /**
@@ -72,12 +72,12 @@ public final class DateTimes {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<OffsetDateTime> tryParse(CharSequence text, int from, int to) {
-        return DateTimeFormat.ANY.tryReadOffsetDateTime(text, from, to);
+        return DateTimeFormat.STANDARD.tryReadOffsetDateTime(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a date-time. */
     public static boolean isValid(CharSequence text) {
-        return DateTimeFormat.ANY.isValid(text);
+        return DateTimeFormat.STANDARD.isValid(text);
     }
 
     /**
@@ -86,12 +86,12 @@ public final class DateTimes {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return DateTimeFormat.ANY.isValid(text, from, to);
+        return DateTimeFormat.STANDARD.isValid(text, from, to);
     }
 
     /**
      * Reads a date-time from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link DateTimeFormat#readOffsetDateTime(byte[], int, int)} of {@link DateTimeFormat#ANY}.
+     * {@link DateTimeFormat#readOffsetDateTime(byte[], int, int)} of {@link DateTimeFormat#STANDARD}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
      * @throws DateTimeLimitException if its fraction has more than nine digits
@@ -99,12 +99,12 @@ public final class DateTimes {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(byte[] text, int from, int to) {
-        return DateTimeFormat.ANY.readOffsetDateTime(text, from, to);
+        return DateTimeFormat.STANDARD.readOffsetDateTime(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a date-time. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return DateTimeFormat.ANY.isValid(text, from, to);
+        return DateTimeFormat.STANDARD.isValid(text, from, to);
     }
 
     /**

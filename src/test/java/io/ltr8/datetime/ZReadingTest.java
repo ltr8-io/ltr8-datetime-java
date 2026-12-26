@@ -61,8 +61,9 @@ class ZReadingTest {
     @Test
     void theFormatAnswersItsReading() {
         assertEquals(List.of(ZReading.RFC_9557, ZReading.RFC_3339, ZReading.RFC_9557, ZReading.RFC_3339), List.of(
-                TimeFormat.ANY.zReading(), TimeFormat.builder().zReading(ZReading.RFC_3339).build().zReading(),
-                DateTimeFormat.ANY.zReading(), DateTimeFormat.builder().zReading(ZReading.RFC_3339).build().zReading()));
+                TimeFormat.STANDARD.zReading(), TimeFormat.builder().zReading(ZReading.RFC_3339).build().zReading(),
+                DateTimeFormat.STANDARD.zReading(),
+                DateTimeFormat.builder().zReading(ZReading.RFC_3339).build().zReading()));
     }
 
     @Test
@@ -160,7 +161,7 @@ class ZReadingTest {
         Instant instant = Instant.parse("2026-01-31T10:15:30.5Z");
         String text = DateTimes.text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN);
         assertEquals("2026-01-31T10:15:30.5Z", text);
-        assertEquals("0 unknown", DateTimeFormat.ANY.readValue(text, DATE_TIME));
+        assertEquals("0 unknown", DateTimeFormat.STANDARD.readValue(text, DATE_TIME));
         assertEquals(instant, DateTimes.parse(text).toInstant());
     }
 

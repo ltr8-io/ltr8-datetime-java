@@ -55,7 +55,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static Instant parse(CharSequence text) {
-        return EpochSecondsFormat.ANY.readInstant(text);
+        return EpochSecondsFormat.STANDARD.readInstant(text);
     }
 
     /**
@@ -70,12 +70,12 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static Instant parse(CharSequence text, int from, int to) {
-        return EpochSecondsFormat.ANY.readInstant(text, from, to);
+        return EpochSecondsFormat.STANDARD.readInstant(text, from, to);
     }
 
     /**
      * Reads a count of seconds from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link EpochSecondsFormat#readInstant(byte[], int, int)} of {@link EpochSecondsFormat#ANY}.
+     * {@link EpochSecondsFormat#readInstant(byte[], int, int)} of {@link EpochSecondsFormat#STANDARD}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form
      * @throws EpochSecondsConstraintException if the count is outside the years 0000 to 9999, or the text is longer
@@ -84,7 +84,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static Instant parse(byte[] text, int from, int to) {
-        return EpochSecondsFormat.ANY.readInstant(text, from, to);
+        return EpochSecondsFormat.STANDARD.readInstant(text, from, to);
     }
 
     /**
@@ -96,7 +96,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static long parseLong(CharSequence text) {
-        return EpochSecondsFormat.ANY.readLong(text);
+        return EpochSecondsFormat.STANDARD.readLong(text);
     }
 
     /**
@@ -109,7 +109,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static long parseLong(CharSequence text, int from, int to) {
-        return EpochSecondsFormat.ANY.readLong(text, from, to);
+        return EpochSecondsFormat.STANDARD.readLong(text, from, to);
     }
 
     /**
@@ -122,7 +122,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static long parseLong(byte[] text, int from, int to) {
-        return EpochSecondsFormat.ANY.readLong(text, from, to);
+        return EpochSecondsFormat.STANDARD.readLong(text, from, to);
     }
 
     /**
@@ -135,7 +135,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static String parseText(CharSequence text) {
-        return EpochSecondsGrammar.text(EpochSecondsFormat.ANY.readLong(text));
+        return EpochSecondsGrammar.text(EpochSecondsFormat.STANDARD.readLong(text));
     }
 
     /**
@@ -148,7 +148,7 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static String parseText(CharSequence text, int from, int to) {
-        return EpochSecondsGrammar.text(EpochSecondsFormat.ANY.readLong(text, from, to));
+        return EpochSecondsGrammar.text(EpochSecondsFormat.STANDARD.readLong(text, from, to));
     }
 
     /**
@@ -161,12 +161,12 @@ public final class EpochSeconds {
      * @throws NullPointerException if {@code text} is null
      */
     public static String parseText(byte[] text, int from, int to) {
-        return EpochSecondsGrammar.text(EpochSecondsFormat.ANY.readLong(text, from, to));
+        return EpochSecondsGrammar.text(EpochSecondsFormat.STANDARD.readLong(text, from, to));
     }
 
     /** The instant {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Instant> tryParse(CharSequence text) {
-        return EpochSecondsFormat.ANY.tryReadInstant(text);
+        return EpochSecondsFormat.STANDARD.tryReadInstant(text);
     }
 
     /**
@@ -176,12 +176,12 @@ public final class EpochSeconds {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<Instant> tryParse(CharSequence text, int from, int to) {
-        return EpochSecondsFormat.ANY.tryReadInstant(text, from, to);
+        return EpochSecondsFormat.STANDARD.tryReadInstant(text, from, to);
     }
 
     /** The count {@code text} names, or empty where {@link #parseLong(CharSequence)} would refuse it. */
     public static OptionalLong tryParseLong(CharSequence text) {
-        return EpochSecondsFormat.ANY.tryReadLong(text);
+        return EpochSecondsFormat.STANDARD.tryReadLong(text);
     }
 
     /**
@@ -191,12 +191,12 @@ public final class EpochSeconds {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static OptionalLong tryParseLong(CharSequence text, int from, int to) {
-        return EpochSecondsFormat.ANY.tryReadLong(text, from, to);
+        return EpochSecondsFormat.STANDARD.tryReadLong(text, from, to);
     }
 
     /** The count's text, or empty where {@link #parseText(CharSequence)} would refuse it. */
     public static Optional<String> tryParseText(CharSequence text) {
-        OptionalLong seconds = EpochSecondsFormat.ANY.tryReadLong(text);
+        OptionalLong seconds = EpochSecondsFormat.STANDARD.tryReadLong(text);
         return seconds.isPresent() ? Optional.of(EpochSecondsGrammar.text(seconds.getAsLong())) : Optional.empty();
     }
 
@@ -207,13 +207,13 @@ public final class EpochSeconds {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<String> tryParseText(CharSequence text, int from, int to) {
-        OptionalLong seconds = EpochSecondsFormat.ANY.tryReadLong(text, from, to);
+        OptionalLong seconds = EpochSecondsFormat.STANDARD.tryReadLong(text, from, to);
         return seconds.isPresent() ? Optional.of(EpochSecondsGrammar.text(seconds.getAsLong())) : Optional.empty();
     }
 
     /** Whether {@link #parse(CharSequence)} would return an instant. */
     public static boolean isValid(CharSequence text) {
-        return EpochSecondsFormat.ANY.isValid(text);
+        return EpochSecondsFormat.STANDARD.isValid(text);
     }
 
     /**
@@ -222,12 +222,12 @@ public final class EpochSeconds {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return EpochSecondsFormat.ANY.isValid(text, from, to);
+        return EpochSecondsFormat.STANDARD.isValid(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return an instant. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return EpochSecondsFormat.ANY.isValid(text, from, to);
+        return EpochSecondsFormat.STANDARD.isValid(text, from, to);
     }
 
     /**

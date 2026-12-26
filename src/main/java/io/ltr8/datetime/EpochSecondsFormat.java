@@ -37,10 +37,10 @@ import java.util.OptionalLong;
 public final class EpochSecondsFormat {
 
     /**
-     * The format of every count of the years 0000 to 9999, of up to 64 code points, with no leading zero: no option
-     * set, and the library's refusals.
+     * The standard's reading, the format of every count of the years 0000 to 9999, of up to 64 code points, with no
+     * leading zero: no option set, and the library's refusals.
      */
-    public static final EpochSecondsFormat ANY = builder().build();
+    public static final EpochSecondsFormat STANDARD = builder().build();
 
     private static final long NONE = Long.MIN_VALUE;
 

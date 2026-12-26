@@ -77,7 +77,7 @@ class FormatParseAllocationTest {
     void date() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("DateFormat");
         Runnable value = () -> sink = LocalDate.of(2026, 1, 31);
-        for (DateFormat f : new DateFormat[] {DateFormat.ANY, DATE_CONFIGURED}) {
+        for (DateFormat f : new DateFormat[] {DateFormat.STANDARD, DATE_CONFIGURED}) {
             ledger.noneBeyond("readLocalDate", () -> sink = f.readLocalDate(DATE), value);
             ledger.noneBeyond("readLocalDate ranged", () -> sink = f.readLocalDate(DATE_IN_BUFFER, 3, 13), value);
             ledger.noneBeyond("readLocalDate byte[]", () -> sink = f.readLocalDate(DATE_OCTETS, 3, 13), value);
@@ -108,7 +108,7 @@ class FormatParseAllocationTest {
     void time() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("TimeFormat");
         Runnable value = () -> sink = OffsetTime.of(10, 15, 30, 250_000_000, PLUS_FIVE_THIRTY);
-        for (TimeFormat f : new TimeFormat[] {TimeFormat.ANY, TIME_CONFIGURED}) {
+        for (TimeFormat f : new TimeFormat[] {TimeFormat.STANDARD, TIME_CONFIGURED}) {
             ledger.noneBeyond("readOffsetTime", () -> sink = f.readOffsetTime(TIME), value);
             ledger.none("readValue", () -> sink = f.readValue(TIME, TIME_FIELDS));
             ledger.none("readString", () -> sink = f.readString(TIME));
@@ -138,7 +138,7 @@ class FormatParseAllocationTest {
     void dateTime() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("DateTimeFormat");
         Runnable value = () -> sink = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 250_000_000, PLUS_FIVE_THIRTY);
-        for (DateTimeFormat f : new DateTimeFormat[] {DateTimeFormat.ANY, DATE_TIME_CONFIGURED}) {
+        for (DateTimeFormat f : new DateTimeFormat[] {DateTimeFormat.STANDARD, DATE_TIME_CONFIGURED}) {
             ledger.noneBeyond("readOffsetDateTime", () -> sink = f.readOffsetDateTime(DATE_TIME), value);
             ledger.none("readValue", () -> sink = f.readValue(DATE_TIME, DATE_TIME_FIELDS));
             ledger.none("readString", () -> sink = f.readString(DATE_TIME));
@@ -168,7 +168,7 @@ class FormatParseAllocationTest {
     void duration() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("DurationFormat");
         Runnable value = () -> sink = Duration.ofSeconds(5400, 500_000_000);
-        for (DurationFormat f : new DurationFormat[] {DurationFormat.ANY, DURATION_CONFIGURED}) {
+        for (DurationFormat f : new DurationFormat[] {DurationFormat.STANDARD, DURATION_CONFIGURED}) {
             ledger.noneBeyond("readDuration", () -> sink = f.readDuration(DURATION), value);
             ledger.none("readValue", () -> sink = f.readValue(DURATION, DURATION_FIELDS));
             ledger.none("readString", () -> sink = f.readString(DURATION));
@@ -194,7 +194,7 @@ class FormatParseAllocationTest {
     void period() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("PeriodFormat");
         Runnable value = () -> sink = Period.of(1, 6, 0);
-        for (PeriodFormat f : new PeriodFormat[] {PeriodFormat.ANY, PERIOD_CONFIGURED}) {
+        for (PeriodFormat f : new PeriodFormat[] {PeriodFormat.STANDARD, PERIOD_CONFIGURED}) {
             ledger.noneBeyond("readPeriod", () -> sink = f.readPeriod(PERIOD), value);
             ledger.none("readValue", () -> sink = f.readValue(PERIOD, PERIOD_FIELDS));
             ledger.none("readString", () -> sink = f.readString(PERIOD));
@@ -220,7 +220,7 @@ class FormatParseAllocationTest {
     void count() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("EpochSecondsFormat");
         Runnable instant = () -> sink = Instant.ofEpochSecond(SECONDS);
-        for (EpochSecondsFormat f : new EpochSecondsFormat[] {EpochSecondsFormat.ANY, COUNT_CONFIGURED}) {
+        for (EpochSecondsFormat f : new EpochSecondsFormat[] {EpochSecondsFormat.STANDARD, COUNT_CONFIGURED}) {
             ledger.none("readLong", () -> sink = f.readLong(COUNT) == 0);
             ledger.none("readLong ranged", () -> sink = f.readLong(COUNT_IN_BUFFER, 3, 13) == 0);
             ledger.none("readLong byte[]", () -> sink = f.readLong(COUNT_OCTETS, 3, 13) == 0);

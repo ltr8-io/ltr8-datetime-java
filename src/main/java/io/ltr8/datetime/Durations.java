@@ -61,7 +61,7 @@ public final class Durations {
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(CharSequence text) {
-        return DurationFormat.ANY.readDuration(text);
+        return DurationFormat.STANDARD.readDuration(text);
     }
 
     /**
@@ -76,13 +76,13 @@ public final class Durations {
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(CharSequence text, int from, int to) {
-        return DurationFormat.ANY.readDuration(text, from, to);
+        return DurationFormat.STANDARD.readDuration(text, from, to);
     }
 
 
     /** The duration {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Duration> tryParse(CharSequence text) {
-        return DurationFormat.ANY.tryReadDuration(text);
+        return DurationFormat.STANDARD.tryReadDuration(text);
     }
 
     /**
@@ -92,12 +92,12 @@ public final class Durations {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<Duration> tryParse(CharSequence text, int from, int to) {
-        return DurationFormat.ANY.tryReadDuration(text, from, to);
+        return DurationFormat.STANDARD.tryReadDuration(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a duration. */
     public static boolean isValid(CharSequence text) {
-        return DurationFormat.ANY.isValid(text);
+        return DurationFormat.STANDARD.isValid(text);
     }
 
     /**
@@ -106,12 +106,12 @@ public final class Durations {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return DurationFormat.ANY.isValid(text, from, to);
+        return DurationFormat.STANDARD.isValid(text, from, to);
     }
 
     /**
      * Reads a duration from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link DurationFormat#readDuration(byte[], int, int)} of {@link DurationFormat#ANY}.
+     * {@link DurationFormat#readDuration(byte[], int, int)} of {@link DurationFormat#STANDARD}.
      *
      * @throws SpanSyntaxException if the text is not of the form
      * @throws SpanLimitException if the text names a duration past the magnitude, or a fraction finer than a
@@ -121,12 +121,12 @@ public final class Durations {
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(byte[] text, int from, int to) {
-        return DurationFormat.ANY.readDuration(text, from, to);
+        return DurationFormat.STANDARD.readDuration(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a duration. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return DurationFormat.ANY.isValid(text, from, to);
+        return DurationFormat.STANDARD.isValid(text, from, to);
     }
 
     /**

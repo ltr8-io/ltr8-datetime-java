@@ -20,7 +20,7 @@ port; its patch is this port's own.
   builds a format, gives its value function to `readValue`, and its refusal to the builder's `readRefusal`, as
   `XFormat.ReadRefusal`, whose methods answer the exception to throw and no value. A refusal that answered a value in
   place of the exception has no replacement but a try read. The facades `Dates` to `EpochSeconds` keep their `parse`,
-  `tryParse`, `isValid`, `text`, `writeText` and `of`, reading through each format's `ANY`. The sealed bases keep
+  `tryParse`, `isValid`, `text`, `writeText` and `of`, reading through each format's `STANDARD`. The sealed bases keep
   their names, `DateTimeParserException` and `SpanParserException`.
 - **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat.Builder.maxDigits(int)`, unset
   unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the

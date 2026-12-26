@@ -264,7 +264,7 @@ class EpochSecondsTest {
         int asked = 0;
         for (String text : texts()) {
             Answer expected = none.judge(text);
-            asked += everyRead(EpochSecondsFormat.ANY, text, expected);
+            asked += everyRead(EpochSecondsFormat.STANDARD, text, expected);
             asked += facade(text, expected);
         }
         assertTrue(asked > 0);
@@ -636,7 +636,7 @@ class EpochSecondsTest {
 
     @Test
     void theAccessorsAnswerTheOptionsAndTheDefaults() {
-        EpochSecondsFormat any = EpochSecondsFormat.ANY;
+        EpochSecondsFormat any = EpochSecondsFormat.STANDARD;
         assertEquals(List.of(OptionalLong.of(LEAST), OptionalLong.empty(), OptionalLong.of(GREATEST),
                 OptionalLong.empty()), List.of(any.min(), any.exclusiveMin(), any.max(), any.exclusiveMax()));
         assertEquals(List.of(false, 0, 64), List.of(any.allowLeadingZeros(), any.minLength(), any.maxLength()));
@@ -778,7 +778,7 @@ class EpochSecondsTest {
         assertEquals(-31_686_769, EpochSeconds.dateTime(-WIDEST).getYear());
         assertThrows(DateTimeException.class, () -> EpochSeconds.dateTime(Long.MAX_VALUE));
         assertThrows(DateTimeException.class, () -> EpochSeconds.dateTime(Long.MIN_VALUE));
-        assertEquals(OffsetDateTime.parse("2022-08-04T01:57:13Z"), EpochSecondsFormat.ANY.readValue("1659578233",
+        assertEquals(OffsetDateTime.parse("2022-08-04T01:57:13Z"), EpochSecondsFormat.STANDARD.readValue("1659578233",
                 EpochSeconds::dateTime));
         for (long seconds = LEAST; seconds <= GREATEST; seconds += 86_399_999L) {
             assertEquals(Instant.ofEpochSecond(seconds), EpochSeconds.dateTime(seconds).toInstant());

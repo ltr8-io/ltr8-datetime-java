@@ -54,7 +54,7 @@ class FormatTest {
     @Test
     void aDateWrittenReadsBackTheSameDate() {
         SplittableRandom random = new SplittableRandom(SEED);
-        List<DateFormat> formats = List.of(DateFormat.ANY, DateFormat.builder().min(LocalDate.of(0, 1, 1))
+        List<DateFormat> formats = List.of(DateFormat.STANDARD, DateFormat.builder().min(LocalDate.of(0, 1, 1))
                 .max(LocalDate.of(9999, 12, 31)).build());
         for (int i = 0; i < VALUES; i++) {
             int year = random.nextInt(10_000);
@@ -78,7 +78,7 @@ class FormatTest {
     @Test
     void aTimeWrittenReadsBackTheSameTime() {
         SplittableRandom random = new SplittableRandom(SEED);
-        List<TimeFormat> formats = List.of(TimeFormat.ANY, TimeFormat.builder().zReading(ZReading.RFC_3339).build(),
+        List<TimeFormat> formats = List.of(TimeFormat.STANDARD, TimeFormat.builder().zReading(ZReading.RFC_3339).build(),
                 TimeFormat.builder().fractionDigits(9).build());
         for (int i = 0; i < VALUES; i++) {
             TimeFields t = time(random);
@@ -108,7 +108,7 @@ class FormatTest {
     @Test
     void aDateTimeWrittenReadsBackTheSameDateTime() {
         SplittableRandom random = new SplittableRandom(SEED);
-        List<DateTimeFormat> formats = List.of(DateTimeFormat.ANY,
+        List<DateTimeFormat> formats = List.of(DateTimeFormat.STANDARD,
                 DateTimeFormat.builder().zReading(ZReading.RFC_3339).build(),
                 DateTimeFormat.builder().min(OffsetDateTime.of(0, 1, 2, 0, 0, 0, 0, ZoneOffset.UTC))
                         .max(OffsetDateTime.of(9999, 12, 30, 0, 0, 0, 0, ZoneOffset.UTC)).build());
@@ -150,8 +150,8 @@ class FormatTest {
         OffsetTime utc = OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC);
         OffsetTime east = OffsetTime.of(10, 0, 0, 0, ZoneOffset.ofHours(1));
         OffsetDateTime at = OffsetDateTime.of(2026, 1, 31, 10, 0, 0, 0, ZoneOffset.UTC);
-        assertEquals(ZeroOffset.UNKNOWN, TimeFormat.ANY.zeroOffset());
-        assertEquals(ZeroOffset.UNKNOWN, DateTimeFormat.ANY.zeroOffset());
+        assertEquals(ZeroOffset.UNKNOWN, TimeFormat.STANDARD.zeroOffset());
+        assertEquals(ZeroOffset.UNKNOWN, DateTimeFormat.STANDARD.zeroOffset());
         for (ZReading reading : ZReading.values()) {
             for (ZeroOffset zero : ZeroOffset.values()) {
                 TimeFormat time = TimeFormat.builder().zReading(reading).zeroOffset(zero).build();
@@ -177,7 +177,7 @@ class FormatTest {
                 }
             }
         }
-        assertEquals("10:00:00Z", written(s -> TimeFormat.ANY.write(s, utc)));
+        assertEquals("10:00:00Z", written(s -> TimeFormat.STANDARD.write(s, utc)));
         assertEquals("10:00:00-00:00", written(s -> TimeFormat.builder().zReading(ZReading.RFC_3339).build()
                 .write(s, utc)));
         assertEquals("10:00:00+00:00", written(s -> TimeFormat.builder().zeroOffset(ZeroOffset.KNOWN).build()
@@ -189,13 +189,13 @@ class FormatTest {
         assertEquals("zeroOffset", assertThrows(NullPointerException.class,
                 () -> DateTimeFormat.builder().zeroOffset(null)).getMessage());
         assertEquals("time", assertThrows(NullPointerException.class,
-                () -> TimeFormat.ANY.write(new StringBuilder(), (OffsetTime) null)).getMessage());
+                () -> TimeFormat.STANDARD.write(new StringBuilder(), (OffsetTime) null)).getMessage());
     }
 
     @Test
     void aDurationWrittenReadsBackAnEqualDuration() {
         SplittableRandom random = new SplittableRandom(SEED);
-        List<DurationFormat> formats = List.of(DurationFormat.ANY, DurationFormat.builder().maxLength(40).build(),
+        List<DurationFormat> formats = List.of(DurationFormat.STANDARD, DurationFormat.builder().maxLength(40).build(),
                 DurationFormat.builder().min(Duration.ofNanos(Long.MIN_VALUE + 1)).build());
         for (int i = 0; i < VALUES; i++) {
             long nanos = switch (random.nextInt(3)) {
@@ -219,7 +219,7 @@ class FormatTest {
     @Test
     void aPeriodWrittenReadsBackTheSameMonths() {
         SplittableRandom random = new SplittableRandom(SEED);
-        List<PeriodFormat> formats = List.of(PeriodFormat.ANY, PeriodFormat.builder().maxLength(20).build());
+        List<PeriodFormat> formats = List.of(PeriodFormat.STANDARD, PeriodFormat.builder().maxLength(20).build());
         for (int i = 0; i < VALUES; i++) {
             int months = random.nextBoolean() ? random.nextInt() : random.nextInt(-1200, 1200);
             Period value = Period.ofMonths(months);
@@ -252,8 +252,8 @@ class FormatTest {
                 assertEquals(text, written(s -> f.write(s, Instant.ofEpochSecond(seconds))));
                 assertEquals(text, written(s -> f.write(s, text)));
             }
-            String text = written(s -> EpochSecondsFormat.ANY.write(s, within));
-            assertEquals(within, EpochSecondsFormat.ANY.readLong(text));
+            String text = written(s -> EpochSecondsFormat.STANDARD.write(s, within));
+            assertEquals(within, EpochSecondsFormat.STANDARD.readLong(text));
         }
         // A text led by zeros is read as given, and its count written without them.
         assertEquals("007", padded.readString("007"));
@@ -323,7 +323,7 @@ class FormatTest {
         DateFormat f = DateFormat.builder().min(LocalDate.of(2026, 1, 1)).readRefusal(DATE_READ)
                 .writeRefusal(DATE_WRITE).build();
         DateTimeSyntaxException thrown = assertThrows(DateTimeSyntaxException.class,
-                () -> DateFormat.ANY.readLocalDate("2026-02-30"));
+                () -> DateFormat.STANDARD.readLocalDate("2026-02-30"));
         assertAnswered("syntax 2026-02-30 " + thrown.reason() + " " + (thrown.index() + 3),
                 () -> f.readLocalDate("on 2026-02-30;", 3, 13));
         assertAnswered("constraint 2025-12-31 MIN 2025-12-31", () -> f.readValue("2025-12-31", DateFields::new));
@@ -335,7 +335,7 @@ class FormatTest {
         assertRefusedWrite("unwritable YEAR", s -> f.write(s, LocalDate.of(10_000, 1, 1)));
         assertRefusedWrite("unwritable YEAR", s -> f.write(s, -1, 1, 1));
         DateTimeTextException year = assertThrows(DateTimeTextException.class,
-                () -> DateFormat.ANY.write(new StringBuilder(), LocalDate.of(-1, 1, 1)));
+                () -> DateFormat.STANDARD.write(new StringBuilder(), LocalDate.of(-1, 1, 1)));
         assertEquals(DateTimeTextException.Reason.YEAR, year.reason());
         DateConstraintException min = assertThrows(DateConstraintException.class,
                 () -> DateFormat.builder().min(LocalDate.of(2026, 1, 1)).build().write(new StringBuilder(), 2025, 1, 1));
@@ -391,11 +391,11 @@ class FormatTest {
         TimeFormat f = TimeFormat.builder().fractionDigits(3).readRefusal(TIME_READ).writeRefusal(TIME_WRITE).build();
         String tenDigits = "10:00:00.1234567890Z";
         DateTimeLimitException limit = assertThrows(DateTimeLimitException.class,
-                () -> TimeFormat.ANY.readOffsetTime(tenDigits));
+                () -> TimeFormat.STANDARD.readOffsetTime(tenDigits));
         assertAnswered("limit FRACTION_LENGTH 9 " + limit.index(), () -> f.readOffsetTime(tenDigits));
         assertAnswered("limit FRACTION_LENGTH 9 " + limit.index(), () -> f.write(new StringBuilder(), tenDigits));
         DateTimeSyntaxException syntax = assertThrows(DateTimeSyntaxException.class,
-                () -> TimeFormat.ANY.readOffsetTime("10:00:60Z"));
+                () -> TimeFormat.STANDARD.readOffsetTime("10:00:60Z"));
         assertAnswered("syntax " + syntax.reason() + " " + syntax.index(), () -> f.readOffsetTime("10:00:60Z"));
         assertAnswered("constraint FRACTION_DIGITS " + new TimeFields(10, 0, 0, 123_400_000, 0, true),
                 () -> f.readOffsetTime("10:00:00.1234Z"));
@@ -459,14 +459,14 @@ class FormatTest {
                 .readRefusal(DURATION_READ).writeRefusal(DURATION_WRITE).build();
         assertAnswered("length MAX_LENGTH 8", () -> f.readDuration("PT1H30M00S"));
         assertAnswered("constraint MULTIPLE_OF -600 0", () -> f.readDuration("-PT10M"));
-        SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> DurationFormat.ANY.readDuration(
+        SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> DurationFormat.STANDARD.readDuration(
                 "PT1H1H"));
         assertAnswered("syntax " + syntax.reason() + " " + syntax.index(), () -> f.readValue("PT1H1H",
                 DurationFields::new));
         assertAnswered("syntax " + syntax.reason() + " " + syntax.index(), () -> f.write(new StringBuilder(),
                 "PT1H1H"));
         SpanLimitException limit = assertThrows(SpanLimitException.class,
-                () -> DurationFormat.ANY.readDuration("PT9223372037S"));
+                () -> DurationFormat.STANDARD.readDuration("PT9223372037S"));
         assertAnswered("limit MAGNITUDE " + Long.MAX_VALUE + " " + limit.index(), () -> DurationFormat.builder()
                 .readRefusal(DURATION_READ).build().readDuration("PT9223372037S"));
         assertRefusedWrite("constraint MAX_LENGTH", s -> f.write(s, Duration.ofSeconds(36_000_015)));
@@ -474,7 +474,7 @@ class FormatTest {
         assertRefusedWrite("unwritable MAGNITUDE", s -> f.write(s, Duration.ofSeconds(9_223_372_037L)));
         assertRefusedWrite("unwritable MAGNITUDE", s -> f.write(s, Long.MIN_VALUE, 0));
         SpanTextException magnitude = assertThrows(SpanTextException.class,
-                () -> DurationFormat.ANY.write(new StringBuilder(), Duration.ofSeconds(Long.MAX_VALUE)));
+                () -> DurationFormat.STANDARD.write(new StringBuilder(), Duration.ofSeconds(Long.MAX_VALUE)));
         assertEquals(SpanTextException.Reason.MAGNITUDE, magnitude.reason());
         DurationConstraintException length = assertThrows(DurationConstraintException.class,
                 () -> DurationFormat.builder().maxLength(3).build().write(new StringBuilder(), Duration.ofHours(1)));
@@ -511,10 +511,10 @@ class FormatTest {
         assertRefusedWrite("unwritable MONTHS_RANGE", s -> f.write(s, Period.ofYears(Integer.MAX_VALUE)));
         assertRefusedWrite("constraint MIN", s -> f.write(s, -1));
         SpanLimitException limit = assertThrows(SpanLimitException.class,
-                () -> PeriodFormat.ANY.readPeriod("P178956971Y"));
+                () -> PeriodFormat.STANDARD.readPeriod("P178956971Y"));
         assertRefusedWrite("limit MONTHS_RANGE " + Integer.MAX_VALUE + " " + limit.index(),
                 s -> f.write(s, "P178956971Y"));
-        SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> PeriodFormat.ANY.readPeriod("P1D"));
+        SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> PeriodFormat.STANDARD.readPeriod("P1D"));
         assertRefusedWrite("syntax " + syntax.reason() + " " + syntax.index(), s -> f.write(s, "P1D"));
     }
 
@@ -552,7 +552,7 @@ class FormatTest {
                 () -> EpochSecondsFormat.builder().maxDigits(3).build().write(new StringBuilder(), 1000));
         assertEquals(3, digits.index());
         DateTimeTextException fraction = assertThrows(DateTimeTextException.class,
-                () -> EpochSecondsFormat.ANY.write(new StringBuilder(), Instant.ofEpochSecond(0, 1)));
+                () -> EpochSecondsFormat.STANDARD.write(new StringBuilder(), Instant.ofEpochSecond(0, 1)));
         assertEquals(DateTimeTextException.Reason.FRACTION, fraction.reason());
     }
 
@@ -615,38 +615,38 @@ class FormatTest {
 
     @Test
     void aValueFunctionIsGivenAtTheReadAndItsNullIsTheReads() {
-        assertNull(DateFormat.ANY.readValue("2026-01-31", (year, month, day) -> null));
-        assertEquals(Optional.empty(), DateFormat.ANY.tryReadValue("2026-01-31", (year, month, day) -> null));
+        assertNull(DateFormat.STANDARD.readValue("2026-01-31", (year, month, day) -> null));
+        assertEquals(Optional.empty(), DateFormat.STANDARD.tryReadValue("2026-01-31", (year, month, day) -> null));
         Object made = new Object();
-        assertSame(made, PeriodFormat.ANY.readValue("P1M", months -> made));
-        assertEquals(Optional.of(18), PeriodFormat.ANY.tryReadValue("P1Y6M", months -> months));
-        assertThrows(NullPointerException.class, () -> DateFormat.ANY.readValue("2026-01-31", null));
+        assertSame(made, PeriodFormat.STANDARD.readValue("P1M", months -> made));
+        assertEquals(Optional.of(18), PeriodFormat.STANDARD.tryReadValue("P1Y6M", months -> months));
+        assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.readValue("2026-01-31", null));
         assertThrows(NullPointerException.class, () -> DateFormat.builder().readRefusal(null));
         assertThrows(NullPointerException.class, () -> DateFormat.builder().writeRefusal(null));
-        assertThrows(NullPointerException.class, () -> DateFormat.ANY.write(null, LocalDate.EPOCH));
-        assertThrows(NullPointerException.class, () -> DateFormat.ANY.write(new StringBuilder(), (String) null));
-        assertThrows(NullPointerException.class, () -> TimeFormat.ANY.write(new StringBuilder(), OffsetTime.MIN,
+        assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.write(null, LocalDate.EPOCH));
+        assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.write(new StringBuilder(), (String) null));
+        assertThrows(NullPointerException.class, () -> TimeFormat.STANDARD.write(new StringBuilder(), OffsetTime.MIN,
                 null));
-        assertThrows(IndexOutOfBoundsException.class, () -> DateFormat.ANY.readString("2026-01-31", 2, 11));
+        assertThrows(IndexOutOfBoundsException.class, () -> DateFormat.STANDARD.readString("2026-01-31", 2, 11));
     }
 
     @Test
     void aPartNoReadHandsAValueFunctionIsTheCallersError() {
         StringBuilder sink = new StringBuilder("ab");
         List<Executable> errors = List.of(
-                () -> DateFormat.ANY.write(sink, 2026, 13, 1),
-                () -> DateFormat.ANY.write(sink, 2026, 2, 29),
-                () -> TimeFormat.ANY.write(sink, 24, 0, 0, 0, 0, false),
-                () -> TimeFormat.ANY.write(sink, 10, 0, 0, 1_000_000_000, 0, false),
-                () -> TimeFormat.ANY.write(sink, 10, 0, 0, 0, 3_600, true),
-                () -> TimeFormat.ANY.write(sink, 10, 0, 0, 0, 24 * 3600, false),
-                () -> DateTimeFormat.ANY.write(sink, 2026, 4, 31, 0, 0, 0, 0, 0, false),
-                () -> DurationFormat.ANY.write(sink, 0, -1));
+                () -> DateFormat.STANDARD.write(sink, 2026, 13, 1),
+                () -> DateFormat.STANDARD.write(sink, 2026, 2, 29),
+                () -> TimeFormat.STANDARD.write(sink, 24, 0, 0, 0, 0, false),
+                () -> TimeFormat.STANDARD.write(sink, 10, 0, 0, 1_000_000_000, 0, false),
+                () -> TimeFormat.STANDARD.write(sink, 10, 0, 0, 0, 3_600, true),
+                () -> TimeFormat.STANDARD.write(sink, 10, 0, 0, 0, 24 * 3600, false),
+                () -> DateTimeFormat.STANDARD.write(sink, 2026, 4, 31, 0, 0, 0, 0, 0, false),
+                () -> DurationFormat.STANDARD.write(sink, 0, -1));
         for (Executable error : errors) {
             assertThrows(IllegalArgumentException.class, error);
             assertEquals("ab", sink.toString());
         }
-        assertTrue(DateFormat.ANY.isValid("2024-02-29"));
+        assertTrue(DateFormat.STANDARD.isValid("2024-02-29"));
     }
 
     private static String written(java.util.function.Consumer<StringBuilder> write) {

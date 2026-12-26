@@ -27,8 +27,8 @@ import java.util.Optional;
  */
 public final class DateFormat {
 
-    /** The format of every date: no option set, and the library's refusals. */
-    public static final DateFormat ANY = builder().build();
+    /** The standard's reading, the format of every date: no option set, and the library's refusals. */
+    public static final DateFormat STANDARD = builder().build();
 
     private static final DateValue<LocalDate> LOCAL_DATE = LocalDate::of;
     private static final DateValue<Boolean> ADMITTED = (year, month, day) -> Boolean.TRUE;
