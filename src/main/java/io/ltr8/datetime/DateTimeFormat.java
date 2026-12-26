@@ -371,7 +371,6 @@ public final class DateTimeFormat {
         sink.append(text);
     }
 
-    /** {@code fields} where they are a caller's, which no {@code OffsetDateTime} has checked. */
     /**
      * Writes the date-time the fields state, the fields a {@link DateTimeValue} is handed, into {@code destination}
      * from {@code offset}: ASCII octets, as the write of the fields to a {@code StringBuilder} appends them, under the
@@ -394,6 +393,7 @@ public final class DateTimeFormat {
                 zReading, destination, offset);
     }
 
+    /** {@code fields} where they are a caller's, which no {@code OffsetDateTime} has checked. */
     private void write(StringBuilder sink, int year, int month, int day, int hour, int minute, int second, int nano,
             int offsetSeconds, boolean unknownOffset, boolean fields) {
         check(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, fields);

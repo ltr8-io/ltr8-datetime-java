@@ -390,7 +390,6 @@ public final class TimeFormat {
         sink.append(text);
     }
 
-    /** {@code fields} where they are a caller's, which no {@code OffsetTime} has checked. */
     /**
      * Writes the time the fields state, the fields a {@link TimeValue} is handed, into {@code destination} from
      * {@code offset}: ASCII octets, as {@link #write(StringBuilder, int, int, int, int, int, boolean)} appends them,
@@ -413,6 +412,7 @@ public final class TimeFormat {
                 offset);
     }
 
+    /** {@code fields} where they are a caller's, which no {@code OffsetTime} has checked. */
     private void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset, boolean fields) {
         check(hour, minute, second, nano, offsetSeconds, unknownOffset, fields);
