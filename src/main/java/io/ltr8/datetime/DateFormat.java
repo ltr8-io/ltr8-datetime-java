@@ -349,8 +349,8 @@ public final class DateFormat {
      */
     private Constraint broken(int year, int month, int day, boolean fields, WriteRefusal refusal, LocalDate date) {
         if (year < 0 || year > Formats.LARGEST_YEAR) {
-            throw date != null ? refusal.unwritable(date, DateTimeTextException.Reason.YEAR)
-                    : refusal.unwritable(year, month, day, DateTimeTextException.Reason.YEAR);
+            throw date != null ? refusal.unwritable(date, this, DateTimeTextException.Reason.YEAR)
+                    : refusal.unwritable(year, month, day, this, DateTimeTextException.Reason.YEAR);
         }
         if (fields) {
             DateTimeText.checkField("month", month, 1, 12);
@@ -372,8 +372,8 @@ public final class DateFormat {
             }
             Reason reason = DateTimeGrammar.reason(scanned);
             int index = DateTimeGrammar.index(scanned);
-            throw mode == READ ? readRefusal.syntax(Input.sequence(text), from, to, reason, index)
-                    : writeRefusal.syntax((CharSequence) text, reason, index);
+            throw mode == READ ? readRefusal.syntax(Input.sequence(text), from, to, this, reason, index)
+                    : writeRefusal.syntax((CharSequence) text, this, reason, index);
         }
         int year = DateTimeGrammar.number(text, from, 4);
         int month = DateTimeGrammar.number(text, from + 5, 2);
@@ -423,9 +423,10 @@ public final class DateFormat {
     /**
      * What a read of a {@link DateFormat} throws in place of a date it refuses: the format is built with one, and
      * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what the
-     * read was, the sequence and the range, and why it refused, and answers the exception to throw, which must not be
-     * null. It is called only where a read refuses, and never by a {@code tryRead} or {@link #isValid}. The sequence
-     * must not be retained past the call. No method has a default, so that a refusal answers each kind itself.
+     * read was, the sequence and the range, then the format that refused, then why it refused, and answers the
+     * exception to throw, which must not be null. It is called only where a read refuses, and never by a
+     * {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No method has a default, so
+     * that a refusal answers each kind itself.
      */
     public interface ReadRefusal {
 
@@ -436,7 +437,7 @@ public final class DateFormat {
          * @param reason what was wrong, as {@link DateTimeSyntaxException#reason()} says it
          * @param index where, as {@link DateTimeSyntaxException#index()} says it: into {@code text}, not the range
          */
-        RuntimeException syntax(CharSequence text, int from, int to, Reason reason, int index);
+        RuntimeException syntax(CharSequence text, int from, int to, DateFormat format, Reason reason, int index);
 
         /**
          * The exception for {@code [from, to)} of {@code text}, the date {@code year}-{@code month}-{@code day}, which
@@ -468,9 +469,9 @@ public final class DateFormat {
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
      * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
      * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
-     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, with nothing boxed or allocated
-     * to hand them over. The library's refusal, {@link #throwing()}, ignores them and holds nothing of them. No method
-     * has a default.
+     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, then the format that refused,
+     * with nothing boxed or allocated to hand them over. The library's refusal, {@link #throwing()}, ignores them and
+     * holds nothing of them. No method has a default.
      */
     public interface WriteRefusal {
 
@@ -478,7 +479,7 @@ public final class DateFormat {
          * The exception for {@code text}, a {@code String} written, which the format's read refuses for
          * {@code reason} at {@code index}, an index into {@code text}.
          */
-        RuntimeException syntax(CharSequence text, Reason reason, int index);
+        RuntimeException syntax(CharSequence text, DateFormat format, Reason reason, int index);
 
         /**
          * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of
@@ -496,10 +497,11 @@ public final class DateFormat {
         RuntimeException constraint(int year, int month, int day, DateFormat format, Constraint constraint);
 
         /** The exception for {@code date}, which the form has no text for: {@code reason} says which part. */
-        RuntimeException unwritable(LocalDate date, DateTimeTextException.Reason reason);
+        RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason);
 
         /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
-        RuntimeException unwritable(int year, int month, int day, DateTimeTextException.Reason reason);
+        RuntimeException unwritable(int year, int month, int day, DateFormat format,
+                DateTimeTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a

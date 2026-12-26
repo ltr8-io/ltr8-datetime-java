@@ -449,12 +449,12 @@ public final class DateTimeFormat {
     }
 
     /** What {@code refusal} answers of a date-time it cannot spell: {@code dateTime}, or the parts where it is null. */
-    private static RuntimeException unwritable(WriteRefusal refusal, DateTimeTextException.Reason reason,
+    private RuntimeException unwritable(WriteRefusal refusal, DateTimeTextException.Reason reason,
             OffsetDateTime dateTime, int year, int month, int day, int hour, int minute, int second, int nano,
             int offsetSeconds, boolean unknownOffset) {
-        return dateTime != null ? refusal.unwritable(dateTime, reason)
-                : refusal.unwritable(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
-                reason);
+        return dateTime != null ? refusal.unwritable(dateTime, this, reason)
+                : refusal.unwritable(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, this,
+                        reason);
     }
 
     /**
@@ -499,12 +499,12 @@ public final class DateTimeFormat {
         if (DateTimeGrammar.isLimit(scanned)) {
             Limit limit = DateTimeGrammar.limit(scanned);
             int bound = DateTimeGrammar.bound(limit);
-            return mode == READ ? readRefusal.limit(Input.sequence(text), from, to, limit, bound, index)
-                    : writeRefusal.limit((CharSequence) text, limit, bound, index);
+            return mode == READ ? readRefusal.limit(Input.sequence(text), from, to, this, limit, bound, index)
+                    : writeRefusal.limit((CharSequence) text, this, limit, bound, index);
         }
         Reason reason = DateTimeGrammar.reason(scanned);
-        return mode == READ ? readRefusal.syntax(Input.sequence(text), from, to, reason, index)
-                : writeRefusal.syntax((CharSequence) text, reason, index);
+        return mode == READ ? readRefusal.syntax(Input.sequence(text), from, to, this, reason, index)
+                : writeRefusal.syntax((CharSequence) text, this, reason, index);
     }
 
     private Constraint judge(long epochSecond, int nano) {
@@ -558,11 +558,12 @@ public final class DateTimeFormat {
     }
 
     /**
-     * What a read of a {@link DateTimeFormat} throws in place of a date-time it refuses: the format is built with one, and
-     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what the
-     * read was, the sequence and the range, and why it refused, and answers the exception to throw, which must not be
-     * null. It is called only where a read refuses, and never by a {@code tryRead} or {@link #isValid}. The sequence
-     * must not be retained past the call. No method has a default, so that a refusal answers each kind itself.
+     * What a read of a {@link DateTimeFormat} throws in place of a date-time it refuses: the format is built with one,
+     * and throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what
+     * the read was, the sequence and the range, then the format that refused, then why it refused, and answers the
+     * exception to throw, which must not be null. It is called only where a read refuses, and never by a
+     * {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No method has a default, so
+     * that a refusal answers each kind itself.
      */
     public interface ReadRefusal {
 
@@ -573,7 +574,7 @@ public final class DateTimeFormat {
          * @param reason what was wrong, as {@link DateTimeSyntaxException#reason()} says it
          * @param index where, as {@link DateTimeSyntaxException#index()} says it: into {@code text}, not the range
          */
-        RuntimeException syntax(CharSequence text, int from, int to, Reason reason, int index);
+        RuntimeException syntax(CharSequence text, int from, int to, DateTimeFormat format, Reason reason, int index);
 
         /**
          * The exception for {@code [from, to)} of {@code text}, the date-time the fields state, as
@@ -591,7 +592,8 @@ public final class DateTimeFormat {
          * @param bound the figure passed, as {@link DateTimeLimitException#bound()} says it
          * @param index where, as {@link DateTimeLimitException#index()} says it: into {@code text}, not the range
          */
-        RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
+        RuntimeException limit(CharSequence text, int from, int to, DateTimeFormat format, Limit limit, long bound,
+                int index);
 
         /**
          * The refusal a format reads with where it is given none: a {@link DateTimeSyntaxException}, a
@@ -618,9 +620,9 @@ public final class DateTimeFormat {
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
      * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
      * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
-     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, with nothing boxed or allocated
-     * to hand them over. The library's refusal, {@link #throwing()}, ignores them and holds nothing of them. No method
-     * has a default.
+     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, then the format that refused,
+     * with nothing boxed or allocated to hand them over. The library's refusal, {@link #throwing()}, ignores them and
+     * holds nothing of them. No method has a default.
      */
     public interface WriteRefusal {
 
@@ -628,7 +630,7 @@ public final class DateTimeFormat {
          * The exception for {@code text}, a {@code String} written, which the format's read refuses for
          * {@code reason} at {@code index}, an index into {@code text}.
          */
-        RuntimeException syntax(CharSequence text, Reason reason, int index);
+        RuntimeException syntax(CharSequence text, DateTimeFormat format, Reason reason, int index);
 
         /**
          * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of
@@ -647,14 +649,15 @@ public final class DateTimeFormat {
                 int offsetSeconds, boolean unknownOffset, DateTimeFormat format, Constraint constraint);
 
         /** The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. */
-        RuntimeException limit(CharSequence text, Limit limit, int bound, int index);
+        RuntimeException limit(CharSequence text, DateTimeFormat format, Limit limit, long bound, int index);
 
         /** The exception for {@code dateTime}, which the form has no text for: {@code reason} says which part. */
-        RuntimeException unwritable(OffsetDateTime dateTime, DateTimeTextException.Reason reason);
+        RuntimeException unwritable(OffsetDateTime dateTime, DateTimeFormat format,
+                DateTimeTextException.Reason reason);
 
         /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
         RuntimeException unwritable(int year, int month, int day, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset, DateTimeTextException.Reason reason);
+                int offsetSeconds, boolean unknownOffset, DateTimeFormat format, DateTimeTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a

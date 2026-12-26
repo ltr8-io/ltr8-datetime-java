@@ -35,8 +35,8 @@ final class Handed extends RuntimeException {
         Objects.requireNonNull(onConstraint, "constraint");
         return new DateFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, DateFormat format,
+                    DateTimeSyntaxException.Reason reason, int index) {
                 return new Handed(onSyntax.syntax(text, from, to, reason, index));
             }
 
@@ -66,8 +66,8 @@ final class Handed extends RuntimeException {
         Objects.requireNonNull(onLimit, "limit");
         return new TimeFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, TimeFormat format,
+                    DateTimeSyntaxException.Reason reason, int index) {
                 return new Handed(onSyntax.syntax(text, from, to, reason, index));
             }
 
@@ -80,8 +80,8 @@ final class Handed extends RuntimeException {
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                    int bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, TimeFormat format,
+                    DateTimeLimitException.Limit limit, long bound, int index) {
                 return new Handed(onLimit.limit(text, from, to, limit, bound, index));
             }
         };
@@ -101,7 +101,7 @@ final class Handed extends RuntimeException {
 
     @FunctionalInterface
     interface TimeLimit {
-        Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound, int index);
+        Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, long bound, int index);
     }
 
     /** A read refusal of a DateTimeFormat answering each method by its function. */
@@ -112,8 +112,8 @@ final class Handed extends RuntimeException {
         Objects.requireNonNull(onLimit, "limit");
         return new DateTimeFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, DateTimeFormat format,
+                    DateTimeSyntaxException.Reason reason, int index) {
                 return new Handed(onSyntax.syntax(text, from, to, reason, index));
             }
 
@@ -126,8 +126,8 @@ final class Handed extends RuntimeException {
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                    int bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, DateTimeFormat format,
+                    DateTimeLimitException.Limit limit, long bound, int index) {
                 return new Handed(onLimit.limit(text, from, to, limit, bound, index));
             }
         };
@@ -147,7 +147,7 @@ final class Handed extends RuntimeException {
 
     @FunctionalInterface
     interface DateTimeLimit {
-        Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound, int index);
+        Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, long bound, int index);
     }
 
     /** A read refusal of a DurationFormat answering each method by its function. */
@@ -159,15 +159,15 @@ final class Handed extends RuntimeException {
         Objects.requireNonNull(onLimit, "limit");
         return new DurationFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, DurationFormat format,
+                    SpanSyntaxException.Reason reason, int index) {
                 return new Handed(onSyntax.syntax(text, from, to, reason, index));
             }
 
             @Override
-            public RuntimeException length(CharSequence text, int from, int to,
-                    DurationConstraintException.Constraint constraint, int bound) {
-                return new Handed(onLength.length(text, from, to, constraint, bound));
+            public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
+                    DurationConstraintException.Constraint constraint, long bound) {
+                return new Handed(onLength.length(text, from, to, constraint, (int) bound));
             }
 
             @Override
@@ -177,8 +177,8 @@ final class Handed extends RuntimeException {
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit,
-                    long bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, DurationFormat format,
+                    SpanLimitException.Limit limit, long bound, int index) {
                 return new Handed(onLimit.limit(text, from, to, limit, bound, index));
             }
         };
@@ -215,15 +215,15 @@ final class Handed extends RuntimeException {
         Objects.requireNonNull(onLimit, "limit");
         return new PeriodFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, PeriodFormat format,
+                    SpanSyntaxException.Reason reason, int index) {
                 return new Handed(onSyntax.syntax(text, from, to, reason, index));
             }
 
             @Override
-            public RuntimeException length(CharSequence text, int from, int to,
-                    PeriodConstraintException.Constraint constraint, int bound) {
-                return new Handed(onLength.length(text, from, to, constraint, bound));
+            public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
+                    PeriodConstraintException.Constraint constraint, long bound) {
+                return new Handed(onLength.length(text, from, to, constraint, (int) bound));
             }
 
             @Override
@@ -233,8 +233,8 @@ final class Handed extends RuntimeException {
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit,
-                    long bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, PeriodFormat format,
+                    SpanLimitException.Limit limit, long bound, int index) {
                 return new Handed(onLimit.limit(text, from, to, limit, bound, index));
             }
         };
@@ -269,15 +269,15 @@ final class Handed extends RuntimeException {
         Objects.requireNonNull(onConstraint, "constraint");
         return new EpochSecondsFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, EpochSecondsFormat format,
+                    DateTimeSyntaxException.Reason reason, int index) {
                 return new Handed(onSyntax.syntax(text, from, to, reason, index));
             }
 
             @Override
-            public RuntimeException length(CharSequence text, int from, int to,
-                    EpochSecondsConstraintException.Constraint constraint, int bound) {
-                return new Handed(onLength.length(text, from, to, constraint, bound));
+            public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
+                    EpochSecondsConstraintException.Constraint constraint, long bound) {
+                return new Handed(onLength.length(text, from, to, constraint, (int) bound));
             }
 
             @Override

@@ -27,14 +27,14 @@ class SpanParseAllocationTest {
     private static final DurationValue<Object> DURATION_FIELDS = (seconds, nano) -> Boolean.TRUE;
     private static final DurationFormat.ReadRefusal DURATION_REFUSAL = new DurationFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DurationFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                DurationConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
             return MADE;
         }
 
@@ -45,22 +45,22 @@ class SpanParseAllocationTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DurationFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return MADE;
         }
     };
     private static final PeriodValue<Object> PERIOD_FIELDS = months -> Boolean.TRUE;
     private static final PeriodFormat.ReadRefusal PERIOD_REFUSAL = new PeriodFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, PeriodFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                PeriodConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
             return MADE;
         }
 
@@ -71,8 +71,8 @@ class SpanParseAllocationTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, PeriodFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return MADE;
         }
     };

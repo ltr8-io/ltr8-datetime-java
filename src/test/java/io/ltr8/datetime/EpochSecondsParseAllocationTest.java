@@ -22,14 +22,14 @@ class EpochSecondsParseAllocationTest {
     private static final EpochSecondsValue<Object> COUNT = seconds -> Boolean.TRUE;
     private static final EpochSecondsFormat.ReadRefusal REFUSAL = new EpochSecondsFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                EpochSecondsConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
             return MADE;
         }
 

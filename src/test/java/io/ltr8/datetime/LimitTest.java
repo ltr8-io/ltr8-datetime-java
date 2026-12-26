@@ -45,8 +45,8 @@ class LimitTest {
 
     private static final TimeFormat.ReadRefusal TIME_REFUSAL = new TimeFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return notALimit();
         }
 
@@ -58,16 +58,16 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return new Answered(limit, bound, index);
         }
     };
 
     private static final DateTimeFormat.ReadRefusal DATE_TIME_REFUSAL = new DateTimeFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return notALimit();
         }
 
@@ -79,22 +79,22 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return new Answered(limit, bound, index);
         }
     };
 
     private static final DurationFormat.ReadRefusal DURATION_REFUSAL = new DurationFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DurationFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return notALimit();
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                DurationConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
             return notALimit();
         }
 
@@ -105,22 +105,22 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DurationFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return new Answered(limit, bound, index);
         }
     };
 
     private static final PeriodFormat.ReadRefusal PERIOD_REFUSAL = new PeriodFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, PeriodFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return notALimit();
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                PeriodConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
             return notALimit();
         }
 
@@ -131,8 +131,8 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, PeriodFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return new Answered(limit, bound, index);
         }
     };

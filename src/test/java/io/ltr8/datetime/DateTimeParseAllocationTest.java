@@ -31,8 +31,8 @@ class DateTimeParseAllocationTest {
     private static final DateValue<Object> DATE_FIELDS = (year, month, day) -> Boolean.TRUE;
     private static final DateFormat.ReadRefusal DATE_REFUSAL = new DateFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DateFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return MADE;
         }
 
@@ -45,8 +45,8 @@ class DateTimeParseAllocationTest {
     private static final TimeValue<Object> TIME_FIELDS = (hour, minute, second, nano, offset, unknown) -> Boolean.TRUE;
     private static final TimeFormat.ReadRefusal TIME_REFUSAL = new TimeFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return MADE;
         }
 
@@ -58,8 +58,8 @@ class DateTimeParseAllocationTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return MADE;
         }
     };
@@ -67,8 +67,8 @@ class DateTimeParseAllocationTest {
             (year, month, day, hour, minute, second, nano, offset, unknown) -> Boolean.TRUE;
     private static final DateTimeFormat.ReadRefusal DATE_TIME_REFUSAL = new DateTimeFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return MADE;
         }
 
@@ -80,8 +80,8 @@ class DateTimeParseAllocationTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return MADE;
         }
     };

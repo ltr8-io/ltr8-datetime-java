@@ -396,16 +396,33 @@ refusal where it wants the reason and the index.
 its text, a write of a value the value, and a write of the parts, into a `StringBuilder` or a `byte[]`, the parts,
 each as the write took it; a count is handed as a `long`. Nothing is boxed and nothing is allocated to hand it over,
 so a caller's refusal answering an exception made once allocates nothing. The library's own refusal ignores what it
-is handed and holds nothing of it; a caller whose data may be logged words its own message from it:
+is handed and holds nothing of it; a caller whose data may be logged words its own message from it.
+
+**Every refusal method is handed the format that refused**, after what was read or written and before the reason, the
+constraint or the limit, so that a caller's refusal reads the options back from it. Each format nests its own pair,
+so the argument is typed: a `DurationFormat` to a duration's refusal, never `Object`. A figure is a `long` and an
+index an `int`. A length has its own method, `length`, on both refusals of a duration, a period and a count, handed
+the constraint, `MIN_LENGTH` or `MAX_LENGTH`, and the bound in force; it is not handed the text's own length, since a
+text past the bound is read no further than judging needs. The read refusal's methods:
 
 | Method | Handed |
 |---|---|
-| `syntax(text, reason, index)` | a `String` written, which the read refuses; a count's `syntax(seconds, reason, index)` and `syntax(instant, reason, index)`, for a digit past `maxDigits` |
-| `constraint(text, format, constraint)` | a `String` written, which an option refuses, its length among them |
+| `syntax(text, from, to, format, reason, index)` | a text not of the form |
+| `length(text, from, to, format, constraint, bound)` | a duration's, a period's or a count's text past `minLength` or `maxLength` |
+| `constraint(text, from, to, format, constraint, fields…)` | a value an option refuses, with the fields its value function would be handed |
+| `limit(text, from, to, format, limit, bound, index)` | a time, a date-time, a duration or a period past a limit |
+
+The write refusal's:
+
+| Method | Handed |
+|---|---|
+| `syntax(text, format, reason, index)` | a `String` written, which the read refuses; a count's `syntax(seconds, …)` and `syntax(instant, …)`, for a digit past `maxDigits` |
+| `length(text, format, constraint, bound)`, and of the value and of the parts | a `String`, a value or parts whose text is past `minLength` or `maxLength`: a duration's, a period's and a count's |
+| `constraint(text, format, constraint)` | a `String` written, whose value an option refuses |
 | `constraint(value, format, constraint)` | a value written: `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration`, `Period`, a count's `long` or `Instant` |
 | `constraint(parts…, format, constraint)` | the parts written, as `write(sink, parts…)` and `write(destination, offset, parts…)` take them |
-| `limit(text, limit, bound, index)` | a `String` written past a limit: a time's, a date-time's, a duration's and a period's |
-| `unwritable(value, reason)` and `unwritable(parts…, reason)` | a value, or parts, the form has no text for; a period's and a count's parts all have one, so theirs is of the value alone |
+| `limit(text, format, limit, bound, index)` | a `String` written past a limit: a time's, a date-time's, a duration's and a period's |
+| `unwritable(value, format, reason)` and `unwritable(parts…, format, reason)` | a value, or parts, the form has no text for; a period's and a count's parts all have one, so theirs is of the value alone |
 
 ```java
 DateFormat.WriteRefusal named = new DateFormat.WriteRefusal() {

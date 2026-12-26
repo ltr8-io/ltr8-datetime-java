@@ -93,8 +93,8 @@ class CallerFunctionsTest {
                 () -> fromTwentySix.build().readLocalDate("2025-12-31"));
         DateFormat delegating = fromTwentySix.readRefusal(new DateFormat.ReadRefusal() {
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                    int index) {
+            public RuntimeException syntax(CharSequence text, int from, int to, DateFormat format,
+                    DateTimeSyntaxException.Reason reason, int index) {
                 return new IllegalStateException("syntax");
             }
 

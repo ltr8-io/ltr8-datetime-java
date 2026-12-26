@@ -293,15 +293,16 @@ final class HubEpochSeconds {
     /** {@link #CALLER} as a format's read refusal: it answers the exception that holds what it is handed. */
     private static final EpochSecondsFormat.ReadRefusal CALLER_READ = new EpochSecondsFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new AnsweredRefusal(new Refusal(reason.name(), index, null, false));
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                EpochSecondsConstraintException.Constraint constraint, int bound) {
-            return new AnsweredRefusal(new Refusal(null, bound, constraint.name(), false));
+        public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new AnsweredRefusal(new Refusal(null, Math.toIntExact(bound), constraint.name(),
+                    false));
         }
 
         @Override

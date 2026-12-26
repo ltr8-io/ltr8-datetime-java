@@ -348,7 +348,8 @@ class TsonTieTest {
 
     static final DateFormat.WriteRefusal FIELD_DATE = new DateFormat.WriteRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, DateFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new FieldWriteException("\"" + text + "\" is no date: " + reason + " at index " + index);
         }
 
@@ -372,12 +373,13 @@ class TsonTieTest {
         }
 
         @Override
-        public RuntimeException unwritable(LocalDate date, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason) {
             return new FieldWriteException("the date " + date + " has no text: " + reason);
         }
 
         @Override
-        public RuntimeException unwritable(int year, int month, int day, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(int year, int month, int day, DateFormat format,
+                DateTimeTextException.Reason reason) {
             return new FieldWriteException("the date " + year + "-" + month + "-" + day + " has no text: " + reason);
         }
 

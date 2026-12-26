@@ -34,6 +34,13 @@ port; its patch is this port's own.
   `maxDigits()` answer an `OptionalLong`, where it answered an `OptionalInt`. Every exception's `bound()` is a `long`:
   `DateTimeLimitException`'s and each constraint exception's was an `int`. A time's, a date-time's, a duration's and
   a period's constraint refusal, and a time's and a date-time's limit refusal, allocate 8 bytes more for it.
+- **Every refusal method is handed its format, and a length has a method of its own** (the same experiment). Each
+  method of each `XFormat.ReadRefusal` and `XFormat.WriteRefusal` takes the format that refused, after what was read
+  or written and before the reason, constraint or limit: `syntax(text, from, to, format, reason, index)`,
+  `limit(text, from, to, format, limit, bound, index)`, `unwritable(value, format, reason)`. A duration's, a period's
+  and a count's `length(…, format, constraint, long bound)` is on the write refusal too, of the text, the value and
+  the parts, where a write's length was a `constraint`; the read's was handed an `int` bound. A time's and a
+  date-time's `limit` is handed its bound as a `long`.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

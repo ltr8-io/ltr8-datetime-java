@@ -289,8 +289,8 @@ class FormatTest {
 
     private static final DateFormat.ReadRefusal DATE_READ = new DateFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DateFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new Answered("syntax " + text.subSequence(from, to) + " " + reason + " " + index);
         }
 
@@ -304,7 +304,8 @@ class FormatTest {
 
     private static final DateFormat.WriteRefusal DATE_WRITE = new DateFormat.WriteRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, DateFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new Answered("syntax " + text + " " + reason + " " + index);
         }
 
@@ -327,12 +328,13 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException unwritable(LocalDate date, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason) {
             return new Answered("unwritable " + reason + " date " + date);
         }
 
         @Override
-        public RuntimeException unwritable(int year, int month, int day, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(int year, int month, int day, DateFormat format,
+                DateTimeTextException.Reason reason) {
             return new Answered("unwritable " + reason + " parts " + year + "-" + month + "-" + day);
         }
     };
@@ -364,8 +366,8 @@ class FormatTest {
 
     private static final TimeFormat.ReadRefusal TIME_READ = new TimeFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new Answered("syntax " + reason + " " + index);
         }
 
@@ -378,15 +380,16 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return new Answered("limit " + limit + " " + bound + " " + index);
         }
     };
 
     private static final TimeFormat.WriteRefusal TIME_WRITE = new TimeFormat.WriteRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, TimeFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new Answered("syntax " + reason + " " + index);
         }
 
@@ -410,18 +413,19 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, DateTimeLimitException.Limit limit, int bound, int index) {
+        public RuntimeException limit(CharSequence text, TimeFormat format, DateTimeLimitException.Limit limit,
+                long bound, int index) {
             return new Answered("limit " + limit + " " + bound + " " + index);
         }
 
         @Override
-        public RuntimeException unwritable(OffsetTime time, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(OffsetTime time, TimeFormat format, DateTimeTextException.Reason reason) {
             return new Answered("unwritable " + reason + " time " + time);
         }
 
         @Override
         public RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, DateTimeTextException.Reason reason) {
+                boolean unknownOffset, TimeFormat format, DateTimeTextException.Reason reason) {
             return new Answered("unwritable " + reason + " parts " + new TimeFields(hour, minute, second, nano,
                     offsetSeconds, unknownOffset));
         }
@@ -453,14 +457,14 @@ class FormatTest {
 
     private static final DurationFormat.ReadRefusal DURATION_READ = new DurationFormat.ReadRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DurationFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return new Answered("syntax " + reason + " " + index);
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                DurationConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
             return new Answered("length " + constraint + " " + bound);
         }
 
@@ -471,15 +475,16 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DurationFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return new Answered("limit " + limit + " " + bound + " " + index);
         }
     };
 
     private static final DurationFormat.WriteRefusal DURATION_WRITE = new DurationFormat.WriteRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, SpanSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, DurationFormat format, SpanSyntaxException.Reason reason,
+                int index) {
             return new Answered("syntax " + reason + " " + index);
         }
 
@@ -502,17 +507,37 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, SpanLimitException.Limit limit, long bound, int index) {
+        public RuntimeException length(CharSequence text, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " text " + text + " " + bound);
+        }
+
+        @Override
+        public RuntimeException length(Duration duration, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " duration " + duration + " " + bound);
+        }
+
+        @Override
+        public RuntimeException length(long seconds, int nano, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " parts " + seconds + " " + nano + " " + bound);
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, DurationFormat format, SpanLimitException.Limit limit,
+                long bound, int index) {
             return new Answered("limit " + limit + " " + bound + " " + index);
         }
 
         @Override
-        public RuntimeException unwritable(Duration duration, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(Duration duration, DurationFormat format, SpanTextException.Reason reason) {
             return new Answered("unwritable " + reason + " duration " + duration);
         }
 
         @Override
-        public RuntimeException unwritable(long seconds, int nano, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(long seconds, int nano, DurationFormat format,
+                SpanTextException.Reason reason) {
             return new Answered("unwritable " + reason + " parts " + seconds + " " + nano);
         }
     };
@@ -533,12 +558,13 @@ class FormatTest {
                 () -> DurationFormat.STANDARD.readDuration("PT9223372037S"));
         assertAnswered("limit MAGNITUDE " + Long.MAX_VALUE + " " + limit.index(), () -> DurationFormat.builder()
                 .readRefusal(DURATION_READ).build().readDuration("PT9223372037S"));
-        assertRefusedWrite("constraint MAX_LENGTH duration PT10000H15S",
+        assertRefusedWrite("length MAX_LENGTH duration PT10000H15S 8",
                 s -> f.write(s, Duration.ofSeconds(36_000_015)));
         assertRefusedWrite("constraint MULTIPLE_OF duration PT10M", s -> f.write(s, Duration.ofMinutes(10)));
         assertRefusedWrite("constraint MULTIPLE_OF parts 600 0", s -> f.write(s, 600, 0));
         assertRefusedWrite("constraint MULTIPLE_OF text PT10M", s -> f.write(s, "PT10M"));
-        assertRefusedWrite("constraint MAX_LENGTH text PT1H30M00S", s -> f.write(s, "PT1H30M00S"));
+        assertRefusedWrite("length MAX_LENGTH text PT1H30M00S 8", s -> f.write(s, "PT1H30M00S"));
+        assertRefusedWrite("length MAX_LENGTH parts 36000015 0 8", s -> f.write(s, 36_000_015, 0));
         assertRefusedWrite("unwritable MAGNITUDE duration PT2562047H47M17S",
                 s -> f.write(s, Duration.ofSeconds(9_223_372_037L)));
         assertRefusedWrite("unwritable MAGNITUDE parts " + Long.MIN_VALUE + " 0", s -> f.write(s, Long.MIN_VALUE, 0));
@@ -553,7 +579,8 @@ class FormatTest {
 
     private static final PeriodFormat.WriteRefusal PERIOD_WRITE = new PeriodFormat.WriteRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, SpanSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, PeriodFormat format, SpanSyntaxException.Reason reason,
+                int index) {
             return new Answered("syntax " + reason + " " + index);
         }
 
@@ -570,18 +597,37 @@ class FormatTest {
         }
 
         @Override
+        public RuntimeException length(CharSequence text, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " text " + text + " " + bound);
+        }
+
+        @Override
+        public RuntimeException length(Period period, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " period " + period + " " + bound);
+        }
+
+        @Override
+        public RuntimeException length(int months, PeriodFormat format, PeriodConstraintException.Constraint constraint,
+                long bound) {
+            return new Answered("length " + constraint + " months " + months + " " + bound);
+        }
+
+        @Override
         public RuntimeException constraint(int months, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint) {
             return new Answered("constraint " + constraint + " months " + months);
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, SpanLimitException.Limit limit, long bound, int index) {
+        public RuntimeException limit(CharSequence text, PeriodFormat format, SpanLimitException.Limit limit,
+                long bound, int index) {
             return new Answered("limit " + limit + " " + bound + " " + index);
         }
 
         @Override
-        public RuntimeException unwritable(Period period, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(Period period, PeriodFormat format, SpanTextException.Reason reason) {
             return new Answered("unwritable " + reason + " period " + period);
         }
     };
@@ -601,21 +647,28 @@ class FormatTest {
                 s -> f.write(s, "P178956971Y"));
         SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> PeriodFormat.STANDARD.readPeriod("P1D"));
         assertRefusedWrite("syntax " + syntax.reason() + " " + syntax.index(), s -> f.write(s, "P1D"));
+        PeriodFormat longer = PeriodFormat.builder().minLength(4).writeRefusal(PERIOD_WRITE).build();
+        assertRefusedWrite("length MIN_LENGTH months 12 4", s -> longer.write(s, 12));
+        assertRefusedWrite("length MIN_LENGTH period P1Y 4", s -> longer.write(s, Period.ofYears(1)));
+        assertRefusedWrite("length MIN_LENGTH text P1Y 4", s -> longer.write(s, "P1Y"));
     }
 
     private static final EpochSecondsFormat.WriteRefusal COUNT_WRITE = new EpochSecondsFormat.WriteRefusal() {
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new Answered("syntax " + text + " " + reason + " " + index);
         }
 
         @Override
-        public RuntimeException syntax(long seconds, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(long seconds, EpochSecondsFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new Answered("syntax count " + seconds + " " + reason + " " + index);
         }
 
         @Override
-        public RuntimeException syntax(Instant instant, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(Instant instant, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new Answered("syntax instant " + instant + " " + reason + " " + index);
         }
 
@@ -632,13 +685,32 @@ class FormatTest {
         }
 
         @Override
+        public RuntimeException length(CharSequence text, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " text " + text + " " + bound);
+        }
+
+        @Override
+        public RuntimeException length(long seconds, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " count " + seconds + " " + bound);
+        }
+
+        @Override
+        public RuntimeException length(Instant instant, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new Answered("length " + constraint + " instant " + instant + " " + bound);
+        }
+
+        @Override
         public RuntimeException constraint(Instant instant, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint) {
             return new Answered("constraint " + constraint + " instant " + instant);
         }
 
         @Override
-        public RuntimeException unwritable(Instant instant, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
+                DateTimeTextException.Reason reason) {
             return new Answered("unwritable " + reason + " instant " + instant);
         }
     };
@@ -651,10 +723,10 @@ class FormatTest {
         assertRefusedWrite("syntax count -1000 DIGIT 4", s -> f.write(s, -1000));
         assertRefusedWrite("syntax instant 1970-01-01T00:16:40Z DIGIT 3",
                 s -> f.write(s, Instant.ofEpochSecond(1000)));
-        assertRefusedWrite("constraint MIN_LENGTH count 7", s -> f.write(s, 7));
-        assertRefusedWrite("constraint MIN_LENGTH instant 1970-01-01T00:00:07Z",
+        assertRefusedWrite("length MIN_LENGTH count 7 2", s -> f.write(s, 7));
+        assertRefusedWrite("length MIN_LENGTH instant 1970-01-01T00:00:07Z 2",
                 s -> f.write(s, Instant.ofEpochSecond(7)));
-        assertRefusedWrite("constraint MIN_LENGTH text 7", s -> f.write(s, "7"));
+        assertRefusedWrite("length MIN_LENGTH text 7 2", s -> f.write(s, "7"));
         assertRefusedWrite("unwritable FRACTION instant 1970-01-01T00:00:10.000000001Z",
                 s -> f.write(s, Instant.ofEpochSecond(10, 1)));
         assertRefusedWrite("constraint MAX count " + (EpochSecondsGrammar.GREATEST_DEFAULT + 1),

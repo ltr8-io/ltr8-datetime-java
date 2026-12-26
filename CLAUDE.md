@@ -262,6 +262,10 @@ Each is easy to break silently; the test that holds it is named.
   refused write, through `HandedWrites`). A refused write through a refusal answering an exception made once
   allocates nothing (`FormatParseAllocationTest.aRefusedWriteHandedItsValueAllocatesNothing`), and the library's own
   refusal holds nothing of what it is handed (`RefusalHoldsNothingOfTheTextTest.noWriteRefusalHoldsWhatItIsHanded`).
+- Every refusal method, read and write, is handed the format that refused, typed as that format, after what was read
+  or written and before the reason, constraint or limit; figures are `long` and indexes `int`; a length is `length`,
+  on both refusals of a duration, a period and a count, handed the constraint and the bound in force
+  (`RefusalHandedTheFormatTest`, `FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
 - The caller's value function is given at the read, `readValue` and `tryReadValue`, and its refusals to the builder;
   there is no parser and no reader (`PublicSurfaceTest.theValueFunctionsHaveExactlyTheSettledMembersAndNoParserIsLeft`).
   Every input hands a refusal one type, a `CharSequence`, octets as a view whose every character is an octet, so that

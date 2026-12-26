@@ -17,8 +17,8 @@ final class ThrowingRefusals {
     static final DateFormat.ReadRefusal DATE_READ = new DateFormat.ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DateFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new DateTimeSyntaxException(reason, index, DateFormat.ReadRefusal.detail(text, from, to, reason,
                     index));
         }
@@ -33,7 +33,8 @@ final class ThrowingRefusals {
     static final DateFormat.WriteRefusal DATE_WRITE = new DateFormat.WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, DateFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new DateTimeSyntaxException(reason, index, DateFormat.ReadRefusal.detail(text, 0, text.length(),
                     reason, index));
         }
@@ -57,12 +58,13 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException unwritable(LocalDate date, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
 
         @Override
-        public RuntimeException unwritable(int year, int month, int day, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(int year, int month, int day, DateFormat format,
+                DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
@@ -70,8 +72,8 @@ final class ThrowingRefusals {
     static final TimeFormat.ReadRefusal TIME_READ = new TimeFormat.ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new DateTimeSyntaxException(reason, index, TimeFormat.ReadRefusal.detail(text, from, to, reason,
                     index));
         }
@@ -84,8 +86,8 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, TimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return new DateTimeLimitException(limit, bound, index);
         }
     };
@@ -93,7 +95,8 @@ final class ThrowingRefusals {
     static final TimeFormat.WriteRefusal TIME_WRITE = new TimeFormat.WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, TimeFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new DateTimeSyntaxException(reason, index, TimeFormat.ReadRefusal.detail(text, 0, text.length(),
                     reason, index));
         }
@@ -117,18 +120,19 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, DateTimeLimitException.Limit limit, int bound, int index) {
+        public RuntimeException limit(CharSequence text, TimeFormat format, DateTimeLimitException.Limit limit,
+                long bound, int index) {
             return new DateTimeLimitException(limit, bound, index);
         }
 
         @Override
-        public RuntimeException unwritable(OffsetTime time, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(OffsetTime time, TimeFormat format, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
 
         @Override
         public RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, DateTimeTextException.Reason reason) {
+                boolean unknownOffset, TimeFormat format, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
@@ -136,8 +140,8 @@ final class ThrowingRefusals {
     static final DateTimeFormat.ReadRefusal DATE_TIME_READ = new DateTimeFormat.ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new DateTimeSyntaxException(reason, index, DateTimeFormat.ReadRefusal.detail(text, from, to, reason,
                     index));
         }
@@ -150,8 +154,8 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
-                int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeLimitException.Limit limit, long bound, int index) {
             return new DateTimeLimitException(limit, bound, index);
         }
     };
@@ -159,7 +163,8 @@ final class ThrowingRefusals {
     static final DateTimeFormat.WriteRefusal DATE_TIME_WRITE = new DateTimeFormat.WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, DateTimeFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new DateTimeSyntaxException(reason, index, DateTimeFormat.ReadRefusal.detail(text, 0,
                     text.length(), reason, index));
         }
@@ -184,18 +189,20 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, DateTimeLimitException.Limit limit, int bound, int index) {
+        public RuntimeException limit(CharSequence text, DateTimeFormat format, DateTimeLimitException.Limit limit,
+                long bound, int index) {
             return new DateTimeLimitException(limit, bound, index);
         }
 
         @Override
-        public RuntimeException unwritable(OffsetDateTime dateTime, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(OffsetDateTime dateTime, DateTimeFormat format,
+                DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
 
         @Override
         public RuntimeException unwritable(int year, int month, int day, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset, DateTimeTextException.Reason reason) {
+                int offsetSeconds, boolean unknownOffset, DateTimeFormat format, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
@@ -203,15 +210,15 @@ final class ThrowingRefusals {
     static final DurationFormat.ReadRefusal DURATION_READ = new DurationFormat.ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, DurationFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return new SpanSyntaxException(reason, index, DurationFormat.ReadRefusal.detail(text, from, to, reason,
                     index));
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                DurationConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
             return new DurationConstraintException(constraint, bound);
         }
 
@@ -222,8 +229,8 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, DurationFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return new SpanLimitException(limit, bound, index);
         }
     };
@@ -231,7 +238,8 @@ final class ThrowingRefusals {
     static final DurationFormat.WriteRefusal DURATION_WRITE = new DurationFormat.WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, SpanSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, DurationFormat format, SpanSyntaxException.Reason reason,
+                int index) {
             return new SpanSyntaxException(reason, index, DurationFormat.ReadRefusal.detail(text, 0, text.length(),
                     reason, index));
         }
@@ -255,17 +263,37 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, SpanLimitException.Limit limit, long bound, int index) {
+        public RuntimeException length(CharSequence text, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
+            return new DurationConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException length(Duration duration, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
+            return new DurationConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException length(long seconds, int nano, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long bound) {
+            return new DurationConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, DurationFormat format, SpanLimitException.Limit limit,
+                long bound, int index) {
             return new SpanLimitException(limit, bound, index);
         }
 
         @Override
-        public RuntimeException unwritable(Duration duration, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(Duration duration, DurationFormat format, SpanTextException.Reason reason) {
             return new SpanTextException(reason);
         }
 
         @Override
-        public RuntimeException unwritable(long seconds, int nano, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(long seconds, int nano, DurationFormat format,
+                SpanTextException.Reason reason) {
             return new SpanTextException(reason);
         }
     };
@@ -273,15 +301,15 @@ final class ThrowingRefusals {
     static final PeriodFormat.ReadRefusal PERIOD_READ = new PeriodFormat.ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, PeriodFormat format,
+                SpanSyntaxException.Reason reason, int index) {
             return new SpanSyntaxException(reason, index, PeriodFormat.ReadRefusal.detail(text, from, to, reason,
                     index));
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                PeriodConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
             return new PeriodConstraintException(constraint, bound);
         }
 
@@ -292,8 +320,8 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
-                int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, PeriodFormat format,
+                SpanLimitException.Limit limit, long bound, int index) {
             return new SpanLimitException(limit, bound, index);
         }
     };
@@ -301,7 +329,8 @@ final class ThrowingRefusals {
     static final PeriodFormat.WriteRefusal PERIOD_WRITE = new PeriodFormat.WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, SpanSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, PeriodFormat format, SpanSyntaxException.Reason reason,
+                int index) {
             return new SpanSyntaxException(reason, index, PeriodFormat.ReadRefusal.detail(text, 0, text.length(),
                     reason, index));
         }
@@ -325,12 +354,31 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, SpanLimitException.Limit limit, long bound, int index) {
+        public RuntimeException length(CharSequence text, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
+            return new PeriodConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException length(Period period, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, long bound) {
+            return new PeriodConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException length(int months, PeriodFormat format, PeriodConstraintException.Constraint constraint,
+                long bound) {
+            return new PeriodConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, PeriodFormat format, SpanLimitException.Limit limit,
+                long bound, int index) {
             return new SpanLimitException(limit, bound, index);
         }
 
         @Override
-        public RuntimeException unwritable(Period period, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(Period period, PeriodFormat format, SpanTextException.Reason reason) {
             return new SpanTextException(reason);
         }
     };
@@ -338,15 +386,15 @@ final class ThrowingRefusals {
     static final EpochSecondsFormat.ReadRefusal EPOCH_SECONDS_READ = new EpochSecondsFormat.ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
-                int index) {
+        public RuntimeException syntax(CharSequence text, int from, int to, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new DateTimeSyntaxException(reason, index, EpochSecondsFormat.ReadRefusal.detail(text, from, to,
                     reason, index));
         }
 
         @Override
-        public RuntimeException length(CharSequence text, int from, int to,
-                EpochSecondsConstraintException.Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
             return new EpochSecondsConstraintException(constraint, bound);
         }
 
@@ -360,18 +408,21 @@ final class ThrowingRefusals {
     static final EpochSecondsFormat.WriteRefusal EPOCH_SECONDS_WRITE = new EpochSecondsFormat.WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(CharSequence text, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new DateTimeSyntaxException(reason, index, EpochSecondsFormat.ReadRefusal.detail(text, 0,
                     text.length(), reason, index));
         }
 
         @Override
-        public RuntimeException syntax(long seconds, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(long seconds, EpochSecondsFormat format, DateTimeSyntaxException.Reason reason,
+                int index) {
             return new DateTimeSyntaxException(reason, index, EpochSecondsGrammar.pastMaxDigits(index));
         }
 
         @Override
-        public RuntimeException syntax(Instant instant, DateTimeSyntaxException.Reason reason, int index) {
+        public RuntimeException syntax(Instant instant, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
             return new DateTimeSyntaxException(reason, index, EpochSecondsGrammar.pastMaxDigits(index));
         }
 
@@ -394,7 +445,26 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException unwritable(Instant instant, DateTimeTextException.Reason reason) {
+        public RuntimeException length(CharSequence text, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new EpochSecondsConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException length(long seconds, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new EpochSecondsConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException length(Instant instant, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new EpochSecondsConstraintException(constraint, bound);
+        }
+
+        @Override
+        public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
+                DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
