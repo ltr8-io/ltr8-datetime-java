@@ -277,7 +277,7 @@ public final class TimeFormat {
     public Optional<Constraint> violation(OffsetTime time) {
         Objects.requireNonNull(time, "time");
         return Optional.ofNullable(broken(time.getHour(), time.getMinute(), time.getSecond(), time.getNano(),
-                time.getOffset().getTotalSeconds(), false, false, WriteRefusal.throwing()));
+                time.getOffset().getTotalSeconds(), false, false, WriteRefusal.throwing(), time));
     }
 
     /**
@@ -290,7 +290,7 @@ public final class TimeFormat {
     public Optional<Constraint> violation(int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset) {
         return Optional.ofNullable(broken(hour, minute, second, nano, offsetSeconds, unknownOffset, true,
-                WriteRefusal.throwing()));
+                WriteRefusal.throwing(), null));
     }
 
     public Optional<OffsetTime> min() {
@@ -356,7 +356,7 @@ public final class TimeFormat {
         Objects.requireNonNull(zeroOffset, "zeroOffset");
         int offset = time.getOffset().getTotalSeconds();
         write(sink, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset,
-                offset == 0 && zeroOffset == ZeroOffset.UNKNOWN, false);
+                offset == 0 && zeroOffset == ZeroOffset.UNKNOWN, time);
     }
 
     /**
@@ -374,7 +374,7 @@ public final class TimeFormat {
     public void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset) {
         Objects.requireNonNull(sink, "sink");
-        write(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, true);
+        write(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, null);
     }
 
     /**
@@ -407,38 +407,46 @@ public final class TimeFormat {
     public int write(byte[] destination, int offset, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset) {
         Objects.requireNonNull(destination, "destination");
-        check(hour, minute, second, nano, offsetSeconds, unknownOffset, true);
+        check(hour, minute, second, nano, offsetSeconds, unknownOffset, null);
         return DateTimeText.writeTime(hour, minute, second, nano, offsetSeconds, unknownOffset, zReading, destination,
                 offset);
     }
 
-    /** {@code fields} where they are a caller's, which no {@code OffsetTime} has checked. */
+    /** {@code time} where a value is written, and null where its parts are, which are then a caller's. */
     private void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
-            boolean unknownOffset, boolean fields) {
-        check(hour, minute, second, nano, offsetSeconds, unknownOffset, fields);
+            boolean unknownOffset, OffsetTime time) {
+        check(hour, minute, second, nano, offsetSeconds, unknownOffset, time);
         DateTimeText.appendTime(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
     }
 
-    /** Refuses a time the form cannot spell or the options refuse; {@code fields} where they are a caller's. */
+    /**
+     * Refuses a time the form cannot spell or the options refuse, handing the refusal {@code time}, or the parts where
+     * it is null.
+     */
     private void check(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
-            boolean fields) {
-        Constraint broken = broken(hour, minute, second, nano, offsetSeconds, unknownOffset, fields, writeRefusal);
+            OffsetTime time) {
+        Constraint broken = broken(hour, minute, second, nano, offsetSeconds, unknownOffset, time == null,
+                writeRefusal, time);
         if (broken != null) {
-            throw writeRefusal.constraint(this, broken);
+            throw time != null ? writeRefusal.constraint(time, this, broken)
+                    : writeRefusal.constraint(hour, minute, second, nano, offsetSeconds, unknownOffset, this, broken);
         }
     }
 
     /**
      * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
-     * form cannot spell, and as an {@link IllegalArgumentException} a part no read hands a value function.
+     * form cannot spell, handed {@code time} or, where it is null, the parts, and as an
+     * {@link IllegalArgumentException} a part no read hands a value function.
      */
     private Constraint broken(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
-            boolean fields, WriteRefusal refusal) {
+            boolean fields, WriteRefusal refusal, OffsetTime time) {
         if (fields) {
             checkTime(hour, minute, second, nano, offsetSeconds);
         }
         if (offsetSeconds % 60 != 0) {
-            throw refusal.unwritable(DateTimeTextException.Reason.OFFSET_SECONDS);
+            throw time != null ? refusal.unwritable(time, DateTimeTextException.Reason.OFFSET_SECONDS)
+                    : refusal.unwritable(hour, minute, second, nano, offsetSeconds, unknownOffset,
+                            DateTimeTextException.Reason.OFFSET_SECONDS);
         }
         if (unknownOffset && offsetSeconds != 0) {
             throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
@@ -484,7 +492,8 @@ public final class TimeFormat {
             return REFUSED;
         }
         throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, hour, minute,
-                second, nano, offsetSeconds, unknownOffset) : writeRefusal.constraint(this, broken);
+                second, nano, offsetSeconds, unknownOffset)
+                : writeRefusal.constraint((CharSequence) text, this, broken);
     }
 
     /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
@@ -599,7 +608,11 @@ public final class TimeFormat {
      * What a write of a {@link TimeFormat} throws in place of a value it refuses: the format is built with one, and
      * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
-     * where a write refuses, and the sink is then as it was. No method has a default.
+     * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
+     * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
+     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, with nothing boxed or allocated
+     * to hand them over. The library's refusal, {@link #throwing()}, ignores them and holds nothing of them. No method
+     * has a default.
      */
     public interface WriteRefusal {
 
@@ -609,14 +622,31 @@ public final class TimeFormat {
          */
         RuntimeException syntax(CharSequence text, Reason reason, int index);
 
-        /** The exception for a value, or a text, that breaks {@code constraint} of {@code format}. */
-        RuntimeException constraint(TimeFormat format, Constraint constraint);
+        /**
+         * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of
+         * {@code format}.
+         */
+        RuntimeException constraint(CharSequence text, TimeFormat format, Constraint constraint);
+
+        /** The exception for {@code time}, a value written, that breaks {@code constraint} of {@code format}. */
+        RuntimeException constraint(OffsetTime time, TimeFormat format, Constraint constraint);
+
+        /**
+         * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, that break
+         * {@code constraint} of {@code format}.
+         */
+        RuntimeException constraint(int hour, int minute, int second, int nano, int offsetSeconds,
+                boolean unknownOffset, TimeFormat format, Constraint constraint);
 
         /** The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. */
         RuntimeException limit(CharSequence text, Limit limit, int bound, int index);
 
-        /** The exception for a value the form has no text for: {@code reason} says which part it cannot spell. */
-        RuntimeException unwritable(DateTimeTextException.Reason reason);
+        /** The exception for {@code time}, which the form has no text for: {@code reason} says which part. */
+        RuntimeException unwritable(OffsetTime time, DateTimeTextException.Reason reason);
+
+        /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
+        RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
+                boolean unknownOffset, DateTimeTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a

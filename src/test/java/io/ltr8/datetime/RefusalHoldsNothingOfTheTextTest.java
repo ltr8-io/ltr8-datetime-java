@@ -12,6 +12,7 @@ import java.lang.reflect.Modifier;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -155,6 +156,73 @@ class RefusalHoldsNothingOfTheTextTest {
                     "864208642086"})) {
             assertHoldsNothingOf((String) each[1], assertThrows(IllegalArgumentException.class, (Executable) each[0]));
         }
+    }
+
+    /**
+     * A write refusal is handed what the write was asked to write, a value, its parts, octets' parts or a text, and
+     * the library's refusal holds none of it: by each method of each format's {@code WriteRefusal}, a constraint, a
+     * part the form cannot spell and a count past {@code maxDigits}, every exception is as safe to log as a read's.
+     */
+    @Test
+    void noWriteRefusalHoldsWhatItIsHanded() {
+        DateFormat date = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build();
+        TimeFormat time = TimeFormat.builder().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)).build();
+        OffsetTime afternoon = OffsetTime.of(13, 47, 58, 0, ZoneOffset.UTC);
+        DateTimeFormat dateTime = DateTimeFormat.builder().min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
+                ZoneOffset.UTC)).build();
+        OffsetDateTime then = OffsetDateTime.of(1987, 6, 15, 13, 47, 58, 0, ZoneOffset.UTC);
+        DurationFormat duration = DurationFormat.builder().multipleOf(Duration.ofMinutes(15)).build();
+        PeriodFormat period = PeriodFormat.builder().min(Period.ofYears(20)).build();
+        EpochSecondsFormat count = EpochSecondsFormat.builder().maxDigits(5).max(864).build();
+        List<Object[]> writes = List.<Object[]>of(
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), LocalDate.of(1987, 6, 15)),
+                    "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), 1987, 6, 15), "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new byte[10], 0, 1987, 6, 15), "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), "1987-06-15"), "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), 12_345, 6, 15), "12345-06-15"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), afternoon), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), 13, 47, 58, 0, 0, false), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new byte[20], 0, 13, 47, 58, 0, 0, false), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), "13:47:58Z"), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), 13, 47, 58, 0, 3_637, false),
+                    "13:47:58 3637"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), then), "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), 1987, 6, 15, 13, 47, 58, 0, 0,
+                        false), "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new byte[30], 0, 1987, 6, 15, 13, 47, 58, 0, 0, false),
+                    "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), "1987-06-15T13:47:58Z"),
+                    "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), 12_345, 6, 15, 13, 47, 58, 0, 0,
+                        false), "12345-06-15T13:47:58"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), Duration.ofMinutes(47)),
+                    "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), 2_820, 0), "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new byte[10], 0, 2_820, 0), "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), "PT47M"), "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), 13_579_135_791_357L, 0),
+                    "13579135791357"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), Period.of(13, 6, 0)), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), 162), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new byte[10], 0, 162), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), "P13Y6M"), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), Period.of(13, 6, 15)), "P13Y6M15D"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), 135_791L), "135791"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), Instant.ofEpochSecond(135_791)),
+                    "135791 1970-01-02T13:43:11Z"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), 7_531L), "7531"},
+                new Object[] {(Executable) () -> count.write(new byte[10], 0, 7_531L), "7531"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), Instant.ofEpochSecond(7_531)),
+                    "7531 1970-01-01T02:05:31Z"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), "7531"), "7531"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(),
+                        Instant.ofEpochSecond(753, 135_791_357)), "753.135791357"});
+        for (Object[] each : writes) {
+            assertHoldsNothingOf((String) each[1], assertThrows(IllegalArgumentException.class, (Executable) each[0],
+                    (String) each[1]));
+        }
+        assertEquals(32, writes.size());
     }
 
     @Test

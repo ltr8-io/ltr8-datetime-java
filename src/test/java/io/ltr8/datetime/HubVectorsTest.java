@@ -550,61 +550,81 @@ class HubVectorsTest {
     private static Formatted formatted(Case c) {
         return switch (c.format()) {
             case "date" -> {
-                DateFormat p = dateFormat(c).build();
+                DateFormat p = dateFormat(c).writeRefusal(HandedWrites.DATE).build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> p.write(sink, (String) v),
-                        (sink, v, f) -> p.write(sink, field(f, "year"), field(f, "month"), field(f, "day")),
-                        (sink, v, f) -> p.write(sink, (LocalDate) v));
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> {
+                            int year = field(f, "year");
+                            int month = field(f, "month");
+                            int day = field(f, "day");
+                            HandedWrites.writing(List.of(year, month, day), () -> p.write(sink, year, month, day));
+                        },
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (LocalDate) v)));
             }
             case "time" -> {
-                TimeFormat p = timeFormat(c).build();
+                TimeFormat p = timeFormat(c).writeRefusal(HandedWrites.TIME).build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> p.write(sink, (String) v),
-                        (sink, v, f) -> p.write(sink, field(f, "hour"), field(f, "minute"), field(f, "second"),
-                                field(f, "nanosecond"), field(f, "offset_minutes") * 60,
-                                (Boolean) f.get("unknown_offset")),
-                        (sink, v, f) -> p.write(sink, (OffsetTime) v, zeroOffset(f)));
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> {
+                            List<Object> parts = List.of(field(f, "hour"), field(f, "minute"), field(f, "second"),
+                                    field(f, "nanosecond"), field(f, "offset_minutes") * 60, f.get("unknown_offset"));
+                            HandedWrites.writing(parts, () -> p.write(sink, (int) parts.get(0), (int) parts.get(1),
+                                    (int) parts.get(2), (int) parts.get(3), (int) parts.get(4),
+                                    (boolean) parts.get(5)));
+                        },
+                        (sink, v, f) -> HandedWrites.writing(List.of(v),
+                                () -> p.write(sink, (OffsetTime) v, zeroOffset(f))));
             }
             case "date-time" -> {
-                DateTimeFormat p = dateTimeFormat(c).build();
+                DateTimeFormat p = dateTimeFormat(c).writeRefusal(HandedWrites.DATE_TIME).build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> p.write(sink, (String) v),
-                        (sink, v, f) -> p.write(sink, field(f, "year"), field(f, "month"), field(f, "day"),
-                                field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
-                                field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset")),
-                        (sink, v, f) -> p.write(sink, (OffsetDateTime) v, zeroOffset(f)));
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> {
+                            List<Object> parts = List.of(field(f, "year"), field(f, "month"), field(f, "day"),
+                                    field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
+                                    field(f, "offset_minutes") * 60, f.get("unknown_offset"));
+                            HandedWrites.writing(parts, () -> p.write(sink, (int) parts.get(0), (int) parts.get(1),
+                                    (int) parts.get(2), (int) parts.get(3), (int) parts.get(4), (int) parts.get(5),
+                                    (int) parts.get(6), (int) parts.get(7), (boolean) parts.get(8)));
+                        },
+                        (sink, v, f) -> HandedWrites.writing(List.of(v),
+                                () -> p.write(sink, (OffsetDateTime) v, zeroOffset(f))));
             }
             case "duration" -> {
-                DurationFormat p = durationFormat(c).build();
+                DurationFormat p = durationFormat(c).writeRefusal(HandedWrites.DURATION).build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> p.write(sink, (String) v),
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
                         (sink, v, f) -> {
                             Duration d = duration(f);
-                            p.write(sink, d.getSeconds(), d.getNano());
+                            HandedWrites.writing(List.of(d.getSeconds(), d.getNano()),
+                                    () -> p.write(sink, d.getSeconds(), d.getNano()));
                         },
-                        (sink, v, f) -> p.write(sink, (Duration) v));
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (Duration) v)));
             }
             case "period" -> {
-                PeriodFormat p = periodFormat(c).build();
+                PeriodFormat p = periodFormat(c).writeRefusal(HandedWrites.PERIOD).build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> p.write(sink, (String) v),
-                        (sink, v, f) -> p.write(sink, Math.toIntExact(HubSuite.longValue(f.get("months")))),
-                        (sink, v, f) -> p.write(sink, (Period) v));
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> {
+                            int months = Math.toIntExact(HubSuite.longValue(f.get("months")));
+                            HandedWrites.writing(List.of(months), () -> p.write(sink, months));
+                        },
+                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (Period) v)));
             }
             default -> throw new IllegalStateException(c.format());
         };

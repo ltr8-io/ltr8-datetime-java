@@ -155,7 +155,7 @@ final class HubEpochSeconds {
 
     /** The format of the case's options; {@code bounds} false leaves its bounds out, for the widest in their place. */
     private static EpochSecondsFormat.Builder formatBuilder(Case c, boolean bounds) {
-        EpochSecondsFormat.Builder b = EpochSecondsFormat.builder();
+        EpochSecondsFormat.Builder b = EpochSecondsFormat.builder().writeRefusal(HandedWrites.EPOCH_SECONDS);
         if (c.option("allow_leading_zeros") != null) {
             b.allowLeadingZeros((Boolean) c.option("allow_leading_zeros"));
         }
@@ -219,7 +219,8 @@ final class HubEpochSeconds {
      * the suite's {@code text} states, is what it writes. A format writes only what its own read would read, so that
      * one of the case's lengths may refuse that text; {@link #formatWrites} judges that.
      */
-    private static final EpochSecondsFormat WRITER = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST).build();
+    private static final EpochSecondsFormat WRITER = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST)
+            .writeRefusal(HandedWrites.EPOCH_SECONDS).build();
 
     /**
      * A format's reads, the text of a count answered as {@link #WRITER} writes the count read: {@code readString}
@@ -274,7 +275,7 @@ final class HubEpochSeconds {
 
     private static String written(EpochSecondsFormat f, long seconds) {
         StringBuilder sink = new StringBuilder();
-        f.write(sink, seconds);
+        HandedWrites.writing(List.of(seconds), () -> f.write(sink, seconds));
         return sink.toString();
     }
 
@@ -516,7 +517,7 @@ final class HubEpochSeconds {
                     accepts);
             StringBuilder sink = new StringBuilder(BEFORE);
             Object wrote = raising(() -> {
-                f.write(sink, text);
+                HandedWrites.writing(List.of(text), () -> f.write(sink, text));
                 return sink.substring(BEFORE.length());
             });
             answer(q, given, "string", "format.write(sink, text)", wrote, text, 0, utf16);
@@ -562,7 +563,8 @@ final class HubEpochSeconds {
         q.ask("written of the instant");
         Object instant = raising(() -> {
             StringBuilder sink = new StringBuilder();
-            f.write(sink, Instant.ofEpochSecond(seconds));
+            Instant written = Instant.ofEpochSecond(seconds);
+            HandedWrites.writing(List.of(written), () -> f.write(sink, written));
             return sink.toString();
         });
         if (!expected.equals(instant)) {
@@ -648,7 +650,8 @@ final class HubEpochSeconds {
             }
             StringBuilder sink = new StringBuilder("ab");
             try {
-                WRITER.write(sink, Instant.ofEpochSecond(seconds, nanosecond));
+                Instant written = Instant.ofEpochSecond(seconds, nanosecond);
+                HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
                 q.differences.add("format.write(sink, Instant) wrote " + HubSuite.show(sink.toString()));
             } catch (DateTimeTextException refused) {
                 if (refused.reason() != e.reason() || !sink.toString().equals("ab")) {
@@ -671,7 +674,8 @@ final class HubEpochSeconds {
                 : seconds > WIDEST ? new Refusal(null, null, "MAX", false) : c.written();
         Object ofInstant = raising(() -> {
             StringBuilder sink = new StringBuilder();
-            WRITER.write(sink, Instant.ofEpochSecond(seconds, nanosecond));
+            Instant written = Instant.ofEpochSecond(seconds, nanosecond);
+            HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
             return sink.toString();
         });
         if (!expected.equals(ofInstant)) {

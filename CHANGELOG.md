@@ -18,6 +18,13 @@ port; its patch is this port's own.
   a write would be refused for: the option broken, a span's and a count's length by the text a write would make, or
   empty; it throws, as the write refusal answers it, what is no constraint, a value the form cannot spell and a
   count's digits past `maxDigits`.
+- **A write refusal is handed what the write was asked to write** (the same experiment). Each method of each
+  `XFormat.WriteRefusal` takes it first: the text of a write of a `String`, the value of a write of a value, and the
+  parts of a write of parts, into a `StringBuilder` or a `byte[]`. `constraint` has a form of each, and `unwritable`
+  one of the value and, where some parts have no text, one of the parts; `syntax` and `limit` are of the text, and a
+  count's `syntax` has a form of the `long` and of the `Instant` for a digit past `maxDigits`. A count is handed as a
+  `long`, and nothing is boxed or allocated to hand anything over. The library's own refusal ignores what it is handed,
+  and its exceptions hold nothing of it.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

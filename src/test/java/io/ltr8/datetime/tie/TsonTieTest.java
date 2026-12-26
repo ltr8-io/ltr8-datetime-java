@@ -76,7 +76,12 @@ class TsonTieTest {
     // The facets made into one configured format.
 
     static DateFormat configure(DateType facets) {
-        DateFormat.Builder builder = DateFormat.builder();
+        return configure(facets, DateFormat.WriteRefusal.throwing());
+    }
+
+    /** The facets and a write refusal of the caller's own, which words what TSON would say of a value refused. */
+    static DateFormat configure(DateType facets, DateFormat.WriteRefusal refusal) {
+        DateFormat.Builder builder = DateFormat.builder().writeRefusal(refusal);
         facets.min().ifPresent(builder::min);
         facets.exclusiveMin().ifPresent(builder::exclusiveMin);
         facets.max().ifPresent(builder::max);
@@ -327,6 +332,90 @@ class TsonTieTest {
         assertThrows(DateTimeTextException.class, () -> {
             instant.write().invokeExact(new StringBuilder(), Instant.ofEpochSecond(7, 1));
         });
+    }
+
+    /**
+     * A field's write refusal of the caller's own, which words its message from what the write was asked to write:
+     * the field's value and the facet it breaks. The library's exception holds nothing of the value, to be safe to
+     * log; a caller that may log its data words its own, as TSON's diagnostics name the value refused. The refusal
+     * is set on the builder with the facets, and the tie is unchanged.
+     */
+    static final class FieldWriteException extends RuntimeException {
+        FieldWriteException(String message) {
+            super(message);
+        }
+    }
+
+    static final DateFormat.WriteRefusal FIELD_DATE = new DateFormat.WriteRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
+            return new FieldWriteException("\"" + text + "\" is no date: " + reason + " at index " + index);
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, DateFormat format,
+                DateConstraintException.Constraint constraint) {
+            return new FieldWriteException("\"" + text + "\" breaks " + facet(format, constraint));
+        }
+
+        @Override
+        public RuntimeException constraint(LocalDate date, DateFormat format,
+                DateConstraintException.Constraint constraint) {
+            return new FieldWriteException("the date " + date + " breaks " + facet(format, constraint));
+        }
+
+        @Override
+        public RuntimeException constraint(int year, int month, int day, DateFormat format,
+                DateConstraintException.Constraint constraint) {
+            return new FieldWriteException("the date " + year + "-" + month + "-" + day + " breaks "
+                    + facet(format, constraint));
+        }
+
+        @Override
+        public RuntimeException unwritable(LocalDate date, DateTimeTextException.Reason reason) {
+            return new FieldWriteException("the date " + date + " has no text: " + reason);
+        }
+
+        @Override
+        public RuntimeException unwritable(int year, int month, int day, DateTimeTextException.Reason reason) {
+            return new FieldWriteException("the date " + year + "-" + month + "-" + day + " has no text: " + reason);
+        }
+
+        private static String facet(DateFormat format, DateConstraintException.Constraint constraint) {
+            return switch (constraint) {
+                case MIN -> "min " + format.min().orElseThrow();
+                case EXCLUSIVE_MIN -> "exclusiveMin " + format.exclusiveMin().orElseThrow();
+                case MAX -> "max " + format.max().orElseThrow();
+                case EXCLUSIVE_MAX -> "exclusiveMax " + format.exclusiveMax().orElseThrow();
+            };
+        }
+    };
+
+    @Test
+    void aFieldsWriteRefusalWordsItsMessageFromTheValue() throws Throwable {
+        DateType facets = new DateType(Optional.of(LocalDate.of(2000, 1, 1)), Optional.empty(), Optional.empty(),
+                Optional.of(LocalDate.of(2100, 1, 1)));
+        Tie tie = tie(configure(facets, FIELD_DATE), LocalDate.class);
+        StringBuilder sink = new StringBuilder("x");
+        FieldWriteException refused = assertThrows(FieldWriteException.class, () -> {
+            tie.write().invokeExact(sink, LocalDate.of(2345, 6, 7));
+        });
+        assertEquals("the date 2345-06-07 breaks exclusiveMax 2100-01-01", refused.getMessage());
+        assertEquals("x", sink.toString(), "a refused write appends nothing");
+        Tie text = tie(configure(facets, FIELD_DATE), String.class);
+        assertEquals("\"1999-12-31\" breaks min 2000-01-01", assertThrows(FieldWriteException.class, () -> {
+            text.write().invokeExact(sink, "1999-12-31");
+        }).getMessage());
+        Tie day = tieRecord(configure(facets, FIELD_DATE), Day.class, (DateValue<Day>) Day::new,
+                MethodHandles.lookup());
+        assertEquals("the date 1999-12-31 breaks min 2000-01-01", assertThrows(FieldWriteException.class, () -> {
+            day.write().invokeExact(sink, new Day(1999, 12, 31));
+        }).getMessage());
+        DateConstraintException library = assertThrows(DateConstraintException.class, () -> {
+            tie(configure(facets), LocalDate.class).write().invokeExact(sink, LocalDate.of(2345, 6, 7));
+        });
+        assertEquals(DateConstraintException.Constraint.EXCLUSIVE_MAX, library.constraint());
+        assertEquals(-1, library.getMessage().indexOf("2345"), "the library's message holds nothing of the value");
     }
 
     /** A {@code String} field keeps the text as given: every option judges it, and its write appends it. */

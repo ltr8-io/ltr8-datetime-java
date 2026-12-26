@@ -391,6 +391,30 @@ A refusal answers an exception and never a value, so a validating read that says
 refusal, is no longer made of the refusal: a caller asks `isValid` or a `tryRead`, and reads again with the throwing
 refusal where it wants the reason and the index.
 
+**A write refusal is handed what the write was asked to write**, as its first arguments: a write of a `String` hands
+its text, a write of a value the value, and a write of the parts, into a `StringBuilder` or a `byte[]`, the parts,
+each as the write took it; a count is handed as a `long`. Nothing is boxed and nothing is allocated to hand it over,
+so a caller's refusal answering an exception made once allocates nothing. The library's own refusal ignores what it
+is handed and holds nothing of it; a caller whose data may be logged words its own message from it:
+
+| Method | Handed |
+|---|---|
+| `syntax(text, reason, index)` | a `String` written, which the read refuses; a count's `syntax(seconds, reason, index)` and `syntax(instant, reason, index)`, for a digit past `maxDigits` |
+| `constraint(text, format, constraint)` | a `String` written, which an option refuses, its length among them |
+| `constraint(value, format, constraint)` | a value written: `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration`, `Period`, a count's `long` or `Instant` |
+| `constraint(parts…, format, constraint)` | the parts written, as `write(sink, parts…)` and `write(destination, offset, parts…)` take them |
+| `limit(text, limit, bound, index)` | a `String` written past a limit: a time's, a date-time's, a duration's and a period's |
+| `unwritable(value, reason)` and `unwritable(parts…, reason)` | a value, or parts, the form has no text for; a period's and a count's parts all have one, so theirs is of the value alone |
+
+```java
+DateFormat.WriteRefusal named = new DateFormat.WriteRefusal() {
+    public RuntimeException constraint(LocalDate date, DateFormat format, DateConstraintException.Constraint c) {
+        return new IllegalStateException("the field's date " + date + " breaks " + c);   // the caller's own words
+    }
+    // …each other method, as its own or by DateFormat.WriteRefusal.throwing()
+};
+```
+
 | Format | Value function's fields |
 |---|---|
 | date | `int year, int month, int day` |
@@ -459,11 +483,11 @@ an hour of 24, is the caller's error and an `IllegalArgumentException`.
 
 | A format's write refuses | For |
 |---|---|
-| a value an option refuses | the format's constraint, by `writeRefusal.constraint` |
+| a value an option refuses | the format's constraint, by `writeRefusal.constraint`, handed the value or the parts |
 | a text whose length is outside `minLength` and `maxLength`: `PT24H` under `maxLength(3)`, though `P1D` reads | the same |
-| a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.syntax` |
-| a `String` the read refuses | the read's reason and index, constraint or limit |
-| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException` or `SpanTextException`, by `writeRefusal.unwritable` |
+| a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.syntax`, handed the count or the instant |
+| a `String` the read refuses | the read's reason and index, constraint or limit, each handed the text |
+| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException` or `SpanTextException`, by `writeRefusal.unwritable`, handed the value or the parts |
 
 **`violation` answers what a write would be refused for**, of a value or of the parts, without making the text: the
 option it breaks, `minLength` and `maxLength` by the length of the text the write would make, or empty where it would be

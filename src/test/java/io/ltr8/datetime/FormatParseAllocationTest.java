@@ -1,6 +1,7 @@
 package io.ltr8.datetime;
 
 import static io.ltr8.datetime.AllocationProbe.OPTIONAL;
+import static io.ltr8.datetime.AllocationProbe.answered;
 import static io.ltr8.datetime.AllocationProbe.sink;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -20,7 +21,9 @@ import org.junit.jupiter.api.Test;
  * What a format's read and write allocate, held where the parsers' are held: a read allocates its value and nothing
  * beyond it; a read through a caller's value function, {@code isValid}, a refused {@code tryRead}, the count of
  * seconds as a {@code long}, and {@code readString} of a whole {@code String} allocate nothing; and a write into a
- * sink with room allocates nothing. Runs in {@code parseAllocation}, in the interpreter.
+ * sink with room allocates nothing, and nor does a refused write through a refusal that answers an exception held
+ * from before, though the refusal is handed the value, the parts or the text. Runs in {@code parseAllocation}, in the
+ * interpreter.
  */
 class FormatParseAllocationTest {
 
@@ -67,6 +70,92 @@ class FormatParseAllocationTest {
     private static final EpochSecondsFormat COUNT_CONFIGURED = EpochSecondsFormat.builder().allowLeadingZeros(true)
             .maxDigits(15).min(0).build();
     private static final EpochSecondsValue<Object> COUNT_FIELDS = seconds -> Boolean.TRUE;
+
+    // Formats whose write refusal answers a held exception: a refused write is handed its value, parts or text, and
+    // allocates nothing.
+    private static final DateFormat DATE_HELD = DateFormat.builder().min(LocalDate.of(2026, 1, 1))
+            .writeRefusal(MadeWrites.DATE).build();
+    private static final TimeFormat TIME_HELD = TimeFormat.builder().fractionDigits(1).writeRefusal(MadeWrites.TIME)
+            .build();
+    private static final DateTimeFormat DATE_TIME_HELD = DateTimeFormat.builder().fractionDigits(1)
+            .writeRefusal(MadeWrites.DATE_TIME).build();
+    private static final DurationFormat DURATION_HELD = DurationFormat.builder().multipleOf(Duration.ofSeconds(1))
+            .writeRefusal(MadeWrites.DURATION).build();
+    private static final PeriodFormat PERIOD_HELD = PeriodFormat.builder().multipleOf(Period.ofMonths(12))
+            .writeRefusal(MadeWrites.PERIOD).build();
+    private static final EpochSecondsFormat COUNT_HELD = EpochSecondsFormat.builder().maxDigits(9).min(0)
+            .writeRefusal(MadeWrites.EPOCH_SECONDS).build();
+    private static final LocalDate DATE_BEFORE = LocalDate.of(2025, 12, 31);
+    private static final LocalDate DATE_UNWRITABLE = LocalDate.of(10_000, 1, 1);
+    private static final OffsetTime TIME_OFFSET_SECONDS = OffsetTime.of(10, 15, 30, 0,
+            ZoneOffset.ofTotalSeconds(3_601));
+    private static final OffsetDateTime DATE_TIME_UNWRITABLE = OffsetDateTime.of(10_000, 1, 1, 0, 0, 0, 0,
+            ZoneOffset.UTC);
+    private static final Duration DURATION_PAST = Duration.ofSeconds(Long.MAX_VALUE);
+    private static final Period PERIOD_DAYS = Period.ofDays(1);
+    private static final Instant INSTANT_PAST_DIGITS = Instant.ofEpochSecond(SECONDS);
+    private static final Instant INSTANT_BEFORE = Instant.ofEpochSecond(-1);
+    private static final Instant INSTANT_FRACTION = Instant.ofEpochSecond(1, 1);
+    private static final byte[] ROOM = new byte[64];
+
+    /** Measures {@code write} once it is seen to be refused with the held exception, so none passes unrefused. */
+    private static void held(AllocationProbe.Ledger ledger, String entry, Runnable write) {
+        try {
+            write.run();
+        } catch (RuntimeException e) {
+            if (e != AllocationProbe.MADE) {
+                throw e;
+            }
+            ledger.none(entry, answered(write));
+            return;
+        }
+        throw new AssertionError(entry + " was written, where it is refused");
+    }
+
+    @Test
+    void aRefusedWriteHandedItsValueAllocatesNothing() {
+        AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("a refused write, its refusal held");
+        held(ledger, "date: a value", () -> DATE_HELD.write(OUT, DATE_BEFORE));
+        held(ledger, "date: the parts", () -> DATE_HELD.write(OUT, 2025, 12, 31));
+        held(ledger, "date: the parts, octets", () -> DATE_HELD.write(ROOM, 0, 2025, 12, 31));
+        held(ledger, "date: a text", () -> DATE_HELD.write(OUT, "2025-12-31"));
+        held(ledger, "date: a text refused as syntax", () -> DATE_HELD.write(OUT, "2025-02-30"));
+        held(ledger, "date: a value with no text", () -> DATE_HELD.write(OUT, DATE_UNWRITABLE));
+        held(ledger, "date: parts with no text", () -> DATE_HELD.write(OUT, -1, 1, 1));
+        held(ledger, "time: a value", () -> TIME_HELD.write(OUT, TIME_VALUE));
+        held(ledger, "time: the parts", () -> TIME_HELD.write(OUT, 10, 15, 30, 250_000_000, 19800, false));
+        held(ledger, "time: the parts, octets", () -> TIME_HELD.write(ROOM, 0, 10, 15, 30, 250_000_000, 19800, false));
+        held(ledger, "time: a text", () -> TIME_HELD.write(OUT, TIME));
+        held(ledger, "time: a value with no text", () -> TIME_HELD.write(OUT, TIME_OFFSET_SECONDS, ZeroOffset.KNOWN));
+        held(ledger, "time: parts with no text", () -> TIME_HELD.write(OUT, 10, 15, 30, 0, 3_601, false));
+        held(ledger, "date-time: a value", () -> DATE_TIME_HELD.write(OUT, DATE_TIME_VALUE));
+        held(ledger, "date-time: the parts", () -> DATE_TIME_HELD.write(OUT, 2026, 1, 31, 10, 15, 30, 250_000_000,
+                19800, false));
+        held(ledger, "date-time: the parts, octets", () -> DATE_TIME_HELD.write(ROOM, 0, 2026, 1, 31, 10, 15, 30,
+                250_000_000, 19800, false));
+        held(ledger, "date-time: a text", () -> DATE_TIME_HELD.write(OUT, DATE_TIME));
+        held(ledger, "date-time: a value with no text", () -> DATE_TIME_HELD.write(OUT, DATE_TIME_UNWRITABLE));
+        held(ledger, "date-time: parts with no text", () -> DATE_TIME_HELD.write(OUT, 10_000, 1, 1, 0, 0, 0, 0, 0,
+                false));
+        held(ledger, "duration: a value", () -> DURATION_HELD.write(OUT, DURATION_VALUE));
+        held(ledger, "duration: the parts", () -> DURATION_HELD.write(OUT, 5400, 500_000_000));
+        held(ledger, "duration: the parts, octets", () -> DURATION_HELD.write(ROOM, 0, 5400, 500_000_000));
+        held(ledger, "duration: a text", () -> DURATION_HELD.write(OUT, DURATION));
+        held(ledger, "duration: a value with no text", () -> DURATION_HELD.write(OUT, DURATION_PAST));
+        held(ledger, "duration: parts with no text", () -> DURATION_HELD.write(OUT, Long.MAX_VALUE, 0));
+        held(ledger, "period: a value", () -> PERIOD_HELD.write(OUT, PERIOD_VALUE));
+        held(ledger, "period: the months", () -> PERIOD_HELD.write(OUT, 18));
+        held(ledger, "period: the months, octets", () -> PERIOD_HELD.write(ROOM, 0, 18));
+        held(ledger, "period: a text", () -> PERIOD_HELD.write(OUT, PERIOD));
+        held(ledger, "period: a value with no text", () -> PERIOD_HELD.write(OUT, PERIOD_DAYS));
+        held(ledger, "count: past maxDigits", () -> COUNT_HELD.write(OUT, SECONDS));
+        held(ledger, "count: an instant past maxDigits", () -> COUNT_HELD.write(OUT, INSTANT_PAST_DIGITS));
+        held(ledger, "count: below min", () -> COUNT_HELD.write(OUT, -1));
+        held(ledger, "count: below min, octets", () -> COUNT_HELD.write(ROOM, 0, -1));
+        held(ledger, "count: an instant below min", () -> COUNT_HELD.write(OUT, INSTANT_BEFORE));
+        held(ledger, "count: a text", () -> COUNT_HELD.write(OUT, "-1"));
+        held(ledger, "count: an instant with no text", () -> COUNT_HELD.write(OUT, INSTANT_FRACTION));
+    }
 
     @BeforeAll
     static void measurable() {

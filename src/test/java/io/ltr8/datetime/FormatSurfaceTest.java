@@ -50,41 +50,55 @@ class FormatSurfaceTest {
     private static final String LENGTH = "length(CharSequence,int,int,Constraint,int)";
     private static final String WRITE_SYNTAX = "syntax(CharSequence,Reason,int)";
 
+    /**
+     * A write refusal's methods: each is handed what the write was asked to write, a text, a value or the parts, before
+     * the format and the constraint or the reason; {@code limit} is of a text alone, and {@code unwritable} of the
+     * parts where some parts have no text.
+     */
+    private static Set<String> writes(String format, String host, String parts, boolean unwritableParts,
+            String... limit) {
+        Set<String> all = new TreeSet<>(List.of(WRITE_SYNTAX, "constraint(CharSequence," + format + ",Constraint)",
+                "constraint(" + host + "," + format + ",Constraint)",
+                "constraint(" + parts + "," + format + ",Constraint)", "unwritable(" + host + ",Reason)"));
+        if (unwritableParts) {
+            all.add("unwritable(" + parts + ",Reason)");
+        }
+        all.addAll(List.of(limit));
+        return all;
+    }
+
     private static final List<Shape> SHAPES = List.of(
             new Shape(DateFormat.class, "LocalDate", "DateValue", "int,int,int", "LocalDate", BOUNDS,
                     bounds("LocalDate"),
                     Set.of(SYNTAX, "constraint(CharSequence,int,int,DateFormat,Constraint,int,int,int)"),
-                    Set.of(WRITE_SYNTAX, "constraint(DateFormat,Constraint)", "unwritable(Reason)")),
+                    writes("DateFormat", "LocalDate", "int,int,int", true)),
             new Shape(TimeFormat.class, "OffsetTime", "TimeValue", TIME_PARTS, "OffsetTime,ZeroOffset",
                     union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()", "write(StringBuilder,OffsetTime)"),
                     bounds("OffsetTime", "fractionDigits(int)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
                     Set.of(SYNTAX, "constraint(CharSequence,int,int,TimeFormat,Constraint," + TIME_PARTS + ")",
                             "limit(CharSequence,int,int,Limit,int,int)"),
-                    Set.of(WRITE_SYNTAX, "constraint(TimeFormat,Constraint)", "limit(CharSequence,Limit,int,int)",
-                            "unwritable(Reason)")),
+                    writes("TimeFormat", "OffsetTime", TIME_PARTS, true, "limit(CharSequence,Limit,int,int)")),
             new Shape(DateTimeFormat.class, "OffsetDateTime", "DateTimeValue", DATE_TIME_PARTS,
                     "OffsetDateTime,ZeroOffset", union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()",
                     "write(StringBuilder,OffsetDateTime)"),
                     bounds("OffsetDateTime", "fractionDigits(int)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
                     Set.of(SYNTAX, "constraint(CharSequence,int,int,DateTimeFormat,Constraint," + DATE_TIME_PARTS
                             + ")", "limit(CharSequence,int,int,Limit,int,int)"),
-                    Set.of(WRITE_SYNTAX, "constraint(DateTimeFormat,Constraint)", "limit(CharSequence,Limit,int,int)",
-                            "unwritable(Reason)")),
+                    writes("DateTimeFormat", "OffsetDateTime", DATE_TIME_PARTS, true,
+                            "limit(CharSequence,Limit,int,int)")),
             new Shape(DurationFormat.class, "Duration", "DurationValue", "long,int", "Duration",
                     union(BOUNDS, "fractionDigits()", "multipleOf()", "minLength()", "maxLength()"),
                     bounds("Duration", "fractionDigits(int)", "multipleOf(Duration)", "minLength(int)",
                             "maxLength(int)"),
                     Set.of(SYNTAX, LENGTH, "constraint(CharSequence,int,int,DurationFormat,Constraint,long,int)",
                             "limit(CharSequence,int,int,Limit,long,int)"),
-                    Set.of(WRITE_SYNTAX, "constraint(DurationFormat,Constraint)", "limit(CharSequence,Limit,long,int)",
-                            "unwritable(Reason)")),
+                    writes("DurationFormat", "Duration", "long,int", true, "limit(CharSequence,Limit,long,int)")),
             new Shape(PeriodFormat.class, "Period", "PeriodValue", "int", "Period",
                     union(BOUNDS, "multipleOf()", "minLength()", "maxLength()"),
                     bounds("Period", "multipleOf(Period)", "minLength(int)", "maxLength(int)"),
                     Set.of(SYNTAX, LENGTH, "constraint(CharSequence,int,int,PeriodFormat,Constraint,int)",
                             "limit(CharSequence,int,int,Limit,long,int)"),
-                    Set.of(WRITE_SYNTAX, "constraint(PeriodFormat,Constraint)", "limit(CharSequence,Limit,long,int)",
-                            "unwritable(Reason)")));
+                    writes("PeriodFormat", "Period", "int", false, "limit(CharSequence,Limit,long,int)")));
 
     /** The reads of a value function, of the text as given, and the check, as every format has them. */
     private static Set<String> reads(String value) {
@@ -139,8 +153,11 @@ class FormatSurfaceTest {
                 PublicSurfaceTest.publicMembers(EpochSecondsFormat.Builder.class));
         assertEquals(Set.of(SYNTAX, LENGTH, "constraint(CharSequence,int,int,EpochSecondsFormat,Constraint,long)",
                 "throwing()", DETAIL), PublicSurfaceTest.publicMembers(EpochSecondsFormat.ReadRefusal.class));
-        assertEquals(Set.of(WRITE_SYNTAX, "constraint(EpochSecondsFormat,Constraint)", "unwritable(Reason)",
-                "throwing()"), PublicSurfaceTest.publicMembers(EpochSecondsFormat.WriteRefusal.class));
+        Set<String> writes = new TreeSet<>(Set.of(WRITE_SYNTAX, "syntax(long,Reason,int)", "syntax(Instant,Reason,int)",
+                "constraint(CharSequence,EpochSecondsFormat,Constraint)",
+                "constraint(long,EpochSecondsFormat,Constraint)", "constraint(Instant,EpochSecondsFormat,Constraint)",
+                "unwritable(Instant,Reason)", "throwing()"));
+        assertEquals(writes, PublicSurfaceTest.publicMembers(EpochSecondsFormat.WriteRefusal.class));
         assertEquals(long.class, EpochSecondsFormat.class.getMethod("readLong", CharSequence.class).getReturnType());
         assertEquals(OptionalLong.class, EpochSecondsFormat.class.getMethod("tryReadLong", CharSequence.class)
                 .getReturnType());

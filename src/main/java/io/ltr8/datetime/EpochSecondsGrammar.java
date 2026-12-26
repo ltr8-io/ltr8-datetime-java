@@ -89,9 +89,14 @@ final class EpochSecondsGrammar {
             return index == start + 1 && Input.charAt(text, start) == '0'
                     ? "the digit at index " + index + " follows a leading 0, which allowLeadingZeros admits where"
                             + " maxDigits is not 1"
-                    : "digit past maxDigits at index " + index;
+                    : pastMaxDigits(index);
         }
         return "unexpected character at index " + index;
+    }
+
+    /** The detail of a digit past {@code maxDigits} at {@code index}, which needs nothing of the text. */
+    static String pastMaxDigits(int index) {
+        return "digit past maxDigits at index " + index;
     }
 
     /**

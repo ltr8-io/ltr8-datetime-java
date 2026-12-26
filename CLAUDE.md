@@ -256,6 +256,12 @@ Each is easy to break silently; the test that holds it is named.
   (`RefusalHoldsNothingOfTheTextTest`).
 - No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do, and
   every method answers an exception, never a value (`FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
+- A write refusal is handed what the write was asked to write, first: a `String`'s text, the value, or the parts, as
+  the write took them, unboxed and with nothing allocated
+  (`FormatSurfaceTest.eachFormatHasExactlyTheMembersTheRuleNames`, `FormatTest`; the suite's runners hold it of every
+  refused write, through `HandedWrites`). A refused write through a refusal answering an exception made once
+  allocates nothing (`FormatParseAllocationTest.aRefusedWriteHandedItsValueAllocatesNothing`), and the library's own
+  refusal holds nothing of what it is handed (`RefusalHoldsNothingOfTheTextTest.noWriteRefusalHoldsWhatItIsHanded`).
 - The caller's value function is given at the read, `readValue` and `tryReadValue`, and its refusals to the builder;
   there is no parser and no reader (`PublicSurfaceTest.theValueFunctionsHaveExactlyTheSettledMembersAndNoParserIsLeft`).
   Every input hands a refusal one type, a `CharSequence`, octets as a view whose every character is an octet, so that

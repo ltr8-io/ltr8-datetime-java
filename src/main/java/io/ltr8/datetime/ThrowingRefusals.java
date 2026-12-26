@@ -1,5 +1,12 @@
 package io.ltr8.datetime;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.Period;
+
 /**
  * Each format's {@code throwing()} refusal: the one place the library's exceptions are built, so that their
  * constructors stay out of the public surface and a caller wanting them passes these refusals. A constraint
@@ -32,12 +39,30 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException constraint(DateFormat format, DateConstraintException.Constraint constraint) {
+        public RuntimeException constraint(CharSequence text, DateFormat format,
+                DateConstraintException.Constraint constraint) {
             return new DateConstraintException(constraint, format.bound(constraint));
         }
 
         @Override
-        public RuntimeException unwritable(DateTimeTextException.Reason reason) {
+        public RuntimeException constraint(LocalDate date, DateFormat format,
+                DateConstraintException.Constraint constraint) {
+            return new DateConstraintException(constraint, format.bound(constraint));
+        }
+
+        @Override
+        public RuntimeException constraint(int year, int month, int day, DateFormat format,
+                DateConstraintException.Constraint constraint) {
+            return new DateConstraintException(constraint, format.bound(constraint));
+        }
+
+        @Override
+        public RuntimeException unwritable(LocalDate date, DateTimeTextException.Reason reason) {
+            return new DateTimeTextException(reason);
+        }
+
+        @Override
+        public RuntimeException unwritable(int year, int month, int day, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
@@ -74,7 +99,20 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException constraint(TimeFormat format, TimeConstraintException.Constraint constraint) {
+        public RuntimeException constraint(CharSequence text, TimeFormat format,
+                TimeConstraintException.Constraint constraint) {
+            return time(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(OffsetTime time, TimeFormat format,
+                TimeConstraintException.Constraint constraint) {
+            return time(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(int hour, int minute, int second, int nano, int offsetSeconds,
+                boolean unknownOffset, TimeFormat format, TimeConstraintException.Constraint constraint) {
             return time(format, constraint);
         }
 
@@ -84,7 +122,13 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException unwritable(DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(OffsetTime time, DateTimeTextException.Reason reason) {
+            return new DateTimeTextException(reason);
+        }
+
+        @Override
+        public RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
+                boolean unknownOffset, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
@@ -116,12 +160,26 @@ final class ThrowingRefusals {
 
         @Override
         public RuntimeException syntax(CharSequence text, DateTimeSyntaxException.Reason reason, int index) {
-            return new DateTimeSyntaxException(reason, index, DateTimeFormat.ReadRefusal.detail(text, 0, text.length(),
-                    reason, index));
+            return new DateTimeSyntaxException(reason, index, DateTimeFormat.ReadRefusal.detail(text, 0,
+                    text.length(), reason, index));
         }
 
         @Override
-        public RuntimeException constraint(DateTimeFormat format, DateTimeConstraintException.Constraint constraint) {
+        public RuntimeException constraint(CharSequence text, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint) {
+            return dateTime(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(OffsetDateTime dateTime, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint) {
+            return dateTime(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(int year, int month, int day, int hour, int minute, int second, int nano,
+                int offsetSeconds, boolean unknownOffset, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint) {
             return dateTime(format, constraint);
         }
 
@@ -131,7 +189,13 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException unwritable(DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(OffsetDateTime dateTime, DateTimeTextException.Reason reason) {
+            return new DateTimeTextException(reason);
+        }
+
+        @Override
+        public RuntimeException unwritable(int year, int month, int day, int hour, int minute, int second, int nano,
+                int offsetSeconds, boolean unknownOffset, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
@@ -173,7 +237,20 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException constraint(DurationFormat format, DurationConstraintException.Constraint constraint) {
+        public RuntimeException constraint(CharSequence text, DurationFormat format,
+                DurationConstraintException.Constraint constraint) {
+            return duration(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(Duration duration, DurationFormat format,
+                DurationConstraintException.Constraint constraint) {
+            return duration(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(long seconds, int nano, DurationFormat format,
+                DurationConstraintException.Constraint constraint) {
             return duration(format, constraint);
         }
 
@@ -183,7 +260,12 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException unwritable(SpanTextException.Reason reason) {
+        public RuntimeException unwritable(Duration duration, SpanTextException.Reason reason) {
+            return new SpanTextException(reason);
+        }
+
+        @Override
+        public RuntimeException unwritable(long seconds, int nano, SpanTextException.Reason reason) {
             return new SpanTextException(reason);
         }
     };
@@ -225,7 +307,20 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException constraint(PeriodFormat format, PeriodConstraintException.Constraint constraint) {
+        public RuntimeException constraint(CharSequence text, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint) {
+            return period(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(Period period, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint) {
+            return period(format, constraint);
+        }
+
+        @Override
+        public RuntimeException constraint(int months, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint) {
             return period(format, constraint);
         }
 
@@ -235,7 +330,7 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException unwritable(SpanTextException.Reason reason) {
+        public RuntimeException unwritable(Period period, SpanTextException.Reason reason) {
             return new SpanTextException(reason);
         }
     };
@@ -271,13 +366,35 @@ final class ThrowingRefusals {
         }
 
         @Override
-        public RuntimeException constraint(EpochSecondsFormat format,
+        public RuntimeException syntax(long seconds, DateTimeSyntaxException.Reason reason, int index) {
+            return new DateTimeSyntaxException(reason, index, EpochSecondsGrammar.pastMaxDigits(index));
+        }
+
+        @Override
+        public RuntimeException syntax(Instant instant, DateTimeSyntaxException.Reason reason, int index) {
+            return new DateTimeSyntaxException(reason, index, EpochSecondsGrammar.pastMaxDigits(index));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint) {
             return new EpochSecondsConstraintException(constraint, format.bound(constraint));
         }
 
         @Override
-        public RuntimeException unwritable(DateTimeTextException.Reason reason) {
+        public RuntimeException constraint(long seconds, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint) {
+            return new EpochSecondsConstraintException(constraint, format.bound(constraint));
+        }
+
+        @Override
+        public RuntimeException constraint(Instant instant, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint) {
+            return new EpochSecondsConstraintException(constraint, format.bound(constraint));
+        }
+
+        @Override
+        public RuntimeException unwritable(Instant instant, DateTimeTextException.Reason reason) {
             return new DateTimeTextException(reason);
         }
     };
