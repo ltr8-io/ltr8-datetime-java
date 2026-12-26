@@ -7,6 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.Period;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -163,6 +169,39 @@ class FormatSurfaceTest {
                     PublicSurfaceTest.publicMembers(nested(shape.format(), "ReadRefusal")), name);
             assertEquals(union(shape.write(), "throwing()"),
                     PublicSurfaceTest.publicMembers(nested(shape.format(), "WriteRefusal")), name);
+        }
+    }
+
+    /**
+     * Each host type a format answers has one read and one write in the plain shapes, {@code (CharSequence)T},
+     * {@code (CharSequence,int,int)T} and {@code (StringBuilder,T)void}, so that a caller binds every format alike; and
+     * every format reads and writes a {@code String} in the same shapes.
+     */
+    @Test
+    void eachHostTypeHasAReadAndAWriteInThePlainShapes() throws Exception {
+        record Host(Class<?> format, String name, Class<?> type) {
+        }
+        List<Host> hosts = List.of(new Host(DateFormat.class, "LocalDate", LocalDate.class),
+                new Host(TimeFormat.class, "OffsetTime", OffsetTime.class),
+                new Host(DateTimeFormat.class, "OffsetDateTime", OffsetDateTime.class),
+                new Host(DateTimeFormat.class, "Instant", Instant.class),
+                new Host(DurationFormat.class, "Duration", Duration.class),
+                new Host(PeriodFormat.class, "Period", Period.class),
+                new Host(EpochSecondsFormat.class, "Instant", Instant.class),
+                new Host(EpochSecondsFormat.class, "Long", long.class));
+        List<Host> all = new java.util.ArrayList<>(hosts);
+        for (Class<?> format : List.of(DateFormat.class, TimeFormat.class, DateTimeFormat.class, DurationFormat.class,
+                PeriodFormat.class, EpochSecondsFormat.class)) {
+            all.add(new Host(format, "String", String.class));
+        }
+        for (Host host : all) {
+            String name = host.format().getSimpleName() + " " + host.name();
+            assertEquals(host.type(), host.format().getMethod("read" + host.name(), CharSequence.class)
+                    .getReturnType(), name);
+            assertEquals(host.type(), host.format().getMethod("read" + host.name(), CharSequence.class, int.class,
+                    int.class).getReturnType(), name);
+            assertEquals(void.class, host.format().getMethod("write", StringBuilder.class, host.type())
+                    .getReturnType(), name);
         }
     }
 

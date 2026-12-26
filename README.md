@@ -436,10 +436,16 @@ The write refusal's:
 | `syntax(text, format, reason, index)` | a `String` written, which the read refuses; a count's `syntax(seconds, …)` and `syntax(instant, …)`, for a digit past `maxDigits` |
 | `length(text, format, constraint, bound)`, and of the value and of the parts | a `String`, a value or parts whose text is past `minLength` or `maxLength`: a duration's, a period's and a count's |
 | `constraint(text, format, constraint)` | a `String` written, whose value an option refuses |
-| `constraint(value, format, constraint)` | a value written: `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration`, `Period`, a count's `long` or `Instant` |
+| `constraint(value, format, constraint)` | a value written: `LocalDate`, `OffsetTime`, `OffsetDateTime`, a date-time's `Instant`, `Duration`, `Period`, a count's `long` or `Instant` |
 | `constraint(parts…, format, constraint)` | the parts written, as `write(sink, parts…)` and `write(destination, offset, parts…)` take them |
 | `limit(text, format, limit, bound, index)` | a `String` written past a limit: a time's, a date-time's, a duration's and a period's |
 | `unwritable(value, format, reason)` and `unwritable(parts…, format, reason)` | a value, or parts, the form has no text for; a period's and a count's parts all have one, so theirs is of the value alone |
+
+**Every index is into the text as it was given**, counted from its start and not from `from`: a ranged read of a text
+at 3 of a buffer is refused at the whole read's index and 3, over a `CharSequence` and a `byte[]` alike, and a write of
+a `String` at the whole read's index. A count's write of a `long` or an `Instant` past `maxDigits` is refused at the
+index of the first digit past them in the text the write would make: `-123` under `maxDigits(2)` at 3. No other write
+of a value has an index (`IndexFromTheStartTest`; the suite's runners hold it of every case's ranged read).
 
 ```java
 DateFormat.WriteRefusal named = new DateFormat.WriteRefusal() {
@@ -470,7 +476,9 @@ the parts into a `byte[]` from an offset and answers the index after the text
 ## Formats: one class that reads and writes
 
 `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a
-type's text and write it, under one set of options, from a builder. The builder takes the options, of the names
+type's text and write it, under one set of options, from a builder. Each host type has one read and one write in the
+plain shapes, `readX(CharSequence)`, `readX(CharSequence, int, int)` and `write(StringBuilder, X)`, a `String` among
+them, so a caller binds every format alike (`FormatSurfaceTest`). The builder takes the options, of the names
 1.0.0's parsers gave them, and two refusals: `readRefusal` and `writeRefusal`, each the library's `throwing()` until
 given. A refusal answers the exception to throw, and never a value; a caller wanting a value in place of a refusal uses a try
 read. A format is immutable, is not generic, and is safe to share between threads where its refusals are.

@@ -284,6 +284,10 @@ Each is easy to break silently; the test that holds it is named.
 - A date-time format reads an `Instant`, the instant the text names at every offset, and writes one at UTC as the
   unknown offset whatever its `zeroOffset`, refusing a year at UTC outside 0000 to 9999; the date a write counts from
   the seconds is the JDK's on every day of those years (`DateTimeInstantTest`, `WriteRuleTest`).
+- Every index a refusal is handed is into the text from its start, not from `from`; a count's value write past
+  `maxDigits` is refused at the first digit past them in the text it would make (`IndexFromTheStartTest`). Each host
+  type has a read and a write in the plain shapes `(CharSequence)T`, `(CharSequence, int, int)T` and
+  `(StringBuilder, T)void` (`FormatSurfaceTest.eachHostTypeHasAReadAndAWriteInThePlainShapes`).
 - A format's `isWritable`, of a value and of the parts, is true exactly where its write succeeds, never throws but
   for a null, calls neither refusal and allocates nothing (`FormatTest.isWritableIsTrueExactlyWhereAWriteSucceeds`,
   `FormatParseAllocationTest.isWritableAllocatesNothing`; the suite's runners hold it of every value read).
