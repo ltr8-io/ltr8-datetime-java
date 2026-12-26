@@ -10,6 +10,10 @@
  * and are built with the caller's functions for what a parse makes and how it answers a refusal.
  * {@link io.ltr8.datetime.EpochSeconds} and {@link io.ltr8.datetime.EpochSecondsParser} read a count of seconds from
  * the epoch to an {@link java.time.Instant}, a {@code long} or the count's text, and write it.
+ * {@link io.ltr8.datetime.DateFormat}, {@link io.ltr8.datetime.TimeFormat}, {@link io.ltr8.datetime.DateTimeFormat},
+ * {@link io.ltr8.datetime.DurationFormat}, {@link io.ltr8.datetime.PeriodFormat} and
+ * {@link io.ltr8.datetime.EpochSecondsFormat} each read a type and write it under one set of options: a write appends
+ * to a {@link java.lang.StringBuilder} what the same format's read gives back as the same value.
  *
  * <h2>Conformance to RFC 3339</h2>
  *

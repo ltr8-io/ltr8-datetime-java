@@ -419,8 +419,55 @@ valid.parse("2026-01-31T24:15:30Z");                                     // fals
 `-00:00`, and `Z` or `z` under the default reading. A leap second is refused whatever the functions, as `parse`
 refuses it. `Times.of`, `DateTimes.of` and `Periods.of` are the value functions of a parser built without `reading`;
 `LocalDate::of`, `Duration::ofSeconds` and `Instant::ofEpochSecond` are the others. A writer refuses fields no read
-gives, and a `byte[]` too short, before it writes anything. There is no `StringBuilder` writer: one writing a
-character at a time measured slower than appending the value's `toString()`.
+gives, and a `byte[]` too short, before it writes anything. A format's `write` appends to a `StringBuilder`
+([Formats](#formats-one-class-that-reads-and-writes)).
+
+## Formats: one class that reads and writes
+
+`DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a
+type's text and write it, under one set of options, from a builder. The builder takes the options a parser's does, of
+the same names, and two refusals: `readRefusal` and `writeRefusal`, each the library's `throwing()` until given. A
+refusal answers the exception to throw, and never a value; a caller wanting a value in place of a refusal uses a try
+read. A format is immutable, is not generic, and is safe to share between threads where its refusals are.
+
+Every format has the same reads. `read` and the type's simple name read the type the library answers: `readLocalDate`,
+`readOffsetTime`, `readOffsetDateTime`, `readDuration`, `readPeriod`, and of a count both `readLong`, which allocates
+nothing, and `readInstant`. `readString` answers the text as given, judged by every option. `readValue` answers what a
+caller's value function makes of the fields, the function given at the read and not to the builder. Each has a form of
+a range, and each but the try reads a form of a range of a `byte[]`; `tryRead…` of each answers empty in place of a
+refusal, and `isValid` a boolean. Neither calls a refusal, and neither makes an exception.
+
+```java
+DurationFormat slot = DurationFormat.builder().min(Duration.ZERO).max(Duration.ofHours(8))
+        .multipleOf(Duration.ofMinutes(15)).build();
+Duration d = slot.readDuration("PT1H45M");
+String kept = slot.readString("PT1H45M");                                // as given, judged by every option
+Optional<Duration> none = slot.tryReadDuration("PT1H50M");               // empty: off the step
+record Day(int year, int month, int day) {}
+Day day = DateFormat.ANY.readValue("2026-01-31", Day::new);
+StringBuilder sink = new StringBuilder();
+slot.write(sink, d);                                                     // "PT1H45M"
+DateFormat.ANY.write(sink, day.year(), day.month(), day.day());          // the parts a value function is handed
+TimeFormat.ANY.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC), ZeroOffset.KNOWN);   // "10:00:00+00:00"
+```
+
+**A write appends what the same format's read gives back as the same value, and refuses where that read would
+refuse.** It writes the value's type, the parts its value function is handed, and a `String`, which it appends as
+given where `readString` reads it. A refused write appends nothing. The text is what `text` writes, but that a time's
+and a date-time's zero offset is spelt under the format's `ZReading`, as `writeText` spells it. Since a write is judged
+by the format's options, it refuses a value they refuse, a text outside the lengths, a count of more digits than
+`maxDigits`, and a count past the format's bounds, which are the years 0000 to 9999 unless set: a format writes only
+what it reads. A value the form has no text for is refused with the `…TextException` `text` refuses it with, and a
+part outside what a read hands a value function, a month of 13 or an hour of 24, is the caller's error and an
+`IllegalArgumentException`.
+
+| A format's write refuses | For |
+|---|---|
+| a value an option refuses | the format's constraint, by `writeRefusal.constraint` |
+| a text whose length is outside `minLength` and `maxLength`: `PT24H` under `maxLength(3)`, though `P1D` reads | the same |
+| a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.syntax` |
+| a `String` the read refuses | the read's reason and index, constraint or limit |
+| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException` or `SpanTextException`, by `writeRefusal.unwritable` |
 
 ## What a parse allocates
 

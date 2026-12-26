@@ -225,6 +225,15 @@ Each is easy to break silently; the test that holds it is named.
   back as its `normalized()` value; each fraction is in the fewest digits, and a value the form has no text for is
   refused (`TextTest`, `SpanTextTest`). A writer refuses fields no read gives, and a `byte[]` too
   short, before it writes anything (`CallerFunctionsTest`).
+- A format's write appends what the same format's read gives back as the same value, and refuses where that read
+  would refuse, a text outside its lengths and a count past its bounds among it; a refused write appends nothing, a
+  `String` written is appended as given, and a part no read hands a value function is an `IllegalArgumentException`
+  (`FormatTest`, and every case of the suite in `HubVectorsTest` and `HubEpochSeconds`). A format's refusal answers
+  the exception to throw and is handed what the library's own is; `isValid` and a try read call neither refusal
+  (`FormatTest.isValidAndATryReadCallNeitherRefusal`). A format's members follow one rule, `read` and the type's simple
+  name, `readString`, `readValue`, their `tryRead…`, `isValid` and `write` (`FormatSurfaceTest`), and a field's type is
+  tied to its read and its write by that rule alone (`tie.TsonTieTest`). A format's read allocates what a parser's
+  does, and its write into a sink with room nothing (`FormatParseAllocationTest`).
 - A time's bounds judge its time of day in UTC, which wraps at midnight; a date-time's the instant; a period's the
   months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds. A parse
   counts a date-time's seconds itself, as `java.time` counts them for every day of the years 0000 to 9999

@@ -212,6 +212,63 @@ final class DateTimeText {
         return end + NUMERIC_OFFSET;
     }
 
+    /**
+     * Appends the date's text to {@code sink}, as {@link #writeDate} writes it into octets: a format's write, which has
+     * judged the fields and the options before a character is appended.
+     */
+    static void appendDate(StringBuilder sink, int year, int month, int day) {
+        pair(sink, year / 100);
+        pair(sink, year % 100);
+        sink.append('-');
+        pair(sink, month);
+        sink.append('-');
+        pair(sink, day);
+    }
+
+    /** Appends the date-time's text to {@code sink}, as {@link #appendDate} and {@link #appendTime} do. */
+    static void appendDateTime(StringBuilder sink, int year, int month, int day, int hour, int minute, int second,
+            int nano, int offsetSeconds, boolean unknownOffset, ZReading zReading) {
+        appendDate(sink, year, month, day);
+        sink.append('T');
+        appendTime(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
+    }
+
+    /** Appends the time's text to {@code sink}, as {@link #writeTime} writes it into octets, under {@code zReading}. */
+    static void appendTime(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset, ZReading zReading) {
+        pair(sink, hour);
+        sink.append(':');
+        pair(sink, minute);
+        sink.append(':');
+        pair(sink, second);
+        int fraction = fractionDigits(nano);
+        if (fraction != 0) {
+            sink.append('.');
+            appendFraction(sink, nano, fraction);
+        }
+        if (letter(offsetSeconds, unknownOffset, zReading)) {
+            sink.append('Z');
+            return;
+        }
+        sink.append(offsetSeconds < 0 || unknownOffset ? '-' : '+');
+        int minutes = Math.abs(offsetSeconds) / 60;
+        pair(sink, minutes / 60);
+        sink.append(':');
+        pair(sink, minutes % 60);
+    }
+
+    /** The fraction of {@code nano} in its first {@code fraction} digits, appended. */
+    static void appendFraction(StringBuilder sink, int nano, int fraction) {
+        int value = nano / POWERS_OF_TEN[NANO_DIGITS - fraction];
+        for (int power = POWERS_OF_TEN[fraction - 1]; power > 0; power /= 10) {
+            sink.append((char) ('0' + value / power % 10));
+        }
+    }
+
+    private static void pair(StringBuilder sink, int value) {
+        sink.append((char) ('0' + value / 10)).append((char) ('0' + value % 10));
+    }
+
     /** {@code value}, {@code 0} to {@code 99}, as two digits from {@code at}: no loop for the fields of two. */
     private static void pair(byte[] text, int at, int value) {
         text[at] = (byte) ('0' + value / 10);

@@ -179,14 +179,20 @@ class HubVectorsTest {
             return written(c);
         }
         List<Reads> readers = new ArrayList<>();
-        try {
-            readers.add(parser(c));
-        } catch (IllegalArgumentException e) {
-            return c.refused() != null && c.refused().options() ? List.of()
-                    : List.of("building the parser was refused: " + e.getMessage());
+        List<String> built = new ArrayList<>();
+        for (Supplier<Reads> reads : List.<Supplier<Reads>>of(() -> parser(c), () -> format(c))) {
+            try {
+                readers.add(reads.get());
+            } catch (IllegalArgumentException e) {
+                built.add("building was refused: " + e.getMessage());
+            }
         }
         if (c.refused() != null && c.refused().options()) {
-            return List.of("the parser was built, and the case refuses its options");
+            return readers.isEmpty() ? List.of() : List.of(readers.stream().map(Reads::name).toList()
+                    + " built, and the case refuses its options");
+        }
+        if (!built.isEmpty()) {
+            return built;
         }
         if (c.options() == null) {
             readers.add(facade(c.format()));
@@ -200,6 +206,7 @@ class HubVectorsTest {
                 text(r, c, host, differences);
             }
         }
+        formatted(c, formatted(c), host, differences);
         if (c.accepted() != null) {
             Map<String, Object> fields = fields(c.accepted());
             String writes = writeText(c.format(), fields, zReading(c));
@@ -212,13 +219,17 @@ class HubVectorsTest {
                     differences.add(HubSuite.differs("text of the value read", c.written(), text));
                 }
             }
-            readers.getFirst().violation().apply(host)
-                    .ifPresent(broken -> differences.add("parser.violation answered " + broken));
+            for (Reads r : readers.subList(0, 2)) {
+                r.violation().apply(host).ifPresent(broken -> differences.add(r.name() + ".violation answered "
+                        + broken));
+            }
         } else if (c.refused().constraint() != null && !c.refused().constraint().endsWith("_length")) {
             Object read = facade(c.format()).host().whole(c.input());
-            Optional<String> broken = readers.getFirst().violation().apply(read);
-            if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
-                differences.add(HubSuite.differs("parser.violation", c.refused().constraint(), broken));
+            for (Reads r : readers.subList(0, 2)) {
+                Optional<String> broken = r.violation().apply(read);
+                if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
+                    differences.add(HubSuite.differs(r.name() + ".violation", c.refused().constraint(), broken));
+                }
             }
         }
         return differences;
@@ -470,6 +481,475 @@ class HubVectorsTest {
         };
     }
 
+    /**
+     * The format the case's options build, with the library's refusals, and one built alike with a caller's read
+     * refusal, which answers {@link AnsweredRefusal}, read through {@code readValue} with the value function: the
+     * entry points a parser has, each named for what it answers.
+     */
+    private static Reads format(Case c) {
+        return switch (c.format()) {
+            case "date" -> {
+                DateFormat p = dateFormat(c).build();
+                DateFormat r = dateFormat(c).readRefusal(DATE_ANSWER).build();
+                yield new Reads("format", new Both(t -> raising(() -> r.readValue(t, DATE)),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, DATE))),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, DATE)),
+                        new Both(t -> r.tryReadValue(t, DATE), (t, f, e) -> r.tryReadValue(t, f, e, DATE)),
+                        new Both(t -> raising(() -> p.readLocalDate(t)),
+                                (t, f, e) -> raising(() -> p.readLocalDate(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readLocalDate(t, f, e)),
+                        new Both(p::tryReadLocalDate, p::tryReadLocalDate), new BothTest(p::isValid, p::isValid),
+                        p::isValid, v -> p.violation((LocalDate) v).map(HubVectorsTest::name));
+            }
+            case "time" -> {
+                TimeFormat p = timeFormat(c).build();
+                TimeFormat r = timeFormat(c).readRefusal(TIME_ANSWER).build();
+                yield new Reads("format", new Both(t -> raising(() -> r.readValue(t, TIME)),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, TIME))),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, TIME)),
+                        new Both(t -> r.tryReadValue(t, TIME), (t, f, e) -> r.tryReadValue(t, f, e, TIME)),
+                        new Both(t -> raising(() -> p.readOffsetTime(t)),
+                                (t, f, e) -> raising(() -> p.readOffsetTime(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readOffsetTime(t, f, e)),
+                        new Both(p::tryReadOffsetTime, p::tryReadOffsetTime), new BothTest(p::isValid, p::isValid),
+                        p::isValid, v -> p.violation((OffsetTime) v).map(HubVectorsTest::name));
+            }
+            case "date-time" -> {
+                DateTimeFormat p = dateTimeFormat(c).build();
+                DateTimeFormat r = dateTimeFormat(c).readRefusal(DATE_TIME_ANSWER).build();
+                yield new Reads("format", new Both(t -> raising(() -> r.readValue(t, DATE_TIME)),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, DATE_TIME))),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, DATE_TIME)),
+                        new Both(t -> r.tryReadValue(t, DATE_TIME), (t, f, e) -> r.tryReadValue(t, f, e, DATE_TIME)),
+                        new Both(t -> raising(() -> p.readOffsetDateTime(t)),
+                                (t, f, e) -> raising(() -> p.readOffsetDateTime(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readOffsetDateTime(t, f, e)),
+                        new Both(p::tryReadOffsetDateTime, p::tryReadOffsetDateTime),
+                        new BothTest(p::isValid, p::isValid),
+                        p::isValid, v -> p.violation((OffsetDateTime) v).map(HubVectorsTest::name));
+            }
+            case "duration" -> {
+                DurationFormat p = durationFormat(c).build();
+                DurationFormat r = durationFormat(c).readRefusal(DURATION_ANSWER).build();
+                yield new Reads("format", new Both(t -> raising(() -> r.readValue(t, DURATION)),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, DURATION))),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, DURATION)),
+                        new Both(t -> r.tryReadValue(t, DURATION), (t, f, e) -> r.tryReadValue(t, f, e, DURATION)),
+                        new Both(t -> raising(() -> p.readDuration(t)),
+                                (t, f, e) -> raising(() -> p.readDuration(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readDuration(t, f, e)),
+                        new Both(p::tryReadDuration, p::tryReadDuration), new BothTest(p::isValid, p::isValid),
+                        p::isValid, v -> p.violation((Duration) v).map(HubVectorsTest::name));
+            }
+            case "period" -> {
+                PeriodFormat p = periodFormat(c).build();
+                PeriodFormat r = periodFormat(c).readRefusal(PERIOD_ANSWER).build();
+                yield new Reads("format", new Both(t -> raising(() -> r.readValue(t, PERIOD)),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, PERIOD))),
+                        (t, f, e) -> raising(() -> r.readValue(t, f, e, PERIOD)),
+                        new Both(t -> r.tryReadValue(t, PERIOD), (t, f, e) -> r.tryReadValue(t, f, e, PERIOD)),
+                        new Both(t -> raising(() -> p.readPeriod(t)),
+                                (t, f, e) -> raising(() -> p.readPeriod(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readPeriod(t, f, e)),
+                        new Both(p::tryReadPeriod, p::tryReadPeriod), new BothTest(p::isValid, p::isValid),
+                        p::isValid, v -> p.violation((Period) v).map(HubVectorsTest::name));
+            }
+            default -> throw new IllegalStateException(c.format());
+        };
+    }
+
+    private static DateFormat.Builder dateFormat(Case c) {
+        DateFormat.Builder b = DateFormat.builder();
+        bounds(c, Dates::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        return b;
+    }
+
+    private static TimeFormat.Builder timeFormat(Case c) {
+        TimeFormat.Builder b = TimeFormat.builder();
+        bounds(c, Times::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        if (c.option("fraction_digits") != null) {
+            b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
+        }
+        return b.zReading(zReading(c));
+    }
+
+    private static DateTimeFormat.Builder dateTimeFormat(Case c) {
+        DateTimeFormat.Builder b = DateTimeFormat.builder();
+        bounds(c, DateTimes::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        if (c.option("fraction_digits") != null) {
+            b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
+        }
+        return b.zReading(zReading(c));
+    }
+
+    private static DurationFormat.Builder durationFormat(Case c) {
+        DurationFormat.Builder b = DurationFormat.builder();
+        bounds(c, Durations::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        length(c, "min_length", b::minLength);
+        length(c, "max_length", b::maxLength);
+        if (c.option("fraction_digits") != null) {
+            b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
+        }
+        if (c.option("multiple_of") != null) {
+            b.multipleOf(Durations.parse((String) c.option("multiple_of")));
+        }
+        return b;
+    }
+
+    private static PeriodFormat.Builder periodFormat(Case c) {
+        PeriodFormat.Builder b = PeriodFormat.builder();
+        bounds(c, Periods::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
+        length(c, "min_length", b::minLength);
+        length(c, "max_length", b::maxLength);
+        if (c.option("multiple_of") != null) {
+            b.multipleOf(Periods.parse((String) c.option("multiple_of")));
+        }
+        return b;
+    }
+
+    /** A write to a sink of a value, or of the fields a case states. */
+    private interface Writes {
+        void write(StringBuilder sink, Object value, Map<String, Object> fields);
+    }
+
+    /** What a format reads and writes beyond what a parser does: the text as given, and the three writes. */
+    private record Formatted(Both readString, Octets readStringOctets, Both tryReadString, Writes text, Writes fields,
+            Writes host) {
+    }
+
+    private static Formatted formatted(Case c) {
+        return switch (c.format()) {
+            case "date" -> {
+                DateFormat p = dateFormat(c).build();
+                yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e)),
+                        new Both(p::tryReadString, p::tryReadString),
+                        (sink, v, f) -> p.write(sink, (String) v),
+                        (sink, v, f) -> p.write(sink, field(f, "year"), field(f, "month"), field(f, "day")),
+                        (sink, v, f) -> p.write(sink, (LocalDate) v));
+            }
+            case "time" -> {
+                TimeFormat p = timeFormat(c).build();
+                yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e)),
+                        new Both(p::tryReadString, p::tryReadString),
+                        (sink, v, f) -> p.write(sink, (String) v),
+                        (sink, v, f) -> p.write(sink, field(f, "hour"), field(f, "minute"), field(f, "second"),
+                                field(f, "nanosecond"), field(f, "offset_minutes") * 60,
+                                (Boolean) f.get("unknown_offset")),
+                        (sink, v, f) -> p.write(sink, (OffsetTime) v, zeroOffset(f)));
+            }
+            case "date-time" -> {
+                DateTimeFormat p = dateTimeFormat(c).build();
+                yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e)),
+                        new Both(p::tryReadString, p::tryReadString),
+                        (sink, v, f) -> p.write(sink, (String) v),
+                        (sink, v, f) -> p.write(sink, field(f, "year"), field(f, "month"), field(f, "day"),
+                                field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
+                                field(f, "offset_minutes") * 60, (Boolean) f.get("unknown_offset")),
+                        (sink, v, f) -> p.write(sink, (OffsetDateTime) v, zeroOffset(f)));
+            }
+            case "duration" -> {
+                DurationFormat p = durationFormat(c).build();
+                yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e)),
+                        new Both(p::tryReadString, p::tryReadString),
+                        (sink, v, f) -> p.write(sink, (String) v),
+                        (sink, v, f) -> {
+                            Duration d = duration(f);
+                            p.write(sink, d.getSeconds(), d.getNano());
+                        },
+                        (sink, v, f) -> p.write(sink, (Duration) v));
+            }
+            case "period" -> {
+                PeriodFormat p = periodFormat(c).build();
+                yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e))),
+                        (t, f, e) -> raising(() -> p.readString(t, f, e)),
+                        new Both(p::tryReadString, p::tryReadString),
+                        (sink, v, f) -> p.write(sink, (String) v),
+                        (sink, v, f) -> p.write(sink, Math.toIntExact(HubSuite.longValue(f.get("months")))),
+                        (sink, v, f) -> p.write(sink, (Period) v));
+            }
+            default -> throw new IllegalStateException(c.format());
+        };
+    }
+
+    /**
+     * A read case through what a format has beyond a parser: {@code readString} answers the text as given, or refuses
+     * as the read does; a write of the text appends it as given, or refuses as the read does and appends nothing; and
+     * an accepted case's fields, and its value where it holds them, are written as {@code written}, under the case's
+     * {@code z_reading}.
+     */
+    private static void formatted(Case c, Formatted w, Object host, List<String> differences) {
+        boolean accepts = c.accepted() != null;
+        if (c.input() != null) {
+            String text = c.input();
+            String buffer = BEFORE + text + AFTER;
+            int from = BEFORE.length();
+            int to = from + text.length();
+            IntUnaryOperator utf16 = index -> Case.utf16(text, index);
+            asGiven("format.readString(text)", w.readString().whole(text), c, text, 0, utf16, differences);
+            asGiven("format.readString(text, from, to)", w.readString().ranged(new StringBuilder(buffer), from, to), c,
+                    text, from, utf16, differences);
+            quiet("format.tryReadString(text)", (Optional<?>) w.tryReadString().whole(text), text, accepts,
+                    differences);
+            quiet("format.tryReadString(text, from, to)", (Optional<?>) w.tryReadString().ranged(buffer, from, to),
+                    text, accepts, differences);
+            if (StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
+                stringOfOctets(w, c, text.getBytes(StandardCharsets.UTF_8), index -> Case.utf8(text, index),
+                        differences);
+            }
+            StringBuilder sink = new StringBuilder(BEFORE);
+            Object wrote = raising(() -> {
+                w.text().write(sink, text, null);
+                return sink.toString();
+            });
+            if (wrote instanceof Refusal refusal) {
+                refused("format.write(sink, text)", refusal, c, 0, utf16, differences);
+                if (!sink.toString().equals(BEFORE)) {
+                    differences.add("format.write(sink, text) refused and appended " + HubSuite.show(sink.toString()));
+                }
+            } else if (!accepts) {
+                differences.add("format.write(sink, text) wrote, expected " + HubSuite.expected(c.refused()));
+            } else if (!wrote.equals(BEFORE + text)) {
+                differences.add(HubSuite.differs("format.write(sink, text)", BEFORE + text, wrote));
+            }
+        } else {
+            stringOfOctets(w, c, c.octets(), index -> index, differences);
+        }
+        if (accepts) {
+            Map<String, Object> fields = fields(c.accepted());
+            appended("format.write(sink, fields)", c, (sink, v, f) -> w.fields().write(sink, null, fields),
+                    differences);
+            if (exact(fields)) {
+                appended("format.write(sink, value)", c, (sink, v, f) -> w.host().write(sink, host, fields),
+                        differences);
+            }
+        }
+    }
+
+    private static void stringOfOctets(Formatted w, Case c, byte[] octets, IntUnaryOperator unit,
+            List<String> differences) {
+        byte[] buffer = new byte[octets.length + BEFORE.length() + AFTER.length()];
+        System.arraycopy(octets, 0, buffer, BEFORE.length(), octets.length);
+        Arrays.fill(buffer, BEFORE.length() + octets.length, buffer.length, (byte) '0');
+        // An accepted text is ASCII, so each octet is its character.
+        String text = new String(octets, StandardCharsets.ISO_8859_1);
+        asGiven("format.readString(byte[], from, to)", w.readStringOctets().at(buffer, BEFORE.length(),
+                BEFORE.length() + octets.length), c, text, BEFORE.length(), unit, differences);
+    }
+
+    private static void asGiven(String name, Object answer, Case c, String text, int offset, IntUnaryOperator units,
+            List<String> differences) {
+        if (answer instanceof Refusal refusal) {
+            refused(name, refusal, c, offset, units, differences);
+        } else if (c.accepted() == null) {
+            differences.add(name + " accepted " + answer + ", expected " + HubSuite.expected(c.refused()));
+        } else if (!answer.equals(text)) {
+            differences.add(HubSuite.differs(name + " read", text, answer));
+        }
+    }
+
+    /**
+     * A write that the case's {@code written} states, after what the sink held. A format's write refuses where its
+     * read would refuse the text written, so that a span whose {@code written} is outside the case's lengths is
+     * refused for the length it breaks: a read of a longer spelling, {@code PT0000000005S} or {@code P1D}, is no text
+     * the format writes.
+     */
+    private static void appended(String name, Case c, Writes write, List<String> differences) {
+        StringBuilder sink = new StringBuilder(BEFORE);
+        String reason = null;
+        String length = null;
+        try {
+            write.write(sink, null, null);
+        } catch (DateTimeTextException e) {
+            reason = e.reason().name();
+        } catch (SpanTextException e) {
+            reason = e.reason().name();
+        } catch (DurationConstraintException e) {
+            length = e.constraint().name();
+        } catch (PeriodConstraintException e) {
+            length = e.constraint().name();
+        }
+        String broken = lengthBroken(c, c.written());
+        if (length != null || broken != null) {
+            if (!String.valueOf(length).equals(broken)) {
+                differences.add(name + " refused for the length " + length + ", where the text written breaks "
+                        + broken);
+            }
+            if (length != null && !sink.toString().equals(BEFORE)) {
+                differences.add(name + " refused and appended " + HubSuite.show(sink.toString()));
+            }
+        } else if (reason != null) {
+            if (c.refused() == null || !reason.equals(c.refused().reason())) {
+                differences.add(name + " refused " + reason + ", expected " + (c.written() != null
+                        ? HubSuite.show(c.written()) : HubSuite.expected(c.refused())));
+            }
+            if (!sink.toString().equals(BEFORE)) {
+                differences.add(name + " refused and appended " + HubSuite.show(sink.toString()));
+            }
+        } else if (c.written() == null) {
+            differences.add(name + " wrote " + HubSuite.show(sink.toString()) + ", expected "
+                    + HubSuite.expected(c.refused()));
+        } else if (!sink.toString().equals(BEFORE + c.written())) {
+            differences.add(HubSuite.differs(name, BEFORE + c.written(), sink.toString()));
+        }
+    }
+
+    /** The length a span's text breaks, of the case's {@code min_length} and {@code max_length}, or null. */
+    private static String lengthBroken(Case c, String text) {
+        if (text == null || !(c.format().equals("duration") || c.format().equals("period"))) {
+            return null;
+        }
+        int length = text.codePointCount(0, text.length());
+        Object min = c.option("min_length");
+        Object max = c.option("max_length");
+        if (min != null && length < HubSuite.integer(min)) {
+            return "MIN_LENGTH";
+        }
+        return length > (max != null ? HubSuite.integer(max) : 64) ? "MAX_LENGTH" : null;
+    }
+
+    /**
+     * A case of a {@code value} through a format of its {@code z_reading}: the host value written, given the value's
+     * {@code unknown_offset} as the caller's word, under that reading and not {@code rfc9557} alone; and the fields
+     * written, where they fit the fields a value function is handed.
+     */
+    private static void formattedValue(Case c, Map<String, Object> f, List<String> differences) {
+        Formatted w = formatted(c);
+        Object value = switch (c.format()) {
+            case "date" -> date(f);
+            case "time" -> OffsetTime.of(clock(f), offset(f));
+            case "date-time" -> OffsetDateTime.of(date(f), clock(f), offset(f));
+            case "duration" -> duration(f);
+            case "period" -> {
+                long months = HubSuite.longValue(f.get("months"));
+                yield Period.of(Math.toIntExact(months / 12), (int) (months % 12), 0);
+            }
+            default -> throw new IllegalStateException(c.format());
+        };
+        appended("format.write(sink, value)", c, (sink, v, g) -> w.host().write(sink, value, f), differences);
+        boolean fits = !c.format().equals("period") || HubSuite.longValue(f.get("months")) == (int) HubSuite.longValue(
+                f.get("months"));
+        if (fits) {
+            appended("format.write(sink, fields)", c, (sink, v, g) -> w.fields().write(sink, null, f), differences);
+        }
+    }
+
+    private static AnsweredRefusal answered(Refusal refusal) {
+        return new AnsweredRefusal(refusal);
+    }
+
+    private static final DateFormat.ReadRefusal DATE_ANSWER = new DateFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
+                int index) {
+            return answered(HubVectorsTest.syntax(reason, index));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
+                DateConstraintException.Constraint constraint, int year, int month, int day) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+    };
+    private static final TimeFormat.ReadRefusal TIME_ANSWER = new TimeFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
+                int index) {
+            return answered(HubVectorsTest.syntax(reason, index));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
+                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
+                int offsetSeconds, boolean unknownOffset) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
+                int bound, int index) {
+            return answered(HubVectorsTest.limit(limit, bound, index));
+        }
+    };
+    private static final DateTimeFormat.ReadRefusal DATE_TIME_ANSWER = new DateTimeFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
+                int index) {
+            return answered(HubVectorsTest.syntax(reason, index));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
+                int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
+                int bound, int index) {
+            return answered(HubVectorsTest.limit(limit, bound, index));
+        }
+    };
+    private static final DurationFormat.ReadRefusal DURATION_ANSWER = new DurationFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
+                int index) {
+            return answered(HubVectorsTest.syntax(reason, index));
+        }
+
+        @Override
+        public RuntimeException length(CharSequence text, int from, int to,
+                DurationConstraintException.Constraint constraint, int bound) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long seconds, int nano) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
+            return answered(HubVectorsTest.limit(limit, bound, index));
+        }
+    };
+    private static final PeriodFormat.ReadRefusal PERIOD_ANSWER = new PeriodFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
+                int index) {
+            return answered(HubVectorsTest.syntax(reason, index));
+        }
+
+        @Override
+        public RuntimeException length(CharSequence text, int from, int to,
+                PeriodConstraintException.Constraint constraint, int bound) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, int months) {
+            return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
+            return answered(HubVectorsTest.limit(limit, bound, index));
+        }
+    };
+
     private static Reads facade(String format) {
         return switch (format) {
             case "date" -> new Reads("Dates", null, null, null,
@@ -527,6 +1007,8 @@ class HubVectorsTest {
     private static Object raising(Supplier<?> read) {
         try {
             return read.get();
+        } catch (AnsweredRefusal e) {
+            return e.refusal();
         } catch (DateTimeSyntaxException e) {
             return new Refusal(e.reason().name(), e.index(), null, false);
         } catch (SpanSyntaxException e) {
@@ -821,6 +1303,7 @@ class HubVectorsTest {
         Map<String, Object> f = fields(c.value());
         ZReading zReading = zReading(c);
         List<String> differences = new ArrayList<>();
+        formattedValue(c, f, differences);
         if (c.written() != null && (c.format().equals("time") || c.format().equals("date-time"))) {
             String writes = writeText(c.format(), f, zReading);
             if (!writes.equals(c.written())) {

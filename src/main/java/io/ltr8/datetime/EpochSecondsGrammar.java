@@ -120,11 +120,17 @@ final class EpochSecondsGrammar {
         return end;
     }
 
-    private static int length(long seconds) {
+    /** The length of {@link #text} of {@code seconds}, its sign among it. */
+    static int length(long seconds) {
         int length = seconds < 0 ? 2 : 1;
         for (long rest = seconds < 0 ? seconds : -seconds; rest <= -10; rest /= 10) {
             length++;
         }
         return length;
+    }
+
+    /** Appends {@link #text} of {@code seconds}, as {@link StringBuilder#append(long)} writes it. */
+    static void append(StringBuilder sink, long seconds) {
+        sink.append(seconds);
     }
 }

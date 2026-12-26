@@ -91,7 +91,7 @@ final class SpanText {
         return seconds >= 0 || nano == 0 ? nano : NANOS_PER_SECOND - nano;
     }
 
-    private static int durationLength(long seconds, int nano) {
+    static int durationLength(long seconds, int nano) {
         if (seconds == 0 && nano == 0) {
             return 4;
         }
@@ -144,7 +144,7 @@ final class SpanText {
         return at;
     }
 
-    private static int periodLength(int months) {
+    static int periodLength(int months) {
         if (months == 0) {
             return 3;
         }
@@ -175,6 +175,69 @@ final class SpanText {
             at = component(text, at, rest, 'M');
         }
         return at;
+    }
+
+    /**
+     * Appends the duration's text to {@code sink}, as {@link #writeDuration} writes it into octets: a format's write,
+     * which has judged the fields and the options before a character is appended.
+     */
+    static void appendDuration(StringBuilder sink, long seconds, int nano) {
+        if (seconds < 0) {
+            sink.append('-');
+        }
+        sink.append('P').append('T');
+        if (seconds == 0 && nano == 0) {
+            sink.append('0').append('S');
+            return;
+        }
+        long whole = magnitudeSeconds(seconds, nano);
+        int hours = (int) (whole / SECONDS_PER_HOUR);
+        int rest = (int) (whole % SECONDS_PER_HOUR);
+        int minutes = rest / 60;
+        int second = rest % 60;
+        int fractionNano = magnitudeNano(seconds, nano);
+        if (hours != 0) {
+            sink.append(hours).append('H');
+        }
+        if (minutes != 0) {
+            sink.append(minutes).append('M');
+        }
+        int fraction = DateTimeText.fractionDigits(fractionNano);
+        if (second != 0 || fraction != 0) {
+            sink.append(second);
+            if (fraction != 0) {
+                sink.append('.');
+                DateTimeText.appendFraction(sink, fractionNano, fraction);
+            }
+            sink.append('S');
+        }
+    }
+
+    /** Appends the period's text to {@code sink}, as {@link #writePeriod} writes it into octets. */
+    static void appendPeriod(StringBuilder sink, int months) {
+        if (months == 0) {
+            sink.append('P').append('0').append('M');
+            return;
+        }
+        if (months < 0) {
+            sink.append('-');
+        }
+        sink.append('P');
+        long magnitude = Math.abs((long) months);
+        int years = (int) (magnitude / MONTHS_PER_YEAR);
+        int rest = (int) (magnitude % MONTHS_PER_YEAR);
+        if (years != 0) {
+            sink.append(years).append('Y');
+        }
+        if (rest != 0) {
+            sink.append(rest).append('M');
+        }
+    }
+
+    /** Whether the fields are as {@link Duration} holds them within the magnitude a read gives. */
+    static boolean withinMagnitude(long seconds, int nano) {
+        return !(seconds < LEAST_SECONDS || seconds == LEAST_SECONDS && nano < LEAST_NANO || seconds > MOST_SECONDS
+                || seconds == MOST_SECONDS && nano > MOST_NANO);
     }
 
     /** {@code value} and its designator from {@code at}; the index after them. */

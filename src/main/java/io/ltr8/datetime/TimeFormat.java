@@ -1,0 +1,609 @@
+package io.ltr8.datetime;
+
+import io.ltr8.datetime.DateTimeLimitException.Limit;
+import io.ltr8.datetime.DateTimeSyntaxException.Reason;
+import io.ltr8.datetime.TimeConstraintException.Constraint;
+import java.time.OffsetTime;
+import java.util.Comparator;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+
+/**
+ * Reads RFC 3339's {@code full-time} and writes it, under one set of options: from {@link #builder()}. Immutable, and
+ * as safe to share between threads as the refusals it is built with; safe where it is given none.
+ *
+ * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
+ * ASCII or UTF-8. It reads the form as {@link Times#parse} does, then judges the time against {@code fractionDigits},
+ * then its lower bound, {@code min} or {@code exclusiveMin}, then its upper, {@code max} or {@code exclusiveMax}.
+ * <b>The bounds compare the time of day in UTC</b>, on {@code [00:00:00, 24:00:00)}: the offset is a spelling, so
+ * {@code 10:00:00+01:00} and {@code 09:00:00Z} are one time, and {@code 23:30:00-02:00} is {@code 01:30:00Z}, which is
+ * before {@code 02:00:00Z}. Each read is named for what it answers: {@link #readOffsetTime}, {@link #readString}, the
+ * text as given, and {@link #readValue(CharSequence, TimeValue)}, what the caller's value function makes of the fields,
+ * given at the read, {@code unknownOffset} among them under the format's {@link ZReading}. A refused read throws what
+ * the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in place of refusing, and
+ * {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
+ *
+ * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value: the
+ * seconds always, a fraction in the fewest digits that state it and none for a whole second, and the offset, an offset
+ * of zero spelt under the format's {@link ZReading}. It refuses where that read would refuse the text, and a value the
+ * form has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a
+ * {@code String} appends it as given, where a read of it would succeed.
+ *
+ * <p>Text must not change during a call, and nothing retains it after the call returns.
+ */
+public final class TimeFormat {
+
+    /** The format of every time: no option set, {@link ZReading#RFC_9557}, and the library's refusals. */
+    public static final TimeFormat ANY = builder().build();
+
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+    private static final long NANOS_PER_DAY = 86_400L * NANOS_PER_SECOND;
+    private static final int MOST_OFFSET_SECONDS = 23 * 3600 + 59 * 60;
+
+    private static final TimeValue<OffsetTime> OFFSET_TIME = Times::of;
+    private static final TimeValue<Boolean> ADMITTED = (hour, minute, second, nano, offsetSeconds, unknownOffset) ->
+            Boolean.TRUE;
+    /** What a quiet read answers for a refusal: no value function answers it. */
+    private static final Object REFUSED = new Object();
+    private static final int READ = 0;
+    private static final int QUIET = 1;
+    private static final int WRITE = 2;
+
+    /** Each null where unset. */
+    private final OffsetTime min;
+    private final OffsetTime exclusiveMin;
+    private final OffsetTime max;
+    private final OffsetTime exclusiveMax;
+    private final Integer fractionDigits;
+    private final int fractionStep;
+    private final ZReading zReading;
+    /** Each bound as {@link #utcNanoOfDay} orders it, so that a time read is judged on its fields. */
+    private final long minUtc;
+    private final long exclusiveMinUtc;
+    private final long maxUtc;
+    private final long exclusiveMaxUtc;
+    private final ReadRefusal readRefusal;
+    private final WriteRefusal writeRefusal;
+
+    private TimeFormat(Builder builder, int fractionStep) {
+        this.min = builder.min;
+        this.exclusiveMin = builder.exclusiveMin;
+        this.max = builder.max;
+        this.exclusiveMax = builder.exclusiveMax;
+        this.fractionDigits = builder.fractionDigits;
+        this.fractionStep = fractionStep;
+        this.zReading = builder.zReading;
+        this.minUtc = min == null ? Long.MIN_VALUE : utcNanoOfDay(min);
+        this.exclusiveMinUtc = exclusiveMin == null ? Long.MIN_VALUE : utcNanoOfDay(exclusiveMin);
+        this.maxUtc = max == null ? Long.MAX_VALUE : utcNanoOfDay(max);
+        this.exclusiveMaxUtc = exclusiveMax == null ? Long.MAX_VALUE : utcNanoOfDay(exclusiveMax);
+        this.readRefusal = builder.readRefusal;
+        this.writeRefusal = builder.writeRefusal;
+    }
+
+    /** A builder of RFC 3339's {@code full-time}, no option set, {@link ZReading#RFC_9557}, and the library's refusals. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** As {@link #readOffsetTime(CharSequence, int, int)}, of the whole of {@code text}. */
+    public OffsetTime readOffsetTime(CharSequence text) {
+        return readOffsetTime(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The time {@code [from, to)} of {@code text} names, if the options admit it, with the offset it is written in
+     * where {@link java.time.ZoneOffset} holds it, and otherwise the same time of day at UTC.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, by default a
+     *         {@link DateTimeSyntaxException}, a {@link TimeConstraintException} or a {@link DateTimeLimitException},
+     *         where the text is refused
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public OffsetTime readOffsetTime(CharSequence text, int from, int to) {
+        return (OffsetTime) judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, READ);
+    }
+
+    /**
+     * As {@link #readOffsetTime(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}, as ASCII or
+     * UTF-8, read in place. The refusal is handed them as a {@link CharSequence} whose every character is the octet of
+     * its value, and its index counts octets.
+     */
+    public OffsetTime readOffsetTime(byte[] text, int from, int to) {
+        return (OffsetTime) judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, READ);
+    }
+
+    /** As {@link #readValue(CharSequence, int, int, TimeValue)}, of the whole of {@code text}. */
+    public <T> T readValue(CharSequence text, TimeValue<T> value) {
+        return readValue(text, 0, Formats.length(text), value);
+    }
+
+    /**
+     * What {@code value} makes of the fields of the time {@code [from, to)} of {@code text} names, if the options
+     * admit it. The options are judged before {@code value} is called, so a refused time is never made; what it
+     * returns or throws is the read's, null included.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} or {@code value} is null
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(CharSequence text, int from, int to, TimeValue<T> value) {
+        return (T) judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value, "value"), READ);
+    }
+
+    /** As {@link #readValue(CharSequence, int, int, TimeValue)}, of the octets {@code [from, to)} of {@code text}. */
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(byte[] text, int from, int to, TimeValue<T> value) {
+        return (T) judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value, "value"), READ);
+    }
+
+    /** As {@link #readString(CharSequence, int, int)}, of the whole of {@code text}. */
+    public String readString(CharSequence text) {
+        return readString(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The text {@code [from, to)} of {@code text}, as given, if {@link #readOffsetTime(CharSequence, int, int)} would
+     * read it: judged by every option, and refused as that read refuses it.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public String readString(CharSequence text, int from, int to) {
+        judged(Formats.checked(text, from, to), from, to, ADMITTED, READ);
+        return Formats.string(text, from, to);
+    }
+
+    /** As {@link #readString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public String readString(byte[] text, int from, int to) {
+        judged(Formats.checked(text, from, to), from, to, ADMITTED, READ);
+        return Formats.string(text, from, to);
+    }
+
+    /** As {@link #tryReadOffsetTime(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Optional<OffsetTime> tryReadOffsetTime(CharSequence text) {
+        return tryReadOffsetTime(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The time {@link #readOffsetTime(CharSequence, int, int)} would answer, or empty where it would refuse the text.
+     * The refusal is not called.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<OffsetTime> tryReadOffsetTime(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadValue(CharSequence, int, int, TimeValue)}, of the whole of {@code text}. */
+    public <T> Optional<T> tryReadValue(CharSequence text, TimeValue<T> value) {
+        return tryReadValue(text, 0, Formats.length(text), value);
+    }
+
+    /**
+     * What {@link #readValue(CharSequence, int, int, TimeValue)} would answer, or empty where it would refuse the text; a
+     * value function's null is empty too. The refusal is not called.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} or {@code value} is null
+     */
+    public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, TimeValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Optional<String> tryReadString(CharSequence text) {
+        return tryReadString(text, 0, Formats.length(text));
+    }
+
+    /**
+     * What {@link #readString(CharSequence, int, int)} would answer, or empty where it would refuse the text. The
+     * refusal is not called.
+     */
+    public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #isValid(CharSequence, int, int)}, of the whole of {@code text}. */
+    public boolean isValid(CharSequence text) {
+        return isValid(text, 0, Formats.length(text));
+    }
+
+    /**
+     * Whether a read of {@code [from, to)} of {@code text} would answer a time: no refusal is called, and no exception
+     * made.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public boolean isValid(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
+    }
+
+    /** As {@link #isValid(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public boolean isValid(byte[] text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
+    }
+
+    /** The first option {@code time} breaks, or empty where every one admits it. */
+    public Optional<Constraint> violation(OffsetTime time) {
+        Objects.requireNonNull(time, "time");
+        return Optional.ofNullable(judge(time.getNano(), utcNanoOfDay(time)));
+    }
+
+    public Optional<OffsetTime> min() {
+        return Optional.ofNullable(min);
+    }
+
+    public Optional<OffsetTime> exclusiveMin() {
+        return Optional.ofNullable(exclusiveMin);
+    }
+
+    public Optional<OffsetTime> max() {
+        return Optional.ofNullable(max);
+    }
+
+    public Optional<OffsetTime> exclusiveMax() {
+        return Optional.ofNullable(exclusiveMax);
+    }
+
+    public OptionalInt fractionDigits() {
+        return fractionDigits == null ? OptionalInt.empty() : OptionalInt.of(fractionDigits);
+    }
+
+    /** What {@code Z} says of a time read, and how a zero offset is written: {@link ZReading#RFC_9557} unless given. */
+    public ZReading zReading() {
+        return zReading;
+    }
+
+    /**
+     * Appends {@code time} to {@code sink}, which {@link #readOffsetTime} reads back to an equal time. An offset of
+     * zero is the unknown offset where {@code zeroOffset} is {@link ZeroOffset#UNKNOWN}, and a known 0 where it is
+     * {@link ZeroOffset#KNOWN}, since the value cannot say which; each is spelt as the format's {@link ZReading}
+     * spells it: under {@link ZReading#RFC_9557} the unknown offset {@code Z} and a known 0 {@code +00:00}, under
+     * {@link ZReading#RFC_3339} {@code -00:00} and {@code Z}. Any other offset is written {@code +HH:MM} or
+     * {@code -HH:MM}, whichever is given.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
+     *         {@link DateTimeTextException} for an offset with seconds, which the form cannot spell, or a
+     *         {@link TimeConstraintException} for a time the options refuse
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, OffsetTime time, ZeroOffset zeroOffset) {
+        Objects.requireNonNull(sink, "sink");
+        Objects.requireNonNull(time, "time");
+        Objects.requireNonNull(zeroOffset, "zeroOffset");
+        int offset = time.getOffset().getTotalSeconds();
+        write(sink, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset,
+                offset == 0 && zeroOffset == ZeroOffset.UNKNOWN, false);
+    }
+
+    /**
+     * Appends the time the fields state, the fields a {@link TimeValue} is handed, which
+     * {@link #readValue(CharSequence, TimeValue)} reads back to the same fields: the unknown offset, {@code unknownOffset}
+     * set, and a known 0 spelt as the format's {@link ZReading} spells them.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
+     *         {@link DateTimeTextException} for {@code offsetSeconds} that is not a whole number of minutes, or a
+     *         {@link TimeConstraintException} for a time the options refuse
+     * @throws IllegalArgumentException if a field is outside the range a read hands a value function, or
+     *         {@code unknownOffset} is set with an offset other than 0
+     * @throws NullPointerException if {@code sink} is null
+     */
+    public void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset) {
+        Objects.requireNonNull(sink, "sink");
+        write(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, true);
+    }
+
+    /**
+     * Appends {@code text} to {@code sink} as given, where {@link #readString} reads it.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers where the read would refuse the text,
+     *         with the reason and the index, the constraint, or the limit the read gives
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, String text) {
+        Objects.requireNonNull(sink, "sink");
+        judged(Objects.requireNonNull(text, "text"), 0, text.length(), ADMITTED, WRITE);
+        sink.append(text);
+    }
+
+    /** {@code fields} where they are a caller's, which no {@code OffsetTime} has checked. */
+    private void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset, boolean fields) {
+        if (fields) {
+            checkTime(hour, minute, second, nano, offsetSeconds);
+        }
+        if (offsetSeconds % 60 != 0) {
+            throw writeRefusal.unwritable(DateTimeTextException.Reason.OFFSET_SECONDS);
+        }
+        if (unknownOffset && offsetSeconds != 0) {
+            throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
+                    + ", where the unknown offset is 0");
+        }
+        Constraint broken = judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
+        if (broken != null) {
+            throw writeRefusal.constraint(this, broken);
+        }
+        DateTimeText.appendTime(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
+    }
+
+    /** The fields of a time a read gives, and no other, but an offset's seconds, which the form cannot spell. */
+    static void checkTime(int hour, int minute, int second, int nano, int offsetSeconds) {
+        DateTimeText.checkField("hour", hour, 0, 23);
+        DateTimeText.checkField("minute", minute, 0, 59);
+        DateTimeText.checkField("second", second, 0, 59);
+        DateTimeText.checkField("nano", nano, 0, NANOS_PER_SECOND - 1);
+        DateTimeText.checkField("offsetSeconds", offsetSeconds, -MOST_OFFSET_SECONDS, MOST_OFFSET_SECONDS);
+    }
+
+    /**
+     * The one scan and the one judgement behind every read and the write of a text: a read throws what the read
+     * refusal answers, a write what the write refusal answers, and a quiet read answers {@link #REFUSED}, so that it
+     * makes no exception.
+     */
+    private Object judged(Object text, int from, int to, TimeValue<?> value, int mode) {
+        long scanned = DateTimeGrammar.time(text, from, to);
+        if (scanned < 0) {
+            if (mode == QUIET) {
+                return REFUSED;
+            }
+            throw refused(text, from, to, scanned, mode);
+        }
+        int offset = (int) scanned;
+        int hour = DateTimeGrammar.number(text, from, 2);
+        int minute = DateTimeGrammar.number(text, from + 3, 2);
+        int second = DateTimeGrammar.number(text, from + 6, 2);
+        int nano = DateTimeGrammar.nano(text, from, offset);
+        int offsetSeconds = DateTimeGrammar.offsetSeconds(text, offset);
+        boolean unknownOffset = DateTimeGrammar.unknownOffset(text, offset, offsetSeconds, zReading);
+        Constraint broken = judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
+        if (broken == null) {
+            return value.of(hour, minute, second, nano, offsetSeconds, unknownOffset);
+        }
+        if (mode == QUIET) {
+            return REFUSED;
+        }
+        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, hour, minute,
+                second, nano, offsetSeconds, unknownOffset) : writeRefusal.constraint(this, broken);
+    }
+
+    /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
+    private RuntimeException refused(Object text, int from, int to, long scanned, int mode) {
+        int index = DateTimeGrammar.index(scanned);
+        if (DateTimeGrammar.isLimit(scanned)) {
+            Limit limit = DateTimeGrammar.limit(scanned);
+            int bound = DateTimeGrammar.bound(limit);
+            return mode == READ ? readRefusal.limit(Input.sequence(text), from, to, limit, bound, index)
+                    : writeRefusal.limit((CharSequence) text, limit, bound, index);
+        }
+        Reason reason = DateTimeGrammar.reason(scanned);
+        return mode == READ ? readRefusal.syntax(Input.sequence(text), from, to, reason, index)
+                : writeRefusal.syntax((CharSequence) text, reason, index);
+    }
+
+    private Constraint judge(int nano, long utc) {
+        if (nano % fractionStep != 0) {
+            return Constraint.FRACTION_DIGITS;
+        }
+        if (utc < minUtc) {
+            return Constraint.MIN;
+        }
+        if (utc <= exclusiveMinUtc) {
+            return Constraint.EXCLUSIVE_MIN;
+        }
+        if (utc > maxUtc) {
+            return Constraint.MAX;
+        }
+        return utc >= exclusiveMaxUtc ? Constraint.EXCLUSIVE_MAX : null;
+    }
+
+    int digits() {
+        return fractionDigits;
+    }
+
+    OffsetTime bound(Constraint constraint) {
+        return switch (constraint) {
+            case MIN -> min;
+            case EXCLUSIVE_MIN -> exclusiveMin;
+            case MAX -> max;
+            case EXCLUSIVE_MAX -> exclusiveMax;
+            case FRACTION_DIGITS -> throw new IllegalArgumentException(constraint + " has no bound");
+        };
+    }
+
+    private static long utcNanoOfDay(OffsetTime time) {
+        return utcNanoOfDay(time.getHour(), time.getMinute(), time.getSecond(), time.getNano(),
+                time.getOffset().getTotalSeconds());
+    }
+
+    /** The order the bounds compare in: the time of day in UTC, in nanoseconds from midnight. */
+    private static long utcNanoOfDay(int hour, int minute, int second, int nano, int offsetSeconds) {
+        long local = (hour * 3600L + minute * 60L + second) * NANOS_PER_SECOND + nano;
+        return Math.floorMod(local - offsetSeconds * NANOS_PER_SECOND, NANOS_PER_DAY);
+    }
+
+    /**
+     * What a read of a {@link TimeFormat} throws in place of a time it refuses: the format is built with one, and
+     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what the
+     * read was, the sequence and the range, and why it refused, and answers the exception to throw, which must not be
+     * null. It is called only where a read refuses, and never by a {@code tryRead} or {@link #isValid}. The sequence
+     * must not be retained past the call. No method has a default, so that a refusal answers each kind itself.
+     */
+    public interface ReadRefusal {
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, which is not a {@code full-time}. {@link #detail}
+         * words it.
+         *
+         * @param reason what was wrong, as {@link DateTimeSyntaxException#reason()} says it
+         * @param index where, as {@link DateTimeSyntaxException#index()} says it: into {@code text}, not the range
+         */
+        RuntimeException syntax(CharSequence text, int from, int to, Reason reason, int index);
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, the time the fields state, as {@link TimeValue#of}
+         * is handed them, which breaks {@code constraint} of {@code format}, the first option in judging order it
+         * breaks.
+         */
+        RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format, Constraint constraint,
+                int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, of the form and past {@code limit}, which no option
+         * moves: a fraction of more than nine digits.
+         *
+         * @param bound the figure passed, as {@link DateTimeLimitException#bound()} says it
+         * @param index where, as {@link DateTimeLimitException#index()} says it: into {@code text}, not the range
+         */
+        RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
+
+        /**
+         * The refusal a format reads with where it is given none: a {@link DateTimeSyntaxException}, a
+         * {@link TimeConstraintException} or a {@link DateTimeLimitException}, with what its method is given and
+         * nothing of the text.
+         */
+        static ReadRefusal throwing() {
+            return ThrowingRefusals.TIME_READ;
+        }
+
+        /**
+         * What is wrong with {@code [from, to)} of {@code text}, refused for {@code reason} at {@code index}, as
+         * {@link DateTimeSyntaxException#detail()} words it.
+         */
+        static String detail(CharSequence text, int from, int to, Reason reason, int index) {
+            return DateTimeGrammar.detail(DateTimeGrammar::time, text, from, to, reason, index);
+        }
+    }
+
+    /**
+     * What a write of a {@link TimeFormat} throws in place of a value it refuses: the format is built with one, and
+     * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
+     * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
+     * where a write refuses, and the sink is then as it was. No method has a default.
+     */
+    public interface WriteRefusal {
+
+        /**
+         * The exception for {@code text}, a {@code String} written, which the format's read refuses for
+         * {@code reason} at {@code index}, an index into {@code text}.
+         */
+        RuntimeException syntax(CharSequence text, Reason reason, int index);
+
+        /** The exception for a value, or a text, that breaks {@code constraint} of {@code format}. */
+        RuntimeException constraint(TimeFormat format, Constraint constraint);
+
+        /** The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. */
+        RuntimeException limit(CharSequence text, Limit limit, int bound, int index);
+
+        /** The exception for a value the form has no text for: {@code reason} says which part it cannot spell. */
+        RuntimeException unwritable(DateTimeTextException.Reason reason);
+
+        /**
+         * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a
+         * {@link TimeConstraintException}, a {@link DateTimeLimitException} or a {@link DateTimeTextException},
+         * holding nothing of the value.
+         */
+        static WriteRefusal throwing() {
+            return ThrowingRefusals.TIME_WRITE;
+        }
+    }
+
+    /**
+     * The options of a {@link TimeFormat} and its refusals, each unset or the library's until given; an option given
+     * twice is the second.
+     */
+    public static final class Builder {
+
+        private OffsetTime min;
+        private OffsetTime exclusiveMin;
+        private OffsetTime max;
+        private OffsetTime exclusiveMax;
+        private Integer fractionDigits;
+        private ZReading zReading = ZReading.RFC_9557;
+        private ReadRefusal readRefusal = ReadRefusal.throwing();
+        private WriteRefusal writeRefusal = WriteRefusal.throwing();
+
+        private Builder() {
+        }
+
+        /** The earliest time of day in UTC admitted. */
+        public Builder min(OffsetTime min) {
+            this.min = Objects.requireNonNull(min, "min");
+            return this;
+        }
+
+        /** The time of day in UTC every time admitted is after. */
+        public Builder exclusiveMin(OffsetTime exclusiveMin) {
+            this.exclusiveMin = Objects.requireNonNull(exclusiveMin, "exclusiveMin");
+            return this;
+        }
+
+        /** The latest time of day in UTC admitted. */
+        public Builder max(OffsetTime max) {
+            this.max = Objects.requireNonNull(max, "max");
+            return this;
+        }
+
+        /** The time of day in UTC every time admitted is before. */
+        public Builder exclusiveMax(OffsetTime exclusiveMax) {
+            this.exclusiveMax = Objects.requireNonNull(exclusiveMax, "exclusiveMax");
+            return this;
+        }
+
+        /**
+         * Admits only a time that is a whole number of 10<sup>-N</sup> seconds, {@code N} at most 9. It constrains
+         * the value and not a spelling: {@code 12:00:00.500} is admitted under 1, being the half-second.
+         */
+        public Builder fractionDigits(int fractionDigits) {
+            this.fractionDigits = fractionDigits;
+            return this;
+        }
+
+        /**
+         * What {@code Z} says of a time read, {@link ZReading#RFC_9557} until given: whether its offset is known, which
+         * a value function is told as {@code unknownOffset}; and how a write spells an offset of zero. It is no
+         * constraint, and admits every time.
+         *
+         * @throws NullPointerException if {@code zReading} is null
+         */
+        public Builder zReading(ZReading zReading) {
+            this.zReading = Objects.requireNonNull(zReading, "zReading");
+            return this;
+        }
+
+        /** What a read throws in place of a time it refuses: {@link ReadRefusal#throwing()} until given. */
+        public Builder readRefusal(ReadRefusal refusal) {
+            readRefusal = Objects.requireNonNull(refusal, "refusal");
+            return this;
+        }
+
+        /** What a write throws in place of a value it refuses: {@link WriteRefusal#throwing()} until given. */
+        public Builder writeRefusal(WriteRefusal refusal) {
+            writeRefusal = Objects.requireNonNull(refusal, "refusal");
+            return this;
+        }
+
+        /**
+         * The format of these options and refusals.
+         *
+         * @throws IllegalArgumentException naming the options, where {@code min} and {@code exclusiveMin} are both
+         *         set, or {@code max} and {@code exclusiveMax}, or the bounds admit no time of day: the lower after
+         *         the upper, or the two one time of day and either exclusive; or where {@code fractionDigits} is
+         *         outside 0 to 9
+         */
+        public TimeFormat build() {
+            Options.checkBounds(min, exclusiveMin, max, exclusiveMax, Comparator.comparingLong(
+                    TimeFormat::utcNanoOfDay));
+            return new TimeFormat(this, fractionDigits == null ? 1 : Options.fractionStep(fractionDigits));
+        }
+    }
+}

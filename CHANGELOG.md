@@ -5,6 +5,13 @@ port; its patch is this port's own.
 
 ## Unreleased
 
+- **Formats, which read and write** (an experiment for ltr8-io/ltr8-io-standards#99). `DateFormat`, `TimeFormat`,
+  `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a type's text and write it
+  under one set of options. Each is made by a builder of the parser's options and two refusals, `readRefusal` and
+  `writeRefusal`, each answering the exception to throw. Each reads by `read` and the type's name (`readLocalDate`,
+  `readLong`), `readString`, the text as given, and `readValue`, through a value function given at the read; each read
+  has its `tryRead…` and `isValid` beside it. Each writes to a `StringBuilder` the value, its parts and a `String`,
+  appending what the same format reads back and refusing where it would refuse.
 - **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsParser.Builder.maxDigits(int)`, unset
   unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the
   sign not, as RFC 9651 counts an Integer's. A digit past it is refused for `DateTimeSyntaxException.Reason.DIGIT` at

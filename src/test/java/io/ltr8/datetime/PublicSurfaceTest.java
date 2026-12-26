@@ -83,7 +83,13 @@ class PublicSurfaceTest {
                 "EpochSecondsParser", "EpochSecondsParser$Builder", "EpochSecondsConstraintException",
                 "EpochSecondsConstraintException$Constraint", "EpochSecondsValue", "EpochSecondsRefusal",
                 "EpochSecondsRefusal$SyntaxFunction", "EpochSecondsRefusal$LengthFunction",
-                "EpochSecondsRefusal$ConstraintFunction")), exported);
+                "EpochSecondsRefusal$ConstraintFunction", "DateFormat", "DateFormat$Builder", "DateFormat$ReadRefusal",
+                "DateFormat$WriteRefusal", "TimeFormat", "TimeFormat$Builder", "TimeFormat$ReadRefusal",
+                "TimeFormat$WriteRefusal", "DateTimeFormat", "DateTimeFormat$Builder", "DateTimeFormat$ReadRefusal",
+                "DateTimeFormat$WriteRefusal", "DurationFormat", "DurationFormat$Builder", "DurationFormat$ReadRefusal",
+                "DurationFormat$WriteRefusal", "PeriodFormat", "PeriodFormat$Builder", "PeriodFormat$ReadRefusal",
+                "PeriodFormat$WriteRefusal", "EpochSecondsFormat", "EpochSecondsFormat$Builder",
+                "EpochSecondsFormat$ReadRefusal", "EpochSecondsFormat$WriteRefusal")), exported);
     }
 
     @Test
@@ -461,7 +467,7 @@ class PublicSurfaceTest {
         }
     }
 
-    private static Set<String> publicMembers(Class<?> type) {
+    static Set<String> publicMembers(Class<?> type) {
         Set<String> members = new TreeSet<>();
         for (Method method : type.getDeclaredMethods()) {
             if (Modifier.isPublic(method.getModifiers()) && !method.isSynthetic() && !method.isBridge()
