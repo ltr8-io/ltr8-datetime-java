@@ -375,7 +375,8 @@ library's, and a kind a caller does not answer itself is passed on to it.
 A read answers through the two, whole, over a range or over a range of a `byte[]`, whose octets the refusal is handed
 as a `CharSequence`, a character an octet, so that an index into it is an index into the array. `tryReadValue` makes
 its value with the value function and answers a refusal empty itself, never calling the refusal; `isValid` and
-`violation` call neither. A value function that returns null makes `readValue` return null and `tryReadValue` empty.
+`violation` call neither. A value function that returns null is a `NullPointerException`, "the value function returned
+null", from `readValue` and `tryReadValue` alike: no read answers null, and a try read's empty is a refusal alone.
 The fields are written back by the format's write of parts, into a `StringBuilder` or from an offset of a `byte[]`:
 
 ```java

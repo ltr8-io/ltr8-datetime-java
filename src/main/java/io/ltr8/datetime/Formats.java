@@ -40,7 +40,16 @@ final class Formats {
         return new String(text, from, to - from, StandardCharsets.ISO_8859_1);
     }
 
-    /** What a quiet read answered, empty where it is {@code refused} or the caller's function answered null. */
+    /**
+     * What a value function made, which must not be null: a null is a {@link NullPointerException} naming the value
+     * function, from {@code readValue} and {@code tryReadValue} alike, so that no read answers null and a try read's
+     * empty answer is a refusal alone.
+     */
+    static <T> T made(T value) {
+        return Objects.requireNonNull(value, "the value function returned null");
+    }
+
+    /** What a quiet read answered, empty where it is {@code refused}. */
     @SuppressWarnings("unchecked")
     static <T> Optional<T> optional(Object answer, Object refused) {
         return answer == refused ? Optional.empty() : Optional.ofNullable((T) answer);

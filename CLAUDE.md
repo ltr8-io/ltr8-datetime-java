@@ -268,9 +268,11 @@ Each is easy to break silently; the test that holds it is named.
   a range and an index stay in the caller's own units
   (`CallerFunctionsTest.theFunctionsReceiveWhatEachInputHandsThem`).
 - Nothing is built for a refused value: the text and the options are judged before the value function is called.
-  A try read calls the value function and never the refusal, and answers a value function's null empty; `isValid` and
-  `violation` call neither (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
-  `isValidAndViolationCallNeitherFunction`, `aValueReturningNullIsNullToReadValueAndEmptyToTryReadValue`).
+  A try read calls the value function and never the refusal; `isValid` and `violation` call neither. A value function
+  that returns null is a `NullPointerException` naming it, from `readValue` and `tryReadValue` alike, so no read
+  answers null and a try read's empty is a refusal alone
+  (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
+  `isValidAndViolationCallNeitherFunction`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
 - A format's `violation`, of a value and of the parts, answers what its write would be refused for, a length of the
   text the write would make among it, and throws what is no constraint as the library's write refusal answers it
   (`FormatTest.aViolationAnswersWhatAWriteWouldBeRefusedFor`; the suite's runners hold it of every value read).

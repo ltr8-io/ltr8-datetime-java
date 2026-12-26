@@ -728,9 +728,11 @@ class FormatTest {
     // The value function at the read, and what is the caller's error.
 
     @Test
-    void aValueFunctionIsGivenAtTheReadAndItsNullIsTheReads() {
-        assertNull(DateFormat.STANDARD.readValue("2026-01-31", (year, month, day) -> null));
-        assertEquals(Optional.empty(), DateFormat.STANDARD.tryReadValue("2026-01-31", (year, month, day) -> null));
+    void aValueFunctionIsGivenAtTheReadAndItsNullIsANullPointerException() {
+        assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.readValue("2026-01-31",
+                (year, month, day) -> null));
+        assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.tryReadValue("2026-01-31",
+                (year, month, day) -> null));
         Object made = new Object();
         assertSame(made, PeriodFormat.STANDARD.readValue("P1M", months -> made));
         assertEquals(Optional.of(18), PeriodFormat.STANDARD.tryReadValue("P1Y6M", months -> months));

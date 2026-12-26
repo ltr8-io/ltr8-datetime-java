@@ -25,6 +25,9 @@ port; its patch is this port's own.
   count's `syntax` has a form of the `long` and of the `Instant` for a digit past `maxDigits`. A count is handed as a
   `long`, and nothing is boxed or allocated to hand anything over. The library's own refusal ignores what it is handed,
   and its exceptions hold nothing of it.
+- **A value function's null is a `NullPointerException`** (the same experiment). `readValue` and `tryReadValue`
+  throw it, "the value function returned null", where 1.0.0's parser answered the null and its try parse answered
+  empty, so that no read answers null and a try read's empty is a refusal alone.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

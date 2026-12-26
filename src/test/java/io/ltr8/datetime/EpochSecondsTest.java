@@ -839,8 +839,8 @@ class EpochSecondsTest {
         assertEquals(Optional.empty(), format.tryReadValue("x", value));
         assertEquals(Optional.empty(), format.tryReadValue("101", value));
         assertEquals(Optional.empty(), format.tryReadValue("1".repeat(65), value));
-        assertEquals(Optional.empty(), format.tryReadValue("13", value));
-        assertNull(format.readValue("13", value));
+        assertThrows(NullPointerException.class, () -> format.tryReadValue("13", value));
+        assertThrows(NullPointerException.class, () -> format.readValue("13", value));
         assertEquals(List.of(3, 0), List.of(calls[0], calls[1]));
         assertTrue(format.isValid("7"));
         assertFalse(format.isValid("101"));

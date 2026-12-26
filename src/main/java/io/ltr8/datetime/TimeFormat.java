@@ -161,7 +161,7 @@ public final class TimeFormat {
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(CharSequence text, int from, int to, TimeValue<T> value) {
@@ -220,11 +220,12 @@ public final class TimeFormat {
     }
 
     /**
-     * What {@link #readValue(CharSequence, int, int, TimeValue)} would answer, or empty where it would refuse the text; a
-     * value function's null is empty too. The refusal is not called.
+     * What {@link #readValue(CharSequence, int, int, TimeValue)} would answer, or empty where it would refuse the text.
+     * The refusal is not called. A value function that returns null is a {@code NullPointerException}, as at
+     * {@code readValue}.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
      */
     public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, TimeValue<T> value) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
@@ -486,7 +487,7 @@ public final class TimeFormat {
         boolean unknownOffset = DateTimeGrammar.unknownOffset(text, offset, offsetSeconds, zReading);
         Constraint broken = judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
         if (broken == null) {
-            return value.of(hour, minute, second, nano, offsetSeconds, unknownOffset);
+            return Formats.made(value.of(hour, minute, second, nano, offsetSeconds, unknownOffset));
         }
         if (mode == QUIET) {
             return REFUSED;

@@ -368,19 +368,31 @@ class CallerFunctionsTest {
 
     /** A value function that returns null makes {@code readValue} return null and {@code tryReadValue} empty. */
     @Test
-    void aValueReturningNullIsNullToReadValueAndEmptyToTryReadValue() {
-        assertNull(DateFormat.STANDARD.readValue("2026-01-31", (year, month, day) -> null));
-        assertEquals(Optional.empty(), DateFormat.STANDARD.tryReadValue("2026-01-31", (year, month, day) -> null));
-        TimeValue<Object> time = (hour, minute, second, nano, offset, unknown) -> null;
-        assertNull(TimeFormat.STANDARD.readValue("10:15:30Z", time));
-        assertEquals(Optional.empty(), TimeFormat.STANDARD.tryReadValue("10:15:30Z", time));
-        DateTimeValue<Object> dateTime = (year, month, day, hour, minute, second, nano, offset, unknown) -> null;
-        assertNull(DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z", dateTime));
-        assertEquals(Optional.empty(), DateTimeFormat.STANDARD.tryReadValue("2026-01-31T10:15:30Z", dateTime));
-        assertNull(DurationFormat.STANDARD.readValue("PT1H", (seconds, nano) -> null));
-        assertEquals(Optional.empty(), DurationFormat.STANDARD.tryReadValue("PT1H", (seconds, nano) -> null));
-        assertNull(PeriodFormat.STANDARD.readValue("P1Y", months -> null));
-        assertEquals(Optional.empty(), PeriodFormat.STANDARD.tryReadValue("P1Y", months -> null));
+    void aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue() {
+        List<Executable> reads = List.of(
+                () -> DateFormat.STANDARD.readValue("2026-01-31", (year, month, day) -> null),
+                () -> DateFormat.STANDARD.tryReadValue("2026-01-31", (year, month, day) -> null),
+                () -> DateFormat.STANDARD.readValue("2026-01-31".getBytes(StandardCharsets.US_ASCII), 0, 10,
+                        (year, month, day) -> null),
+                () -> TimeFormat.STANDARD.readValue("10:15:30Z", (hour, minute, second, nano, offset, unknown) -> null),
+                () -> TimeFormat.STANDARD.tryReadValue("10:15:30Z",
+                        (hour, minute, second, nano, offset, unknown) -> null),
+                () -> DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z",
+                        (year, month, day, hour, minute, second, nano, offset, unknown) -> null),
+                () -> DateTimeFormat.STANDARD.tryReadValue("2026-01-31T10:15:30Z",
+                        (year, month, day, hour, minute, second, nano, offset, unknown) -> null),
+                () -> DurationFormat.STANDARD.readValue("PT1H", (seconds, nano) -> null),
+                () -> DurationFormat.STANDARD.tryReadValue("PT1H", (seconds, nano) -> null),
+                () -> PeriodFormat.STANDARD.readValue("P1Y", months -> null),
+                () -> PeriodFormat.STANDARD.tryReadValue("P1Y", months -> null),
+                () -> EpochSecondsFormat.STANDARD.readValue("7", seconds -> null),
+                () -> EpochSecondsFormat.STANDARD.tryReadValue("7", seconds -> null));
+        for (Executable read : reads) {
+            assertEquals("the value function returned null", assertThrows(NullPointerException.class, read)
+                    .getMessage());
+        }
+        assertEquals(Optional.empty(), DateFormat.STANDARD.tryReadValue("2026-02-30", (year, month, day) -> null),
+                "a refused text is empty, and the value function is not called");
     }
 
     /** A builder changed after it built a format leaves that format as it was. */
