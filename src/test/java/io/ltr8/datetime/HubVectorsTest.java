@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -220,30 +221,39 @@ class HubVectorsTest {
                 }
             }
             for (Reads r : readers.subList(0, 1)) {
-                String violation = verdict(() -> r.violation().apply(host).orElse(""));
+                boolean writable = r.writable().test(host);
                 String written = verdict(() -> {
                     w.host().write(new StringBuilder(), host, fields);
                     return "";
                 });
-                if (!violation.equals(written)) {
-                    differences.add(HubSuite.differs(r.name() + ".violation of the value read", written, violation));
+                if (writable != written.isEmpty()) {
+                    differences.add(HubSuite.differs(r.name() + ".isWritable of the value read", written.isEmpty(),
+                            writable));
+                }
+                // The write rule: a value the format's read answers, its write writes, but where a bound on the
+                // text's length refuses the one spelling a write makes, and where a date-time read at an offset past
+                // 18:00 is held at UTC in a year the form does not spell, which the write refuses as
+                // choice-writing.date-time.6 asks.
+                if (!written.isEmpty() && !written.endsWith("_LENGTH")
+                        && !(written.equals("unwritable YEAR") && pastEighteen(fields))) {
+                    differences.add(HubSuite.differs("a write of the value read", "written", written));
                 }
             }
         } else if (c.refused().constraint() != null && !c.refused().constraint().endsWith("_length")) {
             Object read = standard(c.format()).host().whole(c.input());
             for (Reads r : readers.subList(0, 1)) {
-                String violation = verdict(() -> r.violation().apply(read).orElse(""));
+                boolean writable = r.writable().test(read);
                 String written = verdict(() -> {
                     w.host().write(new StringBuilder(), read, Map.of());
                     return "";
                 });
-                if (!violation.equals(written)) {
-                    differences.add(HubSuite.differs(r.name() + ".violation", written, violation));
+                if (writable != written.isEmpty()) {
+                    differences.add(HubSuite.differs(r.name() + ".isWritable", written.isEmpty(), writable));
                 }
                 // The text a write would make is the shortest, so a length it breaks comes before the bound.
-                if (!violation.endsWith("_LENGTH")
-                        && !violation.equals(c.refused().constraint().toUpperCase(Locale.ROOT))) {
-                    differences.add(HubSuite.differs(r.name() + ".violation", c.refused().constraint(), violation));
+                if (!written.endsWith("_LENGTH")
+                        && !written.equals(c.refused().constraint().toUpperCase(Locale.ROOT))) {
+                    differences.add(HubSuite.differs("a write of the value", c.refused().constraint(), written));
                 }
             }
         }
@@ -376,7 +386,7 @@ class HubVectorsTest {
      */
     private record Reads(String name, Both fields, Octets fieldsOctets, Both fieldsTryParse, Both host,
             Octets hostOctets, Both tryParse, BothTest isValid, OctetsTest isValidOctets,
-            Function<Object, Optional<String>> violation) {
+            Predicate<Object> writable) {
     }
 
     private record Both(Whole w, Ranged r) {
@@ -429,7 +439,7 @@ class HubVectorsTest {
                                 (t, f, e) -> raising(() -> p.readLocalDate(t, f, e))),
                         (t, f, e) -> raising(() -> p.readLocalDate(t, f, e)),
                         new Both(p::tryReadLocalDate, p::tryReadLocalDate), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((LocalDate) v).map(HubVectorsTest::name));
+                        p::isValid, v -> p.isWritable((LocalDate) v));
             }
             case "time" -> {
                 TimeFormat p = timeFormat(c).build();
@@ -442,7 +452,7 @@ class HubVectorsTest {
                                 (t, f, e) -> raising(() -> p.readOffsetTime(t, f, e))),
                         (t, f, e) -> raising(() -> p.readOffsetTime(t, f, e)),
                         new Both(p::tryReadOffsetTime, p::tryReadOffsetTime), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((OffsetTime) v).map(HubVectorsTest::name));
+                        p::isValid, v -> p.isWritable((OffsetTime) v));
             }
             case "date-time" -> {
                 DateTimeFormat p = dateTimeFormat(c).build();
@@ -456,7 +466,7 @@ class HubVectorsTest {
                         (t, f, e) -> raising(() -> p.readOffsetDateTime(t, f, e)),
                         new Both(p::tryReadOffsetDateTime, p::tryReadOffsetDateTime),
                         new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((OffsetDateTime) v).map(HubVectorsTest::name));
+                        p::isValid, v -> p.isWritable((OffsetDateTime) v));
             }
             case "duration" -> {
                 DurationFormat p = durationFormat(c).build();
@@ -469,7 +479,7 @@ class HubVectorsTest {
                                 (t, f, e) -> raising(() -> p.readDuration(t, f, e))),
                         (t, f, e) -> raising(() -> p.readDuration(t, f, e)),
                         new Both(p::tryReadDuration, p::tryReadDuration), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((Duration) v).map(HubVectorsTest::name));
+                        p::isValid, v -> p.isWritable((Duration) v));
             }
             case "period" -> {
                 PeriodFormat p = periodFormat(c).build();
@@ -482,7 +492,7 @@ class HubVectorsTest {
                                 (t, f, e) -> raising(() -> p.readPeriod(t, f, e))),
                         (t, f, e) -> raising(() -> p.readPeriod(t, f, e)),
                         new Both(p::tryReadPeriod, p::tryReadPeriod), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((Period) v).map(HubVectorsTest::name));
+                        p::isValid, v -> p.isWritable((Period) v));
             }
             default -> throw new IllegalStateException(c.format());
         };
@@ -909,14 +919,14 @@ class HubVectorsTest {
                     (t, f, e) -> raising(() -> DateFormat.STANDARD.readLocalDate(t, f, e)),
                     new Both(DateFormat.STANDARD::tryReadLocalDate, DateFormat.STANDARD::tryReadLocalDate),
                     new BothTest(DateFormat.STANDARD::isValid, DateFormat.STANDARD::isValid),
-                    DateFormat.STANDARD::isValid, v -> Optional.empty());
+                    DateFormat.STANDARD::isValid, v -> DateFormat.STANDARD.isWritable((LocalDate) v));
             case "time" -> new Reads("TimeFormat.STANDARD", null, null, null,
                     new Both(t -> raising(() -> TimeFormat.STANDARD.readOffsetTime(t)),
                             (t, f, e) -> raising(() -> TimeFormat.STANDARD.readOffsetTime(t, f, e))),
                     (t, f, e) -> raising(() -> TimeFormat.STANDARD.readOffsetTime(t, f, e)),
                     new Both(TimeFormat.STANDARD::tryReadOffsetTime, TimeFormat.STANDARD::tryReadOffsetTime),
                     new BothTest(TimeFormat.STANDARD::isValid, TimeFormat.STANDARD::isValid),
-                    TimeFormat.STANDARD::isValid, v -> Optional.empty());
+                    TimeFormat.STANDARD::isValid, v -> TimeFormat.STANDARD.isWritable((OffsetTime) v));
             case "date-time" -> new Reads("DateTimeFormat.STANDARD", null, null, null,
                     new Both(t -> raising(() -> DateTimeFormat.STANDARD.readOffsetDateTime(t)),
                             (t, f, e) -> raising(() -> DateTimeFormat.STANDARD.readOffsetDateTime(t, f, e))),
@@ -924,21 +934,21 @@ class HubVectorsTest {
                     new Both(DateTimeFormat.STANDARD::tryReadOffsetDateTime,
                             DateTimeFormat.STANDARD::tryReadOffsetDateTime),
                     new BothTest(DateTimeFormat.STANDARD::isValid, DateTimeFormat.STANDARD::isValid),
-                    DateTimeFormat.STANDARD::isValid, v -> Optional.empty());
+                    DateTimeFormat.STANDARD::isValid, v -> DateTimeFormat.STANDARD.isWritable((OffsetDateTime) v));
             case "duration" -> new Reads("DurationFormat.STANDARD", null, null, null,
                     new Both(t -> raising(() -> DurationFormat.STANDARD.readDuration(t)),
                             (t, f, e) -> raising(() -> DurationFormat.STANDARD.readDuration(t, f, e))),
                     (t, f, e) -> raising(() -> DurationFormat.STANDARD.readDuration(t, f, e)),
                     new Both(DurationFormat.STANDARD::tryReadDuration, DurationFormat.STANDARD::tryReadDuration),
                     new BothTest(DurationFormat.STANDARD::isValid, DurationFormat.STANDARD::isValid),
-                    DurationFormat.STANDARD::isValid, v -> Optional.empty());
+                    DurationFormat.STANDARD::isValid, v -> DurationFormat.STANDARD.isWritable((Duration) v));
             case "period" -> new Reads("PeriodFormat.STANDARD", null, null, null,
                     new Both(t -> raising(() -> PeriodFormat.STANDARD.readPeriod(t)),
                             (t, f, e) -> raising(() -> PeriodFormat.STANDARD.readPeriod(t, f, e))),
                     (t, f, e) -> raising(() -> PeriodFormat.STANDARD.readPeriod(t, f, e)),
                     new Both(PeriodFormat.STANDARD::tryReadPeriod, PeriodFormat.STANDARD::tryReadPeriod),
                     new BothTest(PeriodFormat.STANDARD::isValid, PeriodFormat.STANDARD::isValid),
-                    PeriodFormat.STANDARD::isValid, v -> Optional.empty());
+                    PeriodFormat.STANDARD::isValid, v -> PeriodFormat.STANDARD.isWritable((Period) v));
             default -> throw new IllegalStateException(format);
         };
     }
@@ -960,8 +970,14 @@ class HubVectorsTest {
         }
     }
 
+    /** Whether the fields read hold an offset past ±18:00, which the JDK's offsets do not reach. */
+    private static boolean pastEighteen(Map<String, Object> fields) {
+        Object minutes = fields.get("offset_minutes");
+        return minutes != null && Math.abs(HubSuite.integer(minutes)) > 18 * 60;
+    }
+
     /**
-     * What a write or a {@code violation} answers of a value: empty where it is written, the constraint it breaks, or
+     * What a write answers of a value: empty where it is written, the constraint it breaks, or
      * the reason of the library's refusal of a value the form cannot spell.
      */
     private static String verdict(Supplier<String> answer) {

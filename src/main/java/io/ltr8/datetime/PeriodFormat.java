@@ -46,6 +46,12 @@ import java.util.OptionalLong;
  * refused read throws what the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in
  * place of refusing, and {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. A read answers a period's {@code normalized()} value, and never one with
+ * days. The one exception is a bound on the text's length, since a write spells a period one way and a read admits
+ * others: {@code P12M} reads under {@code minLength(4)}, and its write, {@code P1Y}, is refused for {@code MIN_LENGTH}.
+ *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same number of
  * months: {@code P}, then the years, which carry every twelve months, and the months, each left out where it is zero;
  * {@code -} before a negative period; and {@code P0M} for zero. {@code Period.ofMonths(18)} is written {@code P1Y6M},
@@ -261,29 +267,25 @@ public final class PeriodFormat {
     }
 
     /**
-     * What a write of {@code period} would be refused for: the first option it breaks, {@code minLength} and
-     * {@code maxLength} by the length of the text a write would make, or empty where it would be written. No text is
-     * made: the length is counted.
+     * Whether a write of {@code period} would succeed: true exactly when the same format's write of it would write
+     * it, and false where it would refuse it, for days or months the form cannot spell, the length of the text it
+     * would make, or another option. It calls neither refusal, makes no text, and allocates nothing. Every period a
+     * read of this format answers is writable, but where only {@code minLength} or {@code maxLength} refuses its one
+     * spelling, which may be shorter or longer than the text read: {@code P12M} is written {@code P1Y}. A period with
+     * days is no period a read answers.
      *
-     * @throws SpanTextException for days, or months outside 32 bits, which the form cannot spell and no option names,
-     *         as the library's write refusal answers it
      * @throws NullPointerException if {@code period} is null
      */
-    public Optional<Constraint> violation(Period period) {
+    public boolean isWritable(Period period) {
         Objects.requireNonNull(period, "period");
-        if (period.getDays() != 0) {
-            throw WriteRefusal.throwing().unwritable(period, this, SpanTextException.Reason.DAYS);
-        }
         long months = period.toTotalMonths();
-        if (months < Integer.MIN_VALUE || months > Integer.MAX_VALUE) {
-            throw WriteRefusal.throwing().unwritable(period, this, SpanTextException.Reason.MONTHS_RANGE);
-        }
-        return violation((int) months);
+        return period.getDays() == 0 && months >= Integer.MIN_VALUE && months <= Integer.MAX_VALUE
+                && broken((int) months) == null;
     }
 
-    /** What a write of the period of {@code months} would be refused for, as {@link #violation(Period)} answers it. */
-    public Optional<Constraint> violation(int months) {
-        return Optional.ofNullable(broken(months));
+    /** Whether a write of the period of {@code months} would succeed, as {@link #isWritable(Period)} answers it. */
+    public boolean isWritable(int months) {
+        return broken(months) == null;
     }
 
     /** The least length of a text, in code points, in force: the one given, or 0 unless it is set. */

@@ -14,10 +14,7 @@ port; its patch is this port's own.
   a `String`, appending what the same format reads back and refusing where it would refuse, and writes the parts into
   a `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. A time's and a date-time's
   builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset` spells an offset
-  of zero by. `STANDARD` of each is the format of no option. `violation`, of a value and of the parts, answers what
-  a write would be refused for: the option broken, a span's and a count's length by the text a write would make, or
-  empty; it throws, as the write refusal answers it, what is no constraint, a value the form cannot spell and a
-  count's digits past `maxDigits`.
+  of zero by. `STANDARD` of each is the format of no option.
 - **A write refusal is handed what the write was asked to write** (the same experiment). Each method of each
   `XFormat.WriteRefusal` takes it first: the text of a write of a `String`, the value of a write of a value, and the
   parts of a write of parts, into a `StringBuilder` or a `byte[]`. `constraint` has a form of each, and `unwritable`
@@ -45,6 +42,13 @@ port; its patch is this port's own.
   `FRACTION`, which `DateTimeTextException.Reason` held, and no longer holds: a date's, a time's and a date-time's
   writes never give it. `EpochSecondsFormat.WriteRefusal.unwritable` is handed an `EpochSecondsTextException.Reason`,
   and `EpochSeconds.text(Instant)` throws the new exception.
+- **`isWritable` replaces `violation`** (the same experiment). Each format's `isWritable`, of a value and of the
+  parts, answers whether its write would succeed: true exactly where it writes. It never throws but for a null, calls
+  neither refusal, and allocates nothing. 1.0.0's parser's `violation` answered the constraint a value broke, and threw
+  what was no constraint; it is removed. A caller who needs the constraint writes, and the write refusal is handed it.
+- **The write rule, stated** (the same experiment). A value a format's read answers is a value its write writes, and
+  the text reads back equal, but where a bound on the text's length refuses the one spelling a write makes, and where
+  a date-time read at an offset past ±18:00 is held at UTC in a year outside 0000 to 9999, which a write refuses.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller
@@ -64,7 +68,7 @@ port; its patch is this port's own.
   refused by the write refusal's `unwritable`, a `DateTimeTextException`, and of a duration's parts past
   2<sup>63</sup> - 1 nanoseconds a `SpanTextException`, where `writeText` threw an `IllegalArgumentException`. The
   README's From 1.0.0's helpers lists each call and its replacement.
-- **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat.Builder.maxDigits(int)`, unset
+- **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat.Builder.maxDigits(long)`, unset
   unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the
   sign not, as RFC 9651 counts an Integer's. A digit past it is refused for `DateTimeSyntaxException.Reason.DIGIT` at
   its place, after the lengths and before the bounds on the count. `EpochSecondsFormat.maxDigits()` answers it, an

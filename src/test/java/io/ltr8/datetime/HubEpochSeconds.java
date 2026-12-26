@@ -145,7 +145,7 @@ final class HubEpochSeconds {
         Set<String> required = new HashSet<>(Set.of("options", "instant", "long", "text", "valid", "caller",
                 "string"));
         if (c.accepted() != null) {
-            required.addAll(Set.of("violation", "written", "written of the instant"));
+            required.addAll(Set.of("writable", "written", "written of the instant"));
             if (fields(c.accepted()).containsKey("date_time")) {
                 required.add("date_time");
             }
@@ -542,8 +542,8 @@ final class HubEpochSeconds {
     /**
      * An accepted count written by the case's format, as a count and as an instant: the case's {@code written}, or,
      * where that text is outside the case's lengths, as a text led by zeros may be, refused for the length it breaks,
-     * since a format writes only what its read reads; and the format's {@code violation} of the count, which answers
-     * the same length, or empty where the count is written.
+     * since a format writes only what its read reads, the one exception to the write rule; and the format's
+     * {@code isWritable} of the count, which is false for that length alone, and true where the count is written.
      */
     private static void formatWrites(Case c, Questions q, EpochSecondsFormat f, long seconds) {
         Object min = c.option("min_length");
@@ -551,10 +551,9 @@ final class HubEpochSeconds {
         String broken = lengthBroken(c, c.written());
         Object expected = broken == null ? c.written() : new Refusal(null, broken.equals("MIN_LENGTH")
                 ? HubSuite.integer(min) : max != null ? HubSuite.integer(max) : MAX_LENGTH, broken, false);
-        q.ask("violation");
-        Optional<String> violation = f.violation(seconds).map(Enum::name);
-        if (!violation.equals(Optional.ofNullable(broken))) {
-            q.differences.add(HubSuite.differs("format.violation", broken, violation));
+        q.ask("writable");
+        if (f.isWritable(seconds) != (broken == null)) {
+            q.differences.add(HubSuite.differs("format.isWritable", broken == null, f.isWritable(seconds)));
         }
         q.ask("written");
         Object count = raising(() -> written(f, seconds));
@@ -621,16 +620,19 @@ final class HubEpochSeconds {
         if (read.isEmpty()) {
             return;
         }
-        q.ask("violation");
-        Optional<String> broken = p.violation(read.getAsLong()).map(Enum::name);
+        q.ask("writable");
+        if (p.isWritable(read.getAsLong())) {
+            q.differences.add(HubSuite.differs("format.isWritable(" + read.getAsLong() + ")", false, true));
+        }
+        Optional<String> broken = Broken.of(out -> p.write(out, read.getAsLong())).map(Enum::name);
         // The text a write would make is the shortest, so a length it breaks comes before the bound.
         if (broken.filter(b -> b.endsWith("_LENGTH")).isPresent()
                 && !broken.equals(Optional.ofNullable(lengthBroken(c, EpochSeconds.text(read.getAsLong()))))) {
-            q.differences.add(HubSuite.differs("format.violation(" + read.getAsLong() + ")", "its text's length",
+            q.differences.add(HubSuite.differs("format.write(" + read.getAsLong() + ")", "its text's length",
                     broken));
         } else if (broken.filter(b -> b.endsWith("_LENGTH")).isEmpty()
                 && !broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
-            q.differences.add(HubSuite.differs("format.violation(" + read.getAsLong() + ")", c.refused().constraint(),
+            q.differences.add(HubSuite.differs("format.write(" + read.getAsLong() + ")", c.refused().constraint(),
                     broken));
         }
     }

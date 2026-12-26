@@ -77,7 +77,7 @@ class SpanConfigurableParserTest {
         assertDuration(all, "PT1M", DurationConstraintException.Constraint.MIN);
         assertDuration(all, "PT61M", DurationConstraintException.Constraint.MULTIPLE_OF);
         assertEquals(Optional.of(DurationConstraintException.Constraint.MULTIPLE_OF),
-                all.violation(Duration.ofMinutes(61)));
+                Broken.of(out -> all.write(out, Duration.ofMinutes(61))));
     }
 
     @Test
@@ -94,9 +94,10 @@ class SpanConfigurableParserTest {
         PeriodFormat quarters = PeriodFormat.builder().multipleOf(Period.ofMonths(3)).build();
         assertEquals(Period.of(-1, -6, 0), quarters.readPeriod("-P18M"));
         assertPeriod(quarters, "P1Y1M", PeriodConstraintException.Constraint.MULTIPLE_OF);
-        assertEquals(Optional.of(PeriodConstraintException.Constraint.MIN), atLeastAYear.violation(Period.ofMonths(11)));
+        assertEquals(Optional.of(PeriodConstraintException.Constraint.MIN),
+                Broken.of(out -> atLeastAYear.write(out, Period.ofMonths(11))));
         refused("the value has no text of the form: it has days, where the form's period is a number of months",
-                () -> atLeastAYear.violation(Period.of(1, 0, 40)));
+                () -> Broken.of(out -> atLeastAYear.write(out, Period.of(1, 0, 40))));
     }
 
     @Test
@@ -153,7 +154,8 @@ class SpanConfigurableParserTest {
         DurationConstraintException thrown = assertThrows(DurationConstraintException.class,
                 () -> parser.readDuration(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(DurationFormat.STANDARD.readDuration(text)));
+        assertEquals(Optional.of(constraint),
+                Broken.of(out -> parser.write(out, DurationFormat.STANDARD.readDuration(text))));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadDuration(text).isEmpty());
     }
@@ -161,7 +163,8 @@ class SpanConfigurableParserTest {
     private static void assertPeriod(PeriodFormat parser, String text, PeriodConstraintException.Constraint constraint) {
         PeriodConstraintException thrown = assertThrows(PeriodConstraintException.class, () -> parser.readPeriod(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(PeriodFormat.STANDARD.readPeriod(text)));
+        assertEquals(Optional.of(constraint),
+                Broken.of(out -> parser.write(out, PeriodFormat.STANDARD.readPeriod(text))));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadPeriod(text).isEmpty());
     }

@@ -54,6 +54,12 @@ import java.util.OptionalLong;
  * what the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in place of refusing,
  * and {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. The one exception is a bound on the text's length, since a write spells a
+ * duration one way and a read admits others: {@code P1D} reads under {@code maxLength(3)}, and its write,
+ * {@code PT24H}, is refused for {@code MAX_LENGTH}.
+ *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as an equal duration:
  * {@code PT}, then hours, minutes and seconds, each left out where it is zero, the hours carrying the days, so that
  * {@code P3W} is written {@code PT504H}; the seconds' fraction in the fewest digits that state it; {@code -} before a
@@ -272,29 +278,27 @@ public final class DurationFormat {
     }
 
     /**
-     * What a write of {@code duration} would be refused for: the first option it breaks, {@code minLength} and
-     * {@code maxLength} by the length of the text a write would make, or empty where it would be written. No text is
-     * made: the length is counted.
+     * Whether a write of {@code duration} would succeed: true exactly when the same format's write of it would write
+     * it, and false where it would refuse it, for a magnitude the form cannot spell, the length of the text it would
+     * make, or another option. It calls neither refusal, makes no text, and allocates nothing. Every duration a read
+     * of this format answers is writable, but where only {@code minLength} or {@code maxLength} refuses its one
+     * spelling, which may be shorter or longer than the text read: {@code P1D} is written {@code PT24H}.
      *
-     * @throws SpanTextException for a magnitude past 2<sup>63</sup> - 1 nanoseconds, which the form cannot spell and no
-     *         option names, as the library's write refusal answers it
      * @throws NullPointerException if {@code duration} is null
      */
-    public Optional<Constraint> violation(Duration duration) {
+    public boolean isWritable(Duration duration) {
         Objects.requireNonNull(duration, "duration");
-        return Optional.ofNullable(broken(duration.getSeconds(), duration.getNano(), false, WriteRefusal.throwing(),
-                duration));
+        return SpanText.withinMagnitude(duration.getSeconds(), duration.getNano())
+                && admitted(duration.getSeconds(), duration.getNano()) == null;
     }
 
     /**
-     * What a write of the parts would be refused for, as {@link #violation(Duration)} answers it.
-     *
-     * @throws SpanTextException as {@link #violation(Duration)} throws it
-     * @throws IllegalArgumentException if {@code nano} is outside {@code 0} to {@code 999999999}, which no read hands a
-     *         value function
+     * Whether a write of the parts would succeed, as {@link #isWritable(Duration)} answers it: false too for a
+     * {@code nano} no read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
      */
-    public Optional<Constraint> violation(long seconds, int nano) {
-        return Optional.ofNullable(broken(seconds, nano, true, WriteRefusal.throwing(), null));
+    public boolean isWritable(long seconds, int nano) {
+        return nano >= 0 && nano < NANOS_PER_SECOND && SpanText.withinMagnitude(seconds, nano)
+                && admitted(seconds, nano) == null;
     }
 
     /** The least length of a text, in code points, in force: the one given, or 0 unless it is set. */
@@ -427,6 +431,14 @@ public final class DurationFormat {
             throw duration != null ? refusal.unwritable(duration, this, SpanTextException.Reason.MAGNITUDE)
                     : refusal.unwritable(seconds, nano, this, SpanTextException.Reason.MAGNITUDE);
         }
+        return admitted(seconds, nano);
+    }
+
+    /**
+     * The option a duration within the form's magnitude breaks, the length of the text a write would make first, or
+     * null where every one admits it.
+     */
+    private Constraint admitted(long seconds, int nano) {
         int length = SpanText.durationLength(seconds, nano);
         if (length < minLength) {
             return Constraint.MIN_LENGTH;

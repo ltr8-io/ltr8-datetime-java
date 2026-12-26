@@ -3,6 +3,7 @@ package io.ltr8.datetime;
 import static io.ltr8.datetime.AllocationProbe.OPTIONAL;
 import static io.ltr8.datetime.AllocationProbe.answered;
 import static io.ltr8.datetime.AllocationProbe.sink;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -155,6 +156,52 @@ class FormatParseAllocationTest {
         held(ledger, "count: an instant below min", () -> COUNT_HELD.write(OUT, INSTANT_BEFORE));
         held(ledger, "count: a text", () -> COUNT_HELD.write(OUT, "-1"));
         held(ledger, "count: an instant with no text", () -> COUNT_HELD.write(OUT, INSTANT_FRACTION));
+    }
+
+    /**
+     * {@code isWritable} allocates nothing, whether it answers true or false, and calls neither refusal: each held
+     * format here answers a refusal by its write, and its {@code isWritable} answers false without one.
+     */
+    @Test
+    void isWritableAllocatesNothing() {
+        AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("isWritable");
+        asked(ledger, "date", true, () -> DateFormat.STANDARD.isWritable(DATE_VALUE));
+        asked(ledger, "date: the parts", true, () -> DateFormat.STANDARD.isWritable(2026, 1, 31));
+        asked(ledger, "date: below min", false, () -> DATE_HELD.isWritable(DATE_BEFORE));
+        asked(ledger, "date: no text", false, () -> DATE_HELD.isWritable(DATE_UNWRITABLE));
+        asked(ledger, "date: parts with no text", false, () -> DATE_HELD.isWritable(-1, 1, 1));
+        asked(ledger, "time", true, () -> TimeFormat.STANDARD.isWritable(TIME_VALUE));
+        asked(ledger, "time: the parts", true,
+                () -> TimeFormat.STANDARD.isWritable(10, 15, 30, 250_000_000, 19800, false));
+        asked(ledger, "time: past fractionDigits", false, () -> TIME_HELD.isWritable(TIME_VALUE));
+        asked(ledger, "time: no text", false, () -> TIME_HELD.isWritable(TIME_OFFSET_SECONDS));
+        asked(ledger, "date-time", true, () -> DateTimeFormat.STANDARD.isWritable(DATE_TIME_VALUE));
+        asked(ledger, "date-time: the parts", true, () -> DateTimeFormat.STANDARD.isWritable(2026, 1, 31, 10, 15, 30,
+                250_000_000, 19800, false));
+        asked(ledger, "date-time: past fractionDigits", false, () -> DATE_TIME_HELD.isWritable(DATE_TIME_VALUE));
+        asked(ledger, "date-time: no text", false, () -> DATE_TIME_HELD.isWritable(DATE_TIME_UNWRITABLE));
+        asked(ledger, "duration", true, () -> DurationFormat.STANDARD.isWritable(DURATION_VALUE));
+        asked(ledger, "duration: the parts", true, () -> DurationFormat.STANDARD.isWritable(5400, 500_000_000));
+        asked(ledger, "duration: not a multiple", false, () -> DURATION_HELD.isWritable(DURATION_VALUE));
+        asked(ledger, "duration: no text", false, () -> DURATION_HELD.isWritable(DURATION_PAST));
+        asked(ledger, "period", true, () -> PeriodFormat.STANDARD.isWritable(PERIOD_VALUE));
+        asked(ledger, "period: the months", true, () -> PeriodFormat.STANDARD.isWritable(18));
+        asked(ledger, "period: not a multiple", false, () -> PERIOD_HELD.isWritable(PERIOD_VALUE));
+        asked(ledger, "period: no text", false, () -> PERIOD_HELD.isWritable(PERIOD_DAYS));
+        asked(ledger, "count", true, () -> EpochSecondsFormat.STANDARD.isWritable(SECONDS));
+        asked(ledger, "count: an instant", true, () -> EpochSecondsFormat.STANDARD.isWritable(INSTANT_PAST_DIGITS));
+        asked(ledger, "count: past maxDigits", false, () -> COUNT_HELD.isWritable(SECONDS));
+        asked(ledger, "count: an instant below min", false, () -> COUNT_HELD.isWritable(INSTANT_BEFORE));
+        asked(ledger, "count: a fraction", false, () -> COUNT_HELD.isWritable(INSTANT_FRACTION));
+    }
+
+    private static boolean writable;
+
+    /** A call of {@code isWritable} that answers {@code expected} and allocates nothing. */
+    private static void asked(AllocationProbe.Ledger ledger, String entry, boolean expected,
+            java.util.function.BooleanSupplier call) {
+        assertEquals(expected, call.getAsBoolean(), entry);
+        ledger.none(entry, () -> writable = call.getAsBoolean());
     }
 
     @BeforeAll

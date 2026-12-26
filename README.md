@@ -302,10 +302,20 @@ a `String`: `PT24H` under `maxLength(3)`, though `P1D` reads.
 
 ## What it writes, and what it refuses
 
-A format's write writes what its read reads back to an equal value, with each fraction in the fewest digits that state
-it. A period is the exception. It is written by its months, and reads back as its `normalized()` value:
-`Period.ofMonths(18)` is written `P1Y6M` and reads back as `Period.of(1, 6, 0)`, the same months and not an equal
-`Period`.
+**The write rule: a value a format's read answers is a value that format's write writes**, on every host type and
+of the parts its value function is handed, and the text written reads back to an equal value, with each fraction in
+the fewest digits that state it. It holds for every option but a bound on the text's length, since a write spells a
+value one way and a read admits others: `P1D` under `maxLength(3)` reads, and its write, `PT24H`, is refused for
+`MAX_LENGTH`. That is the one exception of an option. The one other is the JDK's: a date-time read at an offset past
+±18:00, which `ZoneOffset` cannot hold, is read as the instant at UTC (below), and where that instant's year at UTC is
+outside 0000 to 9999 its write is refused, `YEAR`: `0000-01-01T00:00:00+20:00` reads as `-0001-12-31T04:00Z`. Its
+fields, from `readValue`, are written as read. `readString`, given to `write(String)`, is written as read, always.
+`WriteRuleTest` holds both exceptions to exactly these cases.
+
+A period a caller makes may not be one a read answers. It is written by its months, and reads back as its
+`normalized()` value: `Period.ofMonths(18)` is written `P1Y6M` and reads back as `Period.of(1, 6, 0)`, the same months
+and not an equal `Period`. A read answers the `normalized()` value, which reads back equal, and never a `Period` with
+days.
 
 | Value | Written | Refused with a `…TextException`, the value having no text of the form |
 |---|---|---|
@@ -377,7 +387,7 @@ library's, and a kind a caller does not answer itself is passed on to it.
 A read answers through the two, whole, over a range or over a range of a `byte[]`, whose octets the refusal is handed
 as a `CharSequence`, a character an octet, so that an index into it is an index into the array. `tryReadValue` makes
 its value with the value function and answers a refusal empty itself, never calling the refusal; `isValid` and
-`violation` call neither. A value function that returns null is a `NullPointerException`, "the value function returned
+`isWritable` call neither. A value function that returns null is a `NullPointerException`, "the value function returned
 null", from `readValue` and `tryReadValue` alike: no read answers null, and a try read's empty is a refusal alone.
 The fields are written back by the format's write of parts, into a `StringBuilder` or from an offset of a `byte[]`:
 
@@ -518,12 +528,12 @@ an hour of 24, is the caller's error and an `IllegalArgumentException`.
 | a `String` the read refuses | the read's reason and index, constraint or limit, each handed the text |
 | a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException`, `EpochSecondsTextException` for a count, or `SpanTextException`, by `writeRefusal.unwritable`, handed the value or the parts |
 
-**`violation` answers what a write would be refused for**, of a value or of the parts, without making the text: the
-option it breaks, `minLength` and `maxLength` by the length of the text the write would make, or empty where it would be
-written. A refusal that is no option's constraint it cannot answer as a `Constraint`, so it throws it, as the library's
-write refusal answers it: a `…TextException` for a value the form cannot spell, and of a count a
-`DateTimeSyntaxException` for a digit past `maxDigits`. A value read is judged as the write of it: `PT05S` reads under
-`minLength(5)`, and the `violation` of the value read is `MIN_LENGTH`, since a write makes `PT5S`.
+**`isWritable` answers whether a write would succeed**, of a value or of the parts: true exactly where the write
+writes, and false where it would refuse, for an option, a length of the text it would make, a value the form has no
+text for, or a part no read gives. It never throws but for a null, calls neither refusal, makes no text and allocates
+nothing. A `String` has none, since `isValid` answers it. A value read is judged as the write of it: `PT05S` reads
+under `minLength(5)`, and `isWritable` of the value read is false, since a write makes `PT5S`. It replaces 1.0.0's
+`violation`, which answered the constraint broken: a caller who needs it writes, and the write refusal is handed it.
 
 ### From 1.0.0's helpers
 
@@ -640,7 +650,7 @@ back by the offset. Here the value is counted with its offset already made:
 | `2026-01-31T10:15:30+20:00` | 96: the first `OffsetDateTime`, the date at UTC being another |
 
 `isValid` and a format's `readValue` of a caller's function make no offset and no value, and allocate nothing for any of
-these.
+these. `isWritable` allocates nothing, true or false, of a value and of the parts.
 
 The caller's functions measured capture nothing and build nothing; a caller's refusal answers one exception, made once
 without a stack trace. `EpochSeconds.text` allocates the `String` it returns and nothing beyond it, the `String`

@@ -52,6 +52,11 @@ import java.util.OptionalLong;
  * the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in place of refusing, and
  * {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. Every time read is written: one read at an offset past ±18:00 is held at
+ * UTC, and written so.
+ *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value: the
  * seconds always, a fraction in the fewest digits that state it and none for a whole second, and the offset, an offset
  * of zero spelt under the format's {@link ZReading}. It refuses where that read would refuse the text, and a value the
@@ -268,30 +273,35 @@ public final class TimeFormat {
     }
 
     /**
-     * What a write of {@code time} would be refused for: the first option it breaks, or empty where it would be
-     * written. No text is made.
+     * Whether a write of {@code time} would succeed: true exactly when the same format's write of it would write it,
+     * and false where it would refuse it, for an offset with seconds, which the form cannot spell, or an option. It
+     * calls neither refusal, makes no text, and allocates nothing. Every time a read of this format answers is
+     * writable.
      *
-     * @throws DateTimeTextException for an offset with a seconds component, which the form cannot spell and no option
-     *         names, as the library's write refusal answers it
      * @throws NullPointerException if {@code time} is null
      */
-    public Optional<Constraint> violation(OffsetTime time) {
+    public boolean isWritable(OffsetTime time) {
         Objects.requireNonNull(time, "time");
-        return Optional.ofNullable(broken(time.getHour(), time.getMinute(), time.getSecond(), time.getNano(),
-                time.getOffset().getTotalSeconds(), false, false, WriteRefusal.throwing(), time));
+        int offsetSeconds = time.getOffset().getTotalSeconds();
+        return offsetSeconds % 60 == 0 && judge(time.getNano(), utcNanoOfDay(time.getHour(), time.getMinute(),
+                time.getSecond(), time.getNano(), offsetSeconds)) == null;
     }
 
     /**
-     * What a write of the parts would be refused for, as {@link #violation(OffsetTime)} answers it.
-     *
-     * @throws DateTimeTextException as {@link #violation(OffsetTime)} throws it
-     * @throws IllegalArgumentException if a field is outside what a read hands a value function, or
-     *         {@code unknownOffset} is set with an offset other than 0
+     * Whether a write of the parts would succeed, as {@link #isWritable(OffsetTime)} answers it: false too for parts
+     * no read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
      */
-    public Optional<Constraint> violation(int hour, int minute, int second, int nano, int offsetSeconds,
-            boolean unknownOffset) {
-        return Optional.ofNullable(broken(hour, minute, second, nano, offsetSeconds, unknownOffset, true,
-                WriteRefusal.throwing(), null));
+    public boolean isWritable(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+        return timeFields(hour, minute, second, nano, offsetSeconds) && offsetSeconds % 60 == 0
+                && !(unknownOffset && offsetSeconds != 0)
+                && judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds)) == null;
+    }
+
+    /** Whether the fields are within what a read hands a value function, as {@link #checkTime} judges them. */
+    static boolean timeFields(int hour, int minute, int second, int nano, int offsetSeconds) {
+        return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59 && nano >= 0
+                && nano < NANOS_PER_SECOND && offsetSeconds >= -MOST_OFFSET_SECONDS
+                && offsetSeconds <= MOST_OFFSET_SECONDS;
     }
 
     public Optional<OffsetTime> min() {

@@ -82,7 +82,7 @@ class CharSequenceInputTest {
         assertEquals(time != null, TimeFormat.STANDARD.isValid(ranged, from, to));
         assertEquals(time, TimeFormat.STANDARD.tryReadOffsetTime(ranged, from, to).orElse(null));
         TimeFormat millis = TimeFormat.builder().fractionDigits(3).build();
-        boolean onTheGrid = time != null && millis.violation(time).isEmpty();
+        boolean onTheGrid = time != null && Broken.of(out -> millis.write(out, time)).isEmpty();
         assertEquals(onTheGrid, millis.isValid(alone));
         assertEquals(onTheGrid, millis.tryReadOffsetTime(ranged, from, to).isPresent());
         assertEquals(dateTime, DateTimeFormat.STANDARD.tryReadOffsetDateTime(alone).orElse(null));

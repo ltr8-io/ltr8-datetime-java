@@ -81,7 +81,7 @@ class ConfigurableParserTest {
     private static void assertDate(DateFormat parser, String text, DateConstraintException.Constraint constraint) {
         DateConstraintException thrown = assertThrows(DateConstraintException.class, () -> parser.readLocalDate(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(date(text)));
+        assertEquals(Optional.of(constraint), Broken.of(out -> parser.write(out, date(text))));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadLocalDate(text).isEmpty());
     }
@@ -122,7 +122,7 @@ class ConfigurableParserTest {
     private static void assertTime(TimeFormat parser, String text, TimeConstraintException.Constraint constraint) {
         TimeConstraintException thrown = assertThrows(TimeConstraintException.class, () -> parser.readOffsetTime(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(time(text)));
+        assertEquals(Optional.of(constraint), Broken.of(out -> parser.write(out, time(text))));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadOffsetTime(text).isEmpty());
     }
@@ -150,7 +150,7 @@ class ConfigurableParserTest {
         DateTimeConstraintException thrown = assertThrows(DateTimeConstraintException.class,
                 () -> parser.readOffsetDateTime(text));
         assertEquals(constraint, thrown.constraint());
-        assertEquals(Optional.of(constraint), parser.violation(dateTime(text)));
+        assertEquals(Optional.of(constraint), Broken.of(out -> parser.write(out, dateTime(text))));
         assertFalse(parser.isValid(text));
         assertTrue(parser.tryReadOffsetDateTime(text).isEmpty());
     }
@@ -178,9 +178,11 @@ class ConfigurableParserTest {
         String pastYear9999 = "9999-12-31T23:00:00-20:00";
         assertEquals(DateTimeConstraintException.Constraint.EXCLUSIVE_MAX, assertThrows(
                 DateTimeConstraintException.class, () -> beforeYearZero.readOffsetDateTime(pastYear9999)).constraint());
-        // Its value at UTC is of the year 10000, which a write cannot spell, and violation answers what a write would.
+        // Its value at UTC is of the year 10000, which a write cannot spell: the one value a read answers that its
+        // write refuses, as the hub's choice-writing.date-time.6 asks of the same value.
         assertEquals(DateTimeTextException.Reason.YEAR, assertThrows(DateTimeTextException.class,
-                () -> beforeYearZero.violation(dateTime(pastYear9999))).reason());
+                () -> Broken.of(out -> beforeYearZero.write(out, dateTime(pastYear9999)))).reason());
+        assertFalse(DateTimeFormat.STANDARD.isWritable(dateTime(pastYear9999)));
     }
 
     /** {@code fractionDigits} judges the value and not the digits written. */
@@ -290,15 +292,16 @@ class ConfigurableParserTest {
                 () -> TimeFormat.builder().exclusiveMax(null)).getMessage());
         assertEquals("exclusiveMin", assertThrows(NullPointerException.class,
                 () -> DateTimeFormat.builder().exclusiveMin(null)).getMessage());
-        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.violation(null))
+        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.isWritable(null))
                 .getMessage());
     }
 
     @Test
     void theReadyMadeParsersFindNoViolation() {
-        assertEquals(Optional.empty(), DateFormat.STANDARD.violation(date("0000-01-01")));
-        assertEquals(Optional.empty(), TimeFormat.STANDARD.violation(time("23:59:59Z")));
-        assertEquals(Optional.empty(), DateTimeFormat.STANDARD.violation(dateTime("0000-01-01T00:00:00+18:00")));
+        assertEquals(Optional.empty(), Broken.of(out -> DateFormat.STANDARD.write(out, date("0000-01-01"))));
+        assertEquals(Optional.empty(), Broken.of(out -> TimeFormat.STANDARD.write(out, time("23:59:59Z"))));
+        assertEquals(Optional.empty(),
+                Broken.of(out -> DateTimeFormat.STANDARD.write(out, dateTime("0000-01-01T00:00:00+18:00"))));
     }
 
     private static void assertRefused(String message, Runnable build) {

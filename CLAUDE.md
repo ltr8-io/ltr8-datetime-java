@@ -225,9 +225,13 @@ Each is easy to break silently; the test that holds it is named.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
   `SpanEquivalenceTest`).
-- A format's write writes what its read reads back to an equal value, but for a period, which is written by its
-  months and reads back as its `normalized()` value; each fraction is in the fewest digits, and a value the form has
-  no text for is refused (`TextTest`, `SpanTextTest`). A write of parts refuses fields no read gives, and a `byte[]`
+- The write rule: a value a format's read answers, its write writes, on every host type and of the parts, and the
+  text reads back equal; but where a bound on the text's length refuses the one spelling a write makes (`P1D` is
+  written `PT24H`), and where a date-time read past ±18:00 is held at UTC in a year outside 0000 to 9999, which is
+  refused `YEAR` as the hub's `choice-writing.date-time.6` asks (`WriteRuleTest`, held to exactly those cases; the
+  suite's runners hold it of every value read). A period a caller makes is written by its months and reads back as
+  its `normalized()` value; each fraction is in the fewest digits, and a value the form has no text for is refused
+  (`TextTest`, `SpanTextTest`). A write of parts refuses fields no read gives, and a `byte[]`
   too short, before it writes anything, and writes into a `byte[]` what it appends to a `StringBuilder`
   (`CallerFunctionsTest`, `FormatTest.aWriteIntoOctetsIsTheWriteOfTheSamePartsUnderTheSameRefusals`).
 - A format's write appends what the same format's read gives back as the same value, and refuses where that read
@@ -272,14 +276,14 @@ Each is easy to break silently; the test that holds it is named.
   a range and an index stay in the caller's own units
   (`CallerFunctionsTest.theFunctionsReceiveWhatEachInputHandsThem`).
 - Nothing is built for a refused value: the text and the options are judged before the value function is called.
-  A try read calls the value function and never the refusal; `isValid` and `violation` call neither. A value function
+  A try read calls the value function and never the refusal; `isValid` and `isWritable` call neither. A value function
   that returns null is a `NullPointerException` naming it, from `readValue` and `tryReadValue` alike, so no read
   answers null and a try read's empty is a refusal alone
   (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
-  `isValidAndViolationCallNeitherFunction`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
-- A format's `violation`, of a value and of the parts, answers what its write would be refused for, a length of the
-  text the write would make among it, and throws what is no constraint as the library's write refusal answers it
-  (`FormatTest.aViolationAnswersWhatAWriteWouldBeRefusedFor`; the suite's runners hold it of every value read).
+  `isValidAndIsWritableCallNeitherRefusal`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
+- A format's `isWritable`, of a value and of the parts, is true exactly where its write succeeds, never throws but
+  for a null, calls neither refusal and allocates nothing (`FormatTest.isWritableIsTrueExactlyWhereAWriteSucceeds`,
+  `FormatParseAllocationTest.isWritableAllocatesNothing`; the suite's runners hold it of every value read).
 - A builder changed after it builds leaves the format as it was, and every field of a format is final
   (`CallerFunctionsTest.aBuilderChangedAfterItBuildsLeavesTheFormatAsItWas`, `aFormatIsImmutableByConstruction`).
   `STANDARD` is each format's first static, built while the class initialises. The static helpers keep only what no

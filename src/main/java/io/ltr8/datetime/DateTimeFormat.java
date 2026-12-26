@@ -40,6 +40,12 @@ import java.util.OptionalLong;
  * {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in place of refusing, and
  * {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. The one exception is the JDK's: a date-time read at an offset past ±18:00
+ * is held at UTC, and where its year at UTC is outside 0000 to 9999, as {@code 0000-01-01T00:00:00+20:00}'s is, its
+ * write is refused; its fields are written as read.
+ *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value: the
  * date, {@code T}, and the time: the seconds always, a fraction in the fewest digits that state it and none for a whole
  * second, and the offset, an offset of zero spelt under the format's {@link ZReading}. It refuses where that read would
@@ -248,31 +254,34 @@ public final class DateTimeFormat {
     }
 
     /**
-     * What a write of {@code dateTime} would be refused for: the first option it breaks, or empty where it would be
-     * written. No text is made.
+     * Whether a write of {@code dateTime} would succeed: true exactly when the same format's write of it would write
+     * it, and false where it would refuse it, for a year outside 0000 to 9999, an offset with seconds, or an option. It
+     * calls neither refusal, makes no text, and allocates nothing. Every date-time a read of this format answers is
+     * writable but one: a text at an offset past ±18:00, which the JDK's {@code ZoneOffset} cannot hold, is read as the
+     * instant at UTC, and its year at UTC may be outside 0000 to 9999, which a write refuses as the hub's cases ask:
+     * {@code 0000-01-01T00:00:00+20:00} reads as {@code -0001-12-31T04:00Z}. Its fields, from {@code readValue}, are
+     * written as read.
      *
-     * @throws DateTimeTextException for a year outside {@code 0000} to {@code 9999} or an offset with a seconds
-     *         component, which the form cannot spell and no option names, as the library's write refusal answers it
      * @throws NullPointerException if {@code dateTime} is null
      */
-    public Optional<Constraint> violation(OffsetDateTime dateTime) {
+    public boolean isWritable(OffsetDateTime dateTime) {
         Objects.requireNonNull(dateTime, "dateTime");
-        return Optional.ofNullable(broken(dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth(),
-                dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), dateTime.getNano(),
-                dateTime.getOffset().getTotalSeconds(), false, false, WriteRefusal.throwing(), dateTime));
+        int year = dateTime.getYear();
+        return year >= 0 && year <= Formats.LARGEST_YEAR && dateTime.getOffset().getTotalSeconds() % 60 == 0
+                && judge(dateTime.toEpochSecond(), dateTime.getNano()) == null;
     }
 
     /**
-     * What a write of the parts would be refused for, as {@link #violation(OffsetDateTime)} answers it.
-     *
-     * @throws DateTimeTextException as {@link #violation(OffsetDateTime)} throws it
-     * @throws IllegalArgumentException if a field is outside what a read hands a value function, or
-     *         {@code unknownOffset} is set with an offset other than 0
+     * Whether a write of the parts would succeed, as {@link #isWritable(OffsetDateTime)} answers it: false too for
+     * parts no read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
      */
-    public Optional<Constraint> violation(int year, int month, int day, int hour, int minute, int second, int nano,
+    public boolean isWritable(int year, int month, int day, int hour, int minute, int second, int nano,
             int offsetSeconds, boolean unknownOffset) {
-        return Optional.ofNullable(broken(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
-                true, WriteRefusal.throwing(), null));
+        return year >= 0 && year <= Formats.LARGEST_YEAR && month >= 1 && month <= 12 && day >= 1
+                && day <= DateTimeGrammar.lengthOfMonth(year, month)
+                && TimeFormat.timeFields(hour, minute, second, nano, offsetSeconds) && offsetSeconds % 60 == 0
+                && !(unknownOffset && offsetSeconds != 0)
+                && judge(epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano) == null;
     }
 
     public Optional<OffsetDateTime> min() {

@@ -48,6 +48,11 @@ import java.util.OptionalLong;
  * empty in place of refusing, and {@link #isValid} a boolean; neither calls the refusal, and neither makes an
  * exception.
  *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. The one exception is a bound on the text's length: {@code 007} reads under
+ * {@code allowLeadingZeros} and {@code minLength(3)}, and its write, {@code 7}, is refused for {@code MIN_LENGTH}.
+ *
  * <p>A write appends to a {@link StringBuilder} the count's text, {@code -} before a negative count and its digits with
  * no leading zero, which a read of this format gives back as the same count. It refuses where that read would refuse
  * the text, its length and its digits among it, and an instant with a fraction of a second, which the form has no text
@@ -296,32 +301,27 @@ public final class EpochSecondsFormat {
     }
 
     /**
-     * What a write of the count of {@code seconds} would be refused for: the first option it breaks, {@code minLength}
-     * and {@code maxLength} by the length of the text a write would make and then the bounds, or empty where it would
-     * be written. No text is made but where {@code maxDigits} refuses it.
-     *
-     * @throws DateTimeSyntaxException for {@link DateTimeSyntaxException.Reason#DIGIT} where the count has more digits
-     *         than {@code maxDigits}, which is no constraint, at the index of the first digit past it in the text a
-     *         write would make, as the library's write refusal answers it
+     * Whether a write of the count {@code seconds} would succeed: true exactly when the same format's write of it
+     * would write it, and false where it would refuse it, for the length of the text it would make, its digits past
+     * {@code maxDigits}, or a bound. It calls neither refusal, makes no text, and allocates nothing. Every count a
+     * read of this format answers is writable, but where only {@code minLength} refuses its one spelling, which has
+     * no leading zero: {@code 007}, read under {@code allowLeadingZeros}, is written {@code 7}.
      */
-    public Optional<Constraint> violation(long seconds) {
-        return Optional.ofNullable(broken(seconds, WriteRefusal.throwing(), null));
+    public boolean isWritable(long seconds) {
+        int length = EpochSecondsGrammar.length(seconds);
+        return length >= minLength && length <= maxLength && length - (seconds < 0 ? 1 : 0) <= maxDigits
+                && judge(seconds) == null;
     }
 
     /**
-     * What a write of {@code instant}'s count would be refused for, as {@link #violation(long)} answers it.
+     * Whether a write of {@code instant}'s count would succeed, as {@link #isWritable(long)} answers it: false too for
+     * an instant with a fraction of a second, which a count cannot spell.
      *
-     * @throws EpochSecondsTextException for an instant with a fraction of a second, which the form cannot spell and no
-     *         option names, as the library's write refusal answers it
-     * @throws DateTimeSyntaxException as {@link #violation(long)} throws it
      * @throws NullPointerException if {@code instant} is null
      */
-    public Optional<Constraint> violation(Instant instant) {
+    public boolean isWritable(Instant instant) {
         Objects.requireNonNull(instant, "instant");
-        if (instant.getNano() != 0) {
-            throw WriteRefusal.throwing().unwritable(instant, this, EpochSecondsTextException.Reason.FRACTION);
-        }
-        return Optional.ofNullable(broken(instant.getEpochSecond(), WriteRefusal.throwing(), instant));
+        return instant.getNano() == 0 && isWritable(instant.getEpochSecond());
     }
 
     /** Whether a count's text may be led by zeros; false unless it is set. */

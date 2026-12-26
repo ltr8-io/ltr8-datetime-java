@@ -48,7 +48,7 @@ class ConstraintEquivalenceTest {
             for (int v = 0; v < VALUES; v++) {
                 LocalDate value = pool.get(random.nextInt(pool.size()));
                 assertEquals(bounds.judge(value, LocalDate::compareTo).map(Enum::name),
-                        format.violation(value).map(Enum::name), () -> bounds + " " + value);
+                        Broken.of(out -> format.write(out, value)).map(Enum::name), () -> bounds + " " + value);
             }
         }
     }
@@ -76,7 +76,7 @@ class ConstraintEquivalenceTest {
                 OffsetTime value = pool.get(random.nextInt(pool.size()));
                 Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
                         value.getNano()).or(() -> bounds.judge(value, RegexDateTimeReads.TIME_ORDER));
-                assertEquals(expected.map(Enum::name), format.violation(value).map(Enum::name),
+                assertEquals(expected.map(Enum::name), Broken.of(out -> format.write(out, value)).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
         }
@@ -105,14 +105,14 @@ class ConstraintEquivalenceTest {
                 OffsetDateTime value = pool.get(random.nextInt(pool.size()));
                 Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
                         value.getNano()).or(() -> bounds.judge(value, RegexDateTimeReads.DATE_TIME_ORDER));
-                assertEquals(expected.map(Enum::name), format.violation(value).map(Enum::name),
+                assertEquals(expected.map(Enum::name), Broken.of(out -> format.write(out, value)).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
         }
     }
 
     /**
-     * A parse counts a text's seconds itself, where {@code violation} takes them from {@code java.time}. The two meet
+     * A parse counts a text's seconds itself, where a write of a value takes them from {@code java.time}. The two meet
      * where a format whose one instant is {@code java.time}'s admits the text: every day a text names, each at a time
      * and an offset of its own.
      */

@@ -15,6 +15,7 @@ import java.lang.reflect.Modifier;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -325,48 +326,75 @@ class CallerFunctionsTest {
         assertEquals(Optional.empty(), periods.tryReadValue("P18M", period));
     }
 
-    /** {@code isValid} and {@code violation} state what the options admit, and call neither function. */
+    /** A refusal of {@code type} that fails the test where any of its methods is called. */
+    private static <T> T never(Class<T> type) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> {
+                    throw new AssertionError(type.getSimpleName() + "." + method.getName() + " was called");
+                }));
+    }
+
+    /** {@code isValid} and {@code isWritable} state what the options admit, and call neither refusal. */
     @Test
-    void isValidAndViolationCallNeitherFunction() {
+    void isValidAndIsWritableCallNeitherRefusal() {
         byte[] octets = "[2026-01-31][1999-12-31]".getBytes(StandardCharsets.US_ASCII);
-        DateFormat dates = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).readRefusal(dateNever()).build();
+        DateFormat dates = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).readRefusal(dateNever())
+                .writeRefusal(never(DateFormat.WriteRefusal.class)).build();
         assertTrue(dates.isValid("2026-01-31"));
         assertTrue(dates.isValid("[2026-01-31]", 1, 11));
         assertTrue(dates.isValid(octets, 1, 11));
         assertFalse(dates.isValid("2026-13-01"));
         assertFalse(dates.isValid(octets, 13, 23));
-        assertEquals(Optional.of(DateConstraintException.Constraint.MIN), dates.violation(LocalDate.of(1999, 1, 1)));
+        assertFalse(dates.isWritable(LocalDate.of(1999, 1, 1)));
+        assertFalse(dates.isWritable(10_000, 1, 1));
+        assertTrue(dates.isWritable(2026, 1, 31));
 
-        TimeFormat times = TimeFormat.builder().fractionDigits(0).readRefusal(timeNever()).build();
+        TimeFormat times = TimeFormat.builder().fractionDigits(0).readRefusal(timeNever())
+                .writeRefusal(never(TimeFormat.WriteRefusal.class)).build();
         assertTrue(times.isValid("10:15:30Z"));
         assertFalse(times.isValid("10:15:30.5Z"));
         assertFalse(times.isValid("24:00:00Z".getBytes(StandardCharsets.US_ASCII), 0, 9));
-        assertEquals(Optional.empty(), times.violation(OffsetTime.of(10, 15, 30, 0, ZoneOffset.UTC)));
+        assertTrue(times.isWritable(OffsetTime.of(10, 15, 30, 0, ZoneOffset.UTC)));
+        assertFalse(times.isWritable(OffsetTime.of(10, 15, 30, 0, ZoneOffset.ofTotalSeconds(3_630))));
+        assertFalse(times.isWritable(10, 15, 30, 5, 0, false));
 
-        DateTimeFormat dateTimes = DateTimeFormat.builder().fractionDigits(0).readRefusal(dateTimeNever()).build();
+        DateTimeFormat dateTimes = DateTimeFormat.builder().fractionDigits(0).readRefusal(dateTimeNever())
+                .writeRefusal(never(DateTimeFormat.WriteRefusal.class)).build();
         assertTrue(dateTimes.isValid("[2026-01-31T10:15:30Z]", 1, 21));
         assertFalse(dateTimes.isValid("2026-01-31T10:15:30.5Z"));
         assertFalse(dateTimes.isValid("2026-01-31"));
+        assertFalse(dateTimes.isWritable(OffsetDateTime.of(2026, 1, 31, 10, 0, 0, 5, ZoneOffset.UTC)));
+        assertFalse(dateTimes.isWritable(OffsetDateTime.of(10_000, 1, 1, 0, 0, 0, 0, ZoneOffset.ofHours(1))));
 
         DurationFormat durations = DurationFormat.builder().maxLength(8).multipleOf(Duration.ofMinutes(15))
-                .readRefusal(durationNever()).build();
+                .readRefusal(durationNever()).writeRefusal(never(DurationFormat.WriteRefusal.class)).build();
         assertTrue(durations.isValid("PT15M"));
         assertFalse(durations.isValid("PT10M"));
         assertFalse(durations.isValid("PT000015M"));
         assertFalse(durations.isValid("P1M".getBytes(StandardCharsets.US_ASCII), 0, 3));
-        assertEquals(Optional.of(DurationConstraintException.Constraint.MULTIPLE_OF),
-                durations.violation(Duration.ofMinutes(10)));
+        assertFalse(durations.isWritable(Duration.ofMinutes(10)));
+        assertFalse(durations.isWritable(Duration.ofSeconds(Long.MAX_VALUE)));
+        assertFalse(durations.isWritable(Duration.ofSeconds(1)));
 
         PeriodFormat periods = PeriodFormat.builder().minLength(3).multipleOf(Period.ofYears(1))
-                .readRefusal(periodNever()).build();
+                .readRefusal(periodNever()).writeRefusal(never(PeriodFormat.WriteRefusal.class)).build();
         assertTrue(periods.isValid("P2Y"));
         assertFalse(periods.isValid("P1"));
         assertFalse(periods.isValid("P18M"));
         assertFalse(periods.isValid("P1D".getBytes(StandardCharsets.US_ASCII), 0, 3));
-        assertEquals(Optional.empty(), periods.violation(Period.ofYears(3)));
+        assertTrue(periods.isWritable(Period.ofYears(3)));
+        assertFalse(periods.isWritable(Period.ofDays(1)));
+        assertFalse(periods.isWritable(Period.ofYears(Integer.MAX_VALUE)));
+        assertFalse(periods.isWritable(1));
+        EpochSecondsFormat counts = EpochSecondsFormat.builder().maxDigits(2).minLength(2)
+                .writeRefusal(never(EpochSecondsFormat.WriteRefusal.class)).build();
+        assertTrue(counts.isWritable(12));
+        assertFalse(counts.isWritable(7));
+        assertFalse(counts.isWritable(123));
+        assertFalse(counts.isWritable(Instant.ofEpochSecond(12, 1)));
     }
 
-    /** A value function that returns null makes {@code readValue} return null and {@code tryReadValue} empty. */
+    /** A value function's null is a {@code NullPointerException} to {@code readValue} and {@code tryReadValue}. */
     @Test
     void aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue() {
         List<Executable> reads = List.of(

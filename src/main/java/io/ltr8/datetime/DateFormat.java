@@ -24,6 +24,10 @@ import java.util.Optional;
  * refused read throws what the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in
  * place of refusing, and {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
  *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. Every date read is written.
+ *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value:
  * {@code YYYY-MM-DD}, the one spelling a date has. It refuses where that read would refuse the text, and a value the
  * form has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a
@@ -221,28 +225,26 @@ public final class DateFormat {
     }
 
     /**
-     * What a write of {@code date} would be refused for: the first option it breaks, or empty where it would be
-     * written. No text is made.
+     * Whether a write of {@code date} would succeed: true exactly when the same format's write of it would write it,
+     * and false where it would refuse it, for a year the form cannot spell or an option. It calls neither refusal,
+     * makes no text, and allocates nothing. Every date a read of this format answers is writable.
      *
-     * @throws DateTimeTextException for a year outside {@code 0000} to {@code 9999}, which the form cannot spell and
-     *         no option names, as the library's write refusal answers it
      * @throws NullPointerException if {@code date} is null
      */
-    public Optional<Constraint> violation(LocalDate date) {
+    public boolean isWritable(LocalDate date) {
         Objects.requireNonNull(date, "date");
-        return Optional.ofNullable(broken(date.getYear(), date.getMonthValue(), date.getDayOfMonth(), false,
-                WriteRefusal.throwing(), date));
+        int year = date.getYear();
+        return year >= 0 && year <= Formats.LARGEST_YEAR && judge(key(year, date.getMonthValue(),
+                date.getDayOfMonth())) == null;
     }
 
     /**
-     * What a write of the parts would be refused for, as {@link #violation(LocalDate)} answers it.
-     *
-     * @throws DateTimeTextException as {@link #violation(LocalDate)} throws it
-     * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
-     *         month, which no read hands a value function
+     * Whether a write of the parts would succeed, as {@link #isWritable(LocalDate)} answers it: false too for parts no
+     * read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
      */
-    public Optional<Constraint> violation(int year, int month, int day) {
-        return Optional.ofNullable(broken(year, month, day, true, WriteRefusal.throwing(), null));
+    public boolean isWritable(int year, int month, int day) {
+        return year >= 0 && year <= Formats.LARGEST_YEAR && month >= 1 && month <= 12 && day >= 1
+                && day <= DateTimeGrammar.lengthOfMonth(year, month) && judge(key(year, month, day)) == null;
     }
 
     public Optional<LocalDate> min() {

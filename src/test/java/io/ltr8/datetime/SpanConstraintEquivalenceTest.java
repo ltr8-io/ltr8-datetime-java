@@ -75,8 +75,8 @@ class SpanConstraintEquivalenceTest {
             for (int v = 0; v < VALUES; v++) {
                 Duration value = DURATIONS.get(random.nextInt(DURATIONS.size()));
                 assertEquals(RegexSpanReads.judge(value, fractionDigits, min, exclusiveMin, max, exclusiveMax,
-                        multipleOf).map(Enum::name), format.violation(value).map(Enum::name), () -> options + " "
-                        + value);
+                        multipleOf).map(Enum::name), Broken.of(out -> format.write(out, value)).map(Enum::name),
+                        () -> options + " " + value);
             }
         }
         assertTrue(built > CONFIGURATIONS / 10, "built: " + built);
@@ -114,16 +114,18 @@ class SpanConstraintEquivalenceTest {
                 Period value = random.nextInt(4) == 0 ? UNREAD.get(random.nextInt(UNREAD.size()))
                         : PERIODS.get(random.nextInt(PERIODS.size()));
                 if (value.getDays() != 0) {
-                    assertThrows(IllegalArgumentException.class, () -> format.violation(value), value::toString);
+                    assertThrows(IllegalArgumentException.class, () -> Broken.of(out -> format.write(out, value)),
+                            value::toString);
                     continue;
                 }
                 if (value.toTotalMonths() != (int) value.toTotalMonths()) {
                     assertEquals(SpanTextException.Reason.MONTHS_RANGE, assertThrows(SpanTextException.class,
-                            () -> format.violation(value), value::toString).reason());
+                            () -> Broken.of(out -> format.write(out, value)), value::toString).reason());
                     continue;
                 }
                 assertEquals(RegexSpanReads.judge(value, min, exclusiveMin, max, exclusiveMax, multipleOf)
-                        .map(Enum::name), format.violation(value).map(Enum::name), () -> options + " " + value);
+                        .map(Enum::name), Broken.of(out -> format.write(out, value)).map(Enum::name),
+                        () -> options + " " + value);
             }
         }
         assertTrue(built > CONFIGURATIONS / 10, "built: " + built);
@@ -132,14 +134,16 @@ class SpanConstraintEquivalenceTest {
     @Test
     void aDurationPastTheMagnitudeHasNoVerdict() {
         for (Duration beyond : BEYOND) {
-            assertThrows(IllegalArgumentException.class, () -> DurationFormat.STANDARD.violation(beyond), beyond::toString);
+            assertThrows(IllegalArgumentException.class,
+                    () -> Broken.of(out -> DurationFormat.STANDARD.write(out, beyond)), beyond::toString);
         }
     }
 
     @Test
     void aPeriodWithDaysHasNoVerdict() {
         for (Period days : List.of(Period.ofDays(3), Period.of(0, 1, 3), Period.ofDays(-1))) {
-            assertThrows(IllegalArgumentException.class, () -> PeriodFormat.STANDARD.violation(days), days::toString);
+            assertThrows(IllegalArgumentException.class,
+                    () -> Broken.of(out -> PeriodFormat.STANDARD.write(out, days)), days::toString);
         }
     }
 
