@@ -1,11 +1,11 @@
 package io.ltr8.datetime;
 
 /**
- * Every refusal of a text by a read of {@link Durations} and {@link Periods} and their parsers, of one of three
- * kinds, each asking its receiver for a different remedy:
+ * Every refusal of a text by a read of {@link DurationFormat} and {@link PeriodFormat}, and of a value by their
+ * writes, of one of three kinds, each asking its receiver for a different remedy:
  * <ul>
  * <li>{@link SpanSyntaxException}: the text is not of the form, and must change;</li>
- * <li>{@link DurationConstraintException} and {@link PeriodConstraintException}: an option of the parser refuses the
+ * <li>{@link DurationConstraintException} and {@link PeriodConstraintException}: an option of the format refuses the
  * text's length or the span, and the option can be moved;</li>
  * <li>{@link SpanLimitException}: the span passes a limit of this library's that no option moves, and the value
  * needs another reader, or to be stored another way.</li>

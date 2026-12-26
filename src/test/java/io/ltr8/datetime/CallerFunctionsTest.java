@@ -1,5 +1,6 @@
 package io.ltr8.datetime;
 
+import static io.ltr8.datetime.Handed.handed;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,12 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import io.ltr8.datetime.SpanSyntaxException.Reason;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -24,211 +25,232 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.function.IntFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /**
- * A caller's value and refusal functions, bound to a parser by its builder: what each is given, which read calls which,
- * that the throwing refusal is what {@code parse} throws by default, that octets read as the characters they hold, and
- * that a writer writes the text a read gives back the fields of, refusing before it writes anything.
+ * A caller's value function, given at the read, and a caller's refusal, given to the builder: what each is handed,
+ * which read calls which, that the throwing refusal is what a read throws by default, that octets read as the
+ * characters they hold, and that a writer writes the text a read gives back the fields of, refusing before it writes
+ * anything. A refusal answers the exception to throw; {@link Handed} carries what a test's refusal is handed.
  */
 class CallerFunctionsTest {
 
     @Test
     void aDateIsGivenItsFields() {
-        assertEquals("2026-1-31", Dates.parser().reading((y, m, d) -> y + "-" + m + "-" + d, DateRefusal.throwing())
-                .build().parse("2026-01-31"));
-        assertEquals("MONTH 5 the month at index 5 is outside 01 to 12 in 2026-13-01", Dates.parser().reading(
-                (y, m, d) -> "", DateRefusal.of((text, from, to, reason, index) -> reason + " " + index + " "
-                        + DateRefusal.detail(text, from, to, reason, index) + " in " + text,
-                        DateRefusal.<String>throwing()::constraint)).build().parse("2026-13-01"));
+        assertEquals("2026-1-31", DateFormat.STANDARD.readValue("2026-01-31", (y, m, d) -> y + "-" + m + "-" + d));
+        DateFormat told = DateFormat.builder().readRefusal(Handed.date((text, from, to, reason, index) -> reason + " "
+                + index + " " + DateFormat.ReadRefusal.detail(text, from, to, reason, index) + " in " + text,
+                (text, from, to, format, constraint, year, month, day) -> fail())).build();
+        assertEquals("MONTH 5 the month at index 5 is outside 01 to 12 in 2026-13-01",
+                handed(() -> told.readValue("2026-13-01", (y, m, d) -> "")));
     }
 
     @Test
     void aTimeIsGivenItsOffsetAsWrittenAndWhetherItIsUnknown() {
-        TimeParser<String> fields = Times.parser().reading((h, m, s, n, offset, unknown) -> h + ":" + m + ":" + s + "."
-                + n + " " + offset + (unknown ? " unknown" : ""), TimeRefusal.throwing()).build();
-        assertEquals("23:59:59.999999999 86340", fields.parse("23:59:59.999999999+23:59"));
-        assertEquals("12:0:0.0 0 unknown", fields.parse("12:00:00-00:00"));
-        assertEquals("12:0:0.0 0", fields.parse("12:00:00+00:00"));
-        assertEquals("12:0:0.500000000 -3600", fields.parse("12:00:00.5-01:00"));
+        TimeValue<String> fields = (h, m, s, n, offset, unknown) -> h + ":" + m + ":" + s + "." + n + " " + offset
+                + (unknown ? " unknown" : "");
+        assertEquals("23:59:59.999999999 86340", TimeFormat.STANDARD.readValue("23:59:59.999999999+23:59", fields));
+        assertEquals("12:0:0.0 0 unknown", TimeFormat.STANDARD.readValue("12:00:00-00:00", fields));
+        assertEquals("12:0:0.0 0", TimeFormat.STANDARD.readValue("12:00:00+00:00", fields));
+        assertEquals("12:0:0.500000000 -3600", TimeFormat.STANDARD.readValue("12:00:00.5-01:00", fields));
     }
 
     @Test
     void anOffsetBeyondWhatJavaTimeHoldsIsTheSameInstantAtUtc() {
-        assertEquals(OffsetDateTime.of(2026, 1, 31, 1, 30, 0, 0, ZoneOffset.UTC), DateTimes.parser()
-                .reading(DateTimes::of, DateTimeRefusal.throwing()).build().parse("2026-01-31T21:30:00+20:00"));
+        assertEquals(OffsetDateTime.of(2026, 1, 31, 1, 30, 0, 0, ZoneOffset.UTC), DateTimeFormat.STANDARD.readValue(
+                "2026-01-31T21:30:00+20:00", DateTimes::of));
         assertEquals(OffsetTime.of(1, 30, 0, 0, ZoneOffset.UTC), Times.of(21, 30, 0, 0, 72_000, false));
-        assertEquals(DateTimes.parse("2026-01-31T21:30:00+20:00"),
+        assertEquals(DateTimeFormat.STANDARD.readOffsetDateTime("2026-01-31T21:30:00+20:00"),
                 DateTimes.of(2026, 1, 31, 21, 30, 0, 0, 72_000, false));
-        assertEquals(Times.parse("21:30:00+20:00"), Times.of(21, 30, 0, 0, 72_000, false));
+        assertEquals(TimeFormat.STANDARD.readOffsetTime("21:30:00+20:00"), Times.of(21, 30, 0, 0, 72_000, false));
     }
 
     @Test
     void aSpanIsGivenWhatItsValueHolds() {
-        DurationParser<String> durations = Durations.parser().reading((seconds, nano) -> seconds + " " + nano,
-                DurationRefusal.throwing()).build();
-        assertEquals("-2 500000000", durations.parse("-PT1.5S"));
-        assertEquals("-9223372037 145224193", durations.parse("-PT2562047H47M16.854775807S"));
-        assertEquals("1 0", durations.parse("PT1S"));
-        assertEquals(Integer.valueOf(-18), Periods.parser().reading(months -> months, PeriodRefusal.throwing()).build()
-                .parse("-P1Y6M"));
+        DurationValue<String> fields = (seconds, nano) -> seconds + " " + nano;
+        assertEquals("-2 500000000", DurationFormat.STANDARD.readValue("-PT1.5S", fields));
+        assertEquals("-9223372037 145224193", DurationFormat.STANDARD.readValue("-PT2562047H47M16.854775807S", fields));
+        assertEquals("1 0", DurationFormat.STANDARD.readValue("PT1S", fields));
+        assertEquals(Integer.valueOf(-18), PeriodFormat.STANDARD.<Integer>readValue("-P1Y6M", months -> months));
         assertEquals(Period.of(1, 6, 0), Periods.of(18));
         assertEquals(Period.of(-1, -6, 0), Periods.of(-18));
     }
 
     @Test
-    void theThrowingRefusalIsWhatParseThrows() {
-        assertSame(DateRefusal.throwing(), DateRefusal.<LocalDate>throwing());
-        DateParser<LocalDate> bound = Dates.parser().reading(LocalDate::of, DateRefusal.throwing()).build();
+    void theThrowingRefusalIsWhatAReadThrows() {
+        DateFormat given = DateFormat.builder().readRefusal(DateFormat.ReadRefusal.throwing()).build();
         for (String text : List.of("2026-02-30", "2026-01-31T", "x")) {
-            DateTimeSyntaxException expected = assertThrows(DateTimeSyntaxException.class, () -> Dates.parse(text));
-            DateTimeSyntaxException given = assertThrows(DateTimeSyntaxException.class, () -> bound.parse(text));
-            assertEquals(expected.getMessage(), given.getMessage());
-            assertEquals(expected.index(), given.index());
+            DateTimeSyntaxException expected = assertThrows(DateTimeSyntaxException.class,
+                    () -> DateFormat.STANDARD.readLocalDate(text));
+            DateTimeSyntaxException thrown = assertThrows(DateTimeSyntaxException.class,
+                    () -> given.readValue(text, LocalDate::of));
+            assertEquals(expected.getMessage(), thrown.getMessage());
+            assertEquals(expected.index(), thrown.index());
         }
-        DateParser.Builder<LocalDate> fromTwentySix = Dates.parser().min(LocalDate.of(2026, 1, 1));
+        DateFormat.Builder fromTwentySix = DateFormat.builder().min(LocalDate.of(2026, 1, 1));
         DateConstraintException expected = assertThrows(DateConstraintException.class,
-                () -> fromTwentySix.build().parse("2025-12-31"));
-        DateConstraintException given = assertThrows(DateConstraintException.class,
-                () -> fromTwentySix.reading((y, m, d) -> "", DateRefusal.of((text, from, to, reason, index) -> "syntax",
-                        DateRefusal.<String>throwing()::constraint)).build().parse("2025-12-31"));
-        assertEquals(expected.getMessage(), given.getMessage());
-        assertEquals(expected.constraint(), given.constraint());
-        PeriodParser.Builder<Period> fromAYear = Periods.parser().min(Period.ofYears(1));
-        assertEquals(assertThrows(PeriodConstraintException.class, () -> fromAYear.build().parse("P11M")).getMessage(),
-                assertThrows(PeriodConstraintException.class, () -> fromAYear.reading(months -> months,
-                        PeriodRefusal.of((text, from, to, reason, index) -> -1, PeriodRefusal.<Integer>throwing()::length,
-                                PeriodRefusal.<Integer>throwing()::constraint, PeriodRefusal.<Integer>throwing()::limit))
-                        .build().parse("P11M")).getMessage());
+                () -> fromTwentySix.build().readLocalDate("2025-12-31"));
+        DateFormat delegating = fromTwentySix.readRefusal(new DateFormat.ReadRefusal() {
+            @Override
+            public RuntimeException syntax(CharSequence text, int from, int to, DateFormat format,
+                    DateTimeSyntaxException.Reason reason, int index) {
+                return new IllegalStateException("syntax");
+            }
+
+            @Override
+            public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
+                    DateConstraintException.Constraint constraint, int year, int month, int day) {
+                return DateFormat.ReadRefusal.throwing().constraint(text, from, to, format, constraint, year, month,
+                        day);
+            }
+        }).build();
+        DateConstraintException thrown = assertThrows(DateConstraintException.class,
+                () -> delegating.readValue("2025-12-31", (y, m, d) -> ""));
+        assertEquals(expected.getMessage(), thrown.getMessage());
+        assertEquals(expected.constraint(), thrown.constraint());
+        assertEquals("syntax", assertThrows(IllegalStateException.class, () -> delegating.readLocalDate("x"))
+                .getMessage());
     }
 
     @Test
     void aRefusalOfOctetsIsHandedTheirCharactersAndIndexesIntoTheArray() {
         byte[] octets = "at 10:15:61Z;".getBytes(StandardCharsets.US_ASCII);
-        String answer = Times.parser().reading((h, m, s, n, o, u) -> "", TimeRefusal.of(
+        TimeFormat format = TimeFormat.builder().readRefusal(Handed.time(
                 (text, from, to, reason, index) -> text.subSequence(from, to) + " " + reason + " " + index,
-                TimeRefusal.<String>throwing()::constraint, TimeRefusal.<String>throwing()::limit)).build()
-                .parse(octets, 3, 12);
-        assertEquals("10:15:61Z SECOND 9", answer);
-        assertEquals(assertThrows(DateTimeSyntaxException.class, () -> Times.parse("at 10:15:61Z;", 3, 12))
-                .getMessage(), assertThrows(DateTimeSyntaxException.class, () -> Times.parse(octets, 3, 12))
+                (text, from, to, f, constraint, h, m, s, n, o, u) -> fail(), (text, from, to, limit, b, i) -> fail()))
+                .build();
+        assertEquals("10:15:61Z SECOND 9", handed(() -> format.readOffsetTime(octets, 3, 12)));
+        assertEquals(assertThrows(DateTimeSyntaxException.class,
+                () -> TimeFormat.STANDARD.readOffsetTime("at 10:15:61Z;", 3, 12))
+                .getMessage(), assertThrows(
+                DateTimeSyntaxException.class, () -> TimeFormat.STANDARD.readOffsetTime(octets, 3, 12))
                 .getMessage());
     }
 
     /**
-     * A parser built {@code reading} two functions hands each what it reads, whole, over a range of a larger text and
-     * over the octets of that range: the value function the fields, and the refusal the text, the range, the reason
-     * or constraint and the index or fields, and the parser whose options refused.
+     * A format hands each function what it reads, whole, over a range of a larger text and over the octets of that
+     * range: the value function given at the read the fields, and the refusal the text, the range, the reason or
+     * constraint and the index or fields, and the format whose options refused.
      */
     @Test
-    void theBoundFunctionsReceiveWhatEachInputHandsThem() {
-        List<Object> parsers = new ArrayList<>();
-        DateParser<String> dates = Dates.parser().min(LocalDate.of(2000, 1, 1)).reading(
-                (year, month, day) -> year + "-" + month + "-" + day,
-                DateRefusal.of((text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
-                        (text, from, to, parser, constraint, year, month, day) -> {
-                            parsers.add(parser);
-                            return told(text, from, to) + constraint + " " + year + "-" + month + "-" + day;
-                        }))
-                .build();
-        everyWay("2026-01-31", at -> "2026-1-31", dates::parse, dates::parse, dates::parse);
-        everyWay("2026-13-01", at -> "2026-13-01 " + at + " " + (at + 10) + " MONTH " + (at + 5), dates::parse,
-                dates::parse, dates::parse);
-        everyWay("1999-12-31", at -> "1999-12-31 " + at + " " + (at + 10) + " MIN 1999-12-31", dates::parse,
-                dates::parse, dates::parse);
+    void theFunctionsReceiveWhatEachInputHandsThem() {
+        List<Object> formats = new ArrayList<>();
+        DateFormat dates = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).readRefusal(Handed.date(
+                (text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
+                (text, from, to, format, constraint, year, month, day) -> {
+                    formats.add(format);
+                    return told(text, from, to) + constraint + " " + year + "-" + month + "-" + day;
+                })).build();
+        DateValue<String> date = (year, month, day) -> year + "-" + month + "-" + day;
+        everyWay("2026-01-31", at -> "2026-1-31", t -> dates.readValue(t, date),
+                (t, f, e) -> dates.readValue(t, f, e, date), (t, f, e) -> dates.readValue(t, f, e, date));
+        everyWay("2026-13-01", at -> "2026-13-01 " + at + " " + (at + 10) + " MONTH " + (at + 5),
+                t -> dates.readValue(t, date), (t, f, e) -> dates.readValue(t, f, e, date),
+                (t, f, e) -> dates.readValue(t, f, e, date));
+        everyWay("1999-12-31", at -> "1999-12-31 " + at + " " + (at + 10) + " MIN 1999-12-31",
+                t -> dates.readValue(t, date), (t, f, e) -> dates.readValue(t, f, e, date),
+                (t, f, e) -> dates.readValue(t, f, e, date));
 
-        TimeParser<String> times = Times.parser().fractionDigits(0).reading(
-                (hour, minute, second, nano, offset, unknown) -> hour + ":" + minute + ":" + second + "." + nano + " "
-                        + offset + " " + unknown,
-                TimeRefusal.of((text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
-                        (text, from, to, parser, constraint, hour, minute, second, nano, offset, unknown) -> {
-                            parsers.add(parser);
-                            return told(text, from, to) + constraint + " " + hour + ":" + minute + ":" + second + "."
-                                    + nano + " " + offset + " " + unknown;
-                        },
-                        (text, from, to, limit, bound, index) -> told(text, from, to) + limit + " " + bound + " "
-                                + index))
+        TimeFormat times = TimeFormat.builder().fractionDigits(0).readRefusal(Handed.time(
+                (text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
+                (text, from, to, format, constraint, hour, minute, second, nano, offset, unknown) -> {
+                    formats.add(format);
+                    return told(text, from, to) + constraint + " " + hour + ":" + minute + ":" + second + "." + nano
+                            + " " + offset + " " + unknown;
+                },
+                (text, from, to, limit, bound, index) -> told(text, from, to) + limit + " " + bound + " " + index))
                 .build();
-        everyWay("10:15:30-00:00", at -> "10:15:30.0 0 true", times::parse, times::parse, times::parse);
-        everyWay("24:00:00Z", at -> "24:00:00Z " + at + " " + (at + 9) + " HOUR " + at, times::parse, times::parse,
-                times::parse);
+        TimeValue<String> time = (hour, minute, second, nano, offset, unknown) -> hour + ":" + minute + ":" + second
+                + "." + nano + " " + offset + " " + unknown;
+        Whole timeWhole = t -> times.readValue(t, time);
+        Ranged timeRanged = (t, f, e) -> times.readValue(t, f, e, time);
+        Octets timeOctets = (t, f, e) -> times.readValue(t, f, e, time);
+        everyWay("10:15:30-00:00", at -> "10:15:30.0 0 true", timeWhole, timeRanged, timeOctets);
+        everyWay("24:00:00Z", at -> "24:00:00Z " + at + " " + (at + 9) + " HOUR " + at, timeWhole, timeRanged,
+                timeOctets);
         everyWay("12:00:00.5+01:00", at -> "12:00:00.5+01:00 " + at + " " + (at + 16)
-                + " FRACTION_DIGITS 12:0:0.500000000 3600 false", times::parse, times::parse, times::parse);
+                + " FRACTION_DIGITS 12:0:0.500000000 3600 false", timeWhole, timeRanged, timeOctets);
         everyWay("12:00:00.1234567890Z", at -> "12:00:00.1234567890Z " + at + " " + (at + 20) + " FRACTION_LENGTH 9 "
-                + (at + 18), times::parse, times::parse, times::parse);
+                + (at + 18), timeWhole, timeRanged, timeOctets);
 
-        DateTimeParser<String> dateTimes = DateTimes.parser().max(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
-                ZoneOffset.UTC)).reading(
-                (year, month, day, hour, minute, second, nano, offset, unknown) -> year + "-" + month + "-" + day + "T"
-                        + hour + ":" + minute + ":" + second + "." + nano + " " + offset + " " + unknown,
-                DateTimeRefusal.of((text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
-                        (text, from, to, parser, constraint, year, month, day, hour, minute, second, nano, offset,
+        DateTimeFormat dateTimes = DateTimeFormat.builder().max(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
+                ZoneOffset.UTC)).readRefusal(Handed.dateTime(
+                        (text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
+                        (text, from, to, format, constraint, year, month, day, hour, minute, second, nano, offset,
                                 unknown) -> {
-                            parsers.add(parser);
+                            formats.add(format);
                             return told(text, from, to) + constraint + " " + year + "-" + month + "-" + day + "T"
                                     + hour + ":" + minute + " " + offset;
                         },
                         (text, from, to, limit, bound, index) -> told(text, from, to) + limit + " " + bound + " "
-                                + index))
-                .build();
-        everyWay("1999-12-31T23:59:59.25+05:30", at -> "1999-12-31T23:59:59.250000000 19800 false", dateTimes::parse,
-                dateTimes::parse, dateTimes::parse);
-        everyWay("2026-01-01", at -> "2026-01-01 " + at + " " + (at + 10) + " END " + (at + 10), dateTimes::parse,
-                dateTimes::parse, dateTimes::parse);
+                                + index)).build();
+        DateTimeValue<String> dateTime = (year, month, day, hour, minute, second, nano, offset, unknown) -> year + "-"
+                + month + "-" + day + "T" + hour + ":" + minute + ":" + second + "." + nano + " " + offset + " "
+                + unknown;
+        Whole dateTimeWhole = t -> dateTimes.readValue(t, dateTime);
+        Ranged dateTimeRanged = (t, f, e) -> dateTimes.readValue(t, f, e, dateTime);
+        Octets dateTimeOctets = (t, f, e) -> dateTimes.readValue(t, f, e, dateTime);
+        everyWay("1999-12-31T23:59:59.25+05:30", at -> "1999-12-31T23:59:59.250000000 19800 false", dateTimeWhole,
+                dateTimeRanged, dateTimeOctets);
+        everyWay("2026-01-01", at -> "2026-01-01 " + at + " " + (at + 10) + " END " + (at + 10), dateTimeWhole,
+                dateTimeRanged, dateTimeOctets);
         everyWay("2026-01-01T00:00:00+05:30", at -> "2026-01-01T00:00:00+05:30 " + at + " " + (at + 25)
-                + " MAX 2026-1-1T0:0 19800", dateTimes::parse, dateTimes::parse, dateTimes::parse);
+                + " MAX 2026-1-1T0:0 19800", dateTimeWhole, dateTimeRanged, dateTimeOctets);
         everyWay("1999-01-01T00:00:00.1234567890Z", at -> "1999-01-01T00:00:00.1234567890Z " + at + " " + (at + 31)
-                + " FRACTION_LENGTH 9 " + (at + 29), dateTimes::parse, dateTimes::parse, dateTimes::parse);
+                + " FRACTION_LENGTH 9 " + (at + 29), dateTimeWhole, dateTimeRanged, dateTimeOctets);
 
-        DurationParser<String> durations = Durations.parser().maxLength(12).multipleOf(Duration.ofMinutes(15))
-                .reading((seconds, nano) -> seconds + " " + nano, DurationRefusal.of(
+        DurationFormat durations = DurationFormat.builder().maxLength(12).multipleOf(Duration.ofMinutes(15))
+                .readRefusal(Handed.duration(
                         (text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
                         (text, from, to, constraint, bound) -> told(text, from, to) + constraint + " " + bound,
-                        (text, from, to, parser, constraint, seconds, nano) -> {
-                            parsers.add(parser);
+                        (text, from, to, format, constraint, seconds, nano) -> {
+                            formats.add(format);
                             return told(text, from, to) + constraint + " " + seconds + " " + nano;
                         },
                         (text, from, to, limit, bound, index) -> told(text, from, to) + limit + " " + bound + " "
-                                + index))
-                .build();
-        everyWay("-PT1H15M", at -> "-4500 0", durations::parse, durations::parse, durations::parse);
-        everyWay("P1M", at -> "P1M " + at + " " + (at + 3) + " COMPONENT " + (at + 2), durations::parse,
-                durations::parse, durations::parse);
-        everyWay("PT1234567890H", at -> "PT1234567890H " + at + " " + (at + 13) + " MAX_LENGTH 12", durations::parse,
-                durations::parse, durations::parse);
-        everyWay("PT10M", at -> "PT10M " + at + " " + (at + 5) + " MULTIPLE_OF 600 0", durations::parse,
-                durations::parse, durations::parse);
+                                + index)).build();
+        DurationValue<String> duration = (seconds, nano) -> seconds + " " + nano;
+        Whole durationWhole = t -> durations.readValue(t, duration);
+        Ranged durationRanged = (t, f, e) -> durations.readValue(t, f, e, duration);
+        Octets durationOctets = (t, f, e) -> durations.readValue(t, f, e, duration);
+        everyWay("-PT1H15M", at -> "-4500 0", durationWhole, durationRanged, durationOctets);
+        everyWay("P1M", at -> "P1M " + at + " " + (at + 3) + " COMPONENT " + (at + 2), durationWhole, durationRanged,
+                durationOctets);
+        everyWay("PT1234567890H", at -> "PT1234567890H " + at + " " + (at + 13) + " MAX_LENGTH 12", durationWhole,
+                durationRanged, durationOctets);
+        everyWay("PT10M", at -> "PT10M " + at + " " + (at + 5) + " MULTIPLE_OF 600 0", durationWhole, durationRanged,
+                durationOctets);
         everyWay("-P106752D", at -> "-P106752D " + at + " " + (at + 9) + " MAGNITUDE 9223372036854775807 " + (at + 2),
-                durations::parse, durations::parse, durations::parse);
+                durationWhole, durationRanged, durationOctets);
 
-        PeriodParser<String> periods = Periods.parser().minLength(3).multipleOf(Period.ofYears(1)).reading(
-                months -> "months " + months, PeriodRefusal.of(
-                        (text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
+        PeriodFormat periods = PeriodFormat.builder().minLength(3).multipleOf(Period.ofYears(1)).readRefusal(
+                Handed.period((text, from, to, reason, index) -> told(text, from, to) + reason + " " + index,
                         (text, from, to, constraint, bound) -> told(text, from, to) + constraint + " " + bound,
-                        (text, from, to, parser, constraint, months) -> {
-                            parsers.add(parser);
+                        (text, from, to, format, constraint, months) -> {
+                            formats.add(format);
                             return told(text, from, to) + constraint + " " + months;
                         },
                         (text, from, to, limit, bound, index) -> told(text, from, to) + limit + " " + bound + " "
-                                + index))
-                .build();
-        everyWay("-P2Y", at -> "months -24", periods::parse, periods::parse, periods::parse);
-        everyWay("P1D", at -> "P1D " + at + " " + (at + 3) + " COMPONENT " + (at + 2), periods::parse,
-                periods::parse, periods::parse);
-        everyWay("P1", at -> "P1 " + at + " " + (at + 2) + " MIN_LENGTH 3", periods::parse, periods::parse,
-                periods::parse);
-        everyWay("P1Y6M", at -> "P1Y6M " + at + " " + (at + 5) + " MULTIPLE_OF 18", periods::parse, periods::parse,
-                periods::parse);
+                                + index)).build();
+        PeriodValue<String> period = months -> "months " + months;
+        Whole periodWhole = t -> periods.readValue(t, period);
+        Ranged periodRanged = (t, f, e) -> periods.readValue(t, f, e, period);
+        Octets periodOctets = (t, f, e) -> periods.readValue(t, f, e, period);
+        everyWay("-P2Y", at -> "months -24", periodWhole, periodRanged, periodOctets);
+        everyWay("P1D", at -> "P1D " + at + " " + (at + 3) + " COMPONENT " + (at + 2), periodWhole, periodRanged,
+                periodOctets);
+        everyWay("P1", at -> "P1 " + at + " " + (at + 2) + " MIN_LENGTH 3", periodWhole, periodRanged, periodOctets);
+        everyWay("P1Y6M", at -> "P1Y6M " + at + " " + (at + 5) + " MULTIPLE_OF 18", periodWhole, periodRanged,
+                periodOctets);
         everyWay("P2147483648M", at -> "P2147483648M " + at + " " + (at + 12) + " MONTHS_RANGE 2147483647 "
-                + (at + 1), periods::parse, periods::parse, periods::parse);
+                + (at + 1), periodWhole, periodRanged, periodOctets);
 
         List<Object> each = List.of(dates, times, dateTimes, durations, periods);
-        assertEquals(5 * 4, parsers.size());
-        for (int i = 0; i < parsers.size(); i++) {
-            assertSame(each.get(i / 4), parsers.get(i));
+        assertEquals(5 * 4, formats.size());
+        for (int i = 0; i < formats.size(); i++) {
+            assertSame(each.get(i / 4), formats.get(i));
         }
     }
 
@@ -238,22 +260,22 @@ class CallerFunctionsTest {
         String buffer = "[" + text + "]";
         int to = 1 + text.length();
         byte[] bytes = buffer.getBytes(StandardCharsets.US_ASCII);
-        assertEquals(expected.apply(0), whole.parse(text), text);
-        assertEquals(expected.apply(1), ranged.parse(buffer, 1, to), text);
-        assertEquals(expected.apply(1), octets.parse(bytes, 1, to), text);
-        assertEquals(expected.apply(1), ranged.parse(CharBuffer.wrap(buffer), 1, to), text);
+        assertEquals(expected.apply(0), handed(() -> whole.read(text)), text);
+        assertEquals(expected.apply(1), handed(() -> ranged.read(buffer, 1, to)), text);
+        assertEquals(expected.apply(1), handed(() -> octets.read(bytes, 1, to)), text);
+        assertEquals(expected.apply(1), handed(() -> ranged.read(CharBuffer.wrap(buffer), 1, to)), text);
     }
 
     private interface Whole {
-        Object parse(CharSequence text);
+        Object read(CharSequence text);
     }
 
     private interface Ranged {
-        Object parse(CharSequence text, int from, int to);
+        Object read(CharSequence text, int from, int to);
     }
 
     private interface Octets {
-        Object parse(byte[] text, int from, int to);
+        Object read(byte[] text, int from, int to);
     }
 
     private static String told(CharSequence text, int from, int to) {
@@ -261,332 +283,231 @@ class CallerFunctionsTest {
     }
 
     @Test
-    void tryParseMakesItsValueWithTheBoundFunctionAndNeverCallsTheBoundRefusal() {
-        DateParser<String> dates = Dates.parser().min(LocalDate.of(2000, 1, 1))
-                .reading((year, month, day) -> "date " + year, dateNever()).build();
-        assertEquals(Optional.of("date 2026"), dates.tryParse("2026-01-31"));
-        assertEquals(Optional.of("date 2026"), dates.tryParse("[2026-01-31]", 1, 11));
-        assertEquals(Optional.empty(), dates.tryParse("2026-13-01"));
-        assertEquals(Optional.empty(), dates.tryParse("[1999-12-31]", 1, 11));
+    void tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal() {
+        DateFormat dates = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).readRefusal(dateNever()).build();
+        DateValue<String> date = (year, month, day) -> "date " + year;
+        assertEquals(Optional.of("date 2026"), dates.tryReadValue("2026-01-31", date));
+        assertEquals(Optional.of("date 2026"), dates.tryReadValue("[2026-01-31]", 1, 11, date));
+        assertEquals(Optional.empty(), dates.tryReadValue("2026-13-01", date));
+        assertEquals(Optional.empty(), dates.tryReadValue("[1999-12-31]", 1, 11, date));
 
-        TimeParser<String> times = Times.parser().fractionDigits(0)
-                .reading((hour, minute, second, nano, offset, unknown) -> "time " + hour, timeNever()).build();
-        assertEquals(Optional.of("time 10"), times.tryParse("10:15:30Z"));
-        assertEquals(Optional.of("time 10"), times.tryParse("[10:15:30Z]", 1, 10));
-        assertEquals(Optional.empty(), times.tryParse("24:00:00Z"));
-        assertEquals(Optional.empty(), times.tryParse("10:15:30.5Z"));
+        TimeFormat times = TimeFormat.builder().fractionDigits(0).readRefusal(timeNever()).build();
+        TimeValue<String> time = (hour, minute, second, nano, offset, unknown) -> "time " + hour;
+        assertEquals(Optional.of("time 10"), times.tryReadValue("10:15:30Z", time));
+        assertEquals(Optional.of("time 10"), times.tryReadValue("[10:15:30Z]", 1, 10, time));
+        assertEquals(Optional.empty(), times.tryReadValue("24:00:00Z", time));
+        assertEquals(Optional.empty(), times.tryReadValue("10:15:30.5Z", time));
 
-        DateTimeParser<String> dateTimes = DateTimes.parser().fractionDigits(0)
-                .reading((year, month, day, hour, minute, second, nano, offset, unknown) -> "date-time " + year,
-                        dateTimeNever()).build();
-        assertEquals(Optional.of("date-time 2026"), dateTimes.tryParse("2026-01-31T10:15:30Z"));
-        assertEquals(Optional.of("date-time 2026"), dateTimes.tryParse("[2026-01-31T10:15:30Z]", 1, 21));
-        assertEquals(Optional.empty(), dateTimes.tryParse("2026-01-31"));
-        assertEquals(Optional.empty(), dateTimes.tryParse("2026-01-31T10:15:30.5Z"));
+        DateTimeFormat dateTimes = DateTimeFormat.builder().fractionDigits(0).readRefusal(dateTimeNever()).build();
+        DateTimeValue<String> dateTime = (year, month, day, hour, minute, second, nano, offset, unknown) ->
+                "date-time " + year;
+        assertEquals(Optional.of("date-time 2026"), dateTimes.tryReadValue("2026-01-31T10:15:30Z", dateTime));
+        assertEquals(Optional.of("date-time 2026"), dateTimes.tryReadValue("[2026-01-31T10:15:30Z]", 1, 21,
+                dateTime));
+        assertEquals(Optional.empty(), dateTimes.tryReadValue("2026-01-31", dateTime));
+        assertEquals(Optional.empty(), dateTimes.tryReadValue("2026-01-31T10:15:30.5Z", dateTime));
 
-        DurationParser<String> durations = Durations.parser().maxLength(8).multipleOf(Duration.ofMinutes(15))
-                .reading((seconds, nano) -> "duration " + seconds, durationNever())
-                .build();
-        assertEquals(Optional.of("duration 900"), durations.tryParse("PT15M"));
-        assertEquals(Optional.of("duration 900"), durations.tryParse("[PT15M]", 1, 6));
-        assertEquals(Optional.empty(), durations.tryParse("P1M"));
-        assertEquals(Optional.empty(), durations.tryParse("PT10M"));
-        assertEquals(Optional.empty(), durations.tryParse("PT000015M"));
+        DurationFormat durations = DurationFormat.builder().maxLength(8).multipleOf(Duration.ofMinutes(15))
+                .readRefusal(durationNever()).build();
+        DurationValue<String> duration = (seconds, nano) -> "duration " + seconds;
+        assertEquals(Optional.of("duration 900"), durations.tryReadValue("PT15M", duration));
+        assertEquals(Optional.of("duration 900"), durations.tryReadValue("[PT15M]", 1, 6, duration));
+        assertEquals(Optional.empty(), durations.tryReadValue("P1M", duration));
+        assertEquals(Optional.empty(), durations.tryReadValue("PT10M", duration));
+        assertEquals(Optional.empty(), durations.tryReadValue("PT000015M", duration));
 
-        PeriodParser<String> periods = Periods.parser().minLength(3).multipleOf(Period.ofYears(1))
-                .reading(months -> "period " + months, periodNever()).build();
-        assertEquals(Optional.of("period 24"), periods.tryParse("P2Y"));
-        assertEquals(Optional.of("period 24"), periods.tryParse("[P2Y]", 1, 4));
-        assertEquals(Optional.empty(), periods.tryParse("P1D"));
-        assertEquals(Optional.empty(), periods.tryParse("P1"));
-        assertEquals(Optional.empty(), periods.tryParse("P18M"));
+        PeriodFormat periods = PeriodFormat.builder().minLength(3).multipleOf(Period.ofYears(1))
+                .readRefusal(periodNever()).build();
+        PeriodValue<String> period = months -> "period " + months;
+        assertEquals(Optional.of("period 24"), periods.tryReadValue("P2Y", period));
+        assertEquals(Optional.of("period 24"), periods.tryReadValue("[P2Y]", 1, 4, period));
+        assertEquals(Optional.empty(), periods.tryReadValue("P1D", period));
+        assertEquals(Optional.empty(), periods.tryReadValue("P1", period));
+        assertEquals(Optional.empty(), periods.tryReadValue("P18M", period));
     }
 
-    /** {@code isValid} and {@code violation} state what the options admit, and call neither function. */
+    /** A refusal of {@code type} that fails the test where any of its methods is called. */
+    private static <T> T never(Class<T> type) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> {
+                    throw new AssertionError(type.getSimpleName() + "." + method.getName() + " was called");
+                }));
+    }
+
+    /** {@code isValid} and {@code isWritable} state what the options admit, and call neither refusal. */
     @Test
-    void isValidAndViolationCallNeitherFunction() {
+    void isValidAndIsWritableCallNeitherRefusal() {
         byte[] octets = "[2026-01-31][1999-12-31]".getBytes(StandardCharsets.US_ASCII);
-        DateParser<Object> dates = Dates.parser().min(LocalDate.of(2000, 1, 1))
-                .reading((year, month, day) -> fail("value"), dateNever()).build();
+        DateFormat dates = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).readRefusal(dateNever())
+                .writeRefusal(never(DateFormat.WriteRefusal.class)).build();
         assertTrue(dates.isValid("2026-01-31"));
         assertTrue(dates.isValid("[2026-01-31]", 1, 11));
         assertTrue(dates.isValid(octets, 1, 11));
         assertFalse(dates.isValid("2026-13-01"));
         assertFalse(dates.isValid(octets, 13, 23));
-        assertEquals(Optional.of(DateConstraintException.Constraint.MIN), dates.violation(LocalDate.of(1999, 1, 1)));
+        assertFalse(dates.isWritable(LocalDate.of(1999, 1, 1)));
+        assertFalse(dates.isWritable(10_000, 1, 1));
+        assertTrue(dates.isWritable(2026, 1, 31));
 
-        TimeParser<Object> times = Times.parser().fractionDigits(0)
-                .reading((hour, minute, second, nano, offset, unknown) -> fail("value"), timeNever()).build();
+        TimeFormat times = TimeFormat.builder().fractionDigits(0).readRefusal(timeNever())
+                .writeRefusal(never(TimeFormat.WriteRefusal.class)).build();
         assertTrue(times.isValid("10:15:30Z"));
         assertFalse(times.isValid("10:15:30.5Z"));
         assertFalse(times.isValid("24:00:00Z".getBytes(StandardCharsets.US_ASCII), 0, 9));
-        assertEquals(Optional.empty(), times.violation(OffsetTime.of(10, 15, 30, 0, ZoneOffset.UTC)));
+        assertTrue(times.isWritable(OffsetTime.of(10, 15, 30, 0, ZoneOffset.UTC)));
+        assertFalse(times.isWritable(OffsetTime.of(10, 15, 30, 0, ZoneOffset.ofTotalSeconds(3_630))));
+        assertFalse(times.isWritable(10, 15, 30, 5, 0, false));
 
-        DateTimeParser<Object> dateTimes = DateTimes.parser().fractionDigits(0)
-                .reading((year, month, day, hour, minute, second, nano, offset, unknown) -> fail("value"),
-                        dateTimeNever()).build();
+        DateTimeFormat dateTimes = DateTimeFormat.builder().fractionDigits(0).readRefusal(dateTimeNever())
+                .writeRefusal(never(DateTimeFormat.WriteRefusal.class)).build();
         assertTrue(dateTimes.isValid("[2026-01-31T10:15:30Z]", 1, 21));
         assertFalse(dateTimes.isValid("2026-01-31T10:15:30.5Z"));
         assertFalse(dateTimes.isValid("2026-01-31"));
+        assertFalse(dateTimes.isWritable(OffsetDateTime.of(2026, 1, 31, 10, 0, 0, 5, ZoneOffset.UTC)));
+        assertFalse(dateTimes.isWritable(OffsetDateTime.of(10_000, 1, 1, 0, 0, 0, 0, ZoneOffset.ofHours(1))));
 
-        DurationParser<Object> durations = Durations.parser().maxLength(8).multipleOf(Duration.ofMinutes(15))
-                .reading((seconds, nano) -> fail("value"), durationNever()).build();
+        DurationFormat durations = DurationFormat.builder().maxLength(8).multipleOf(Duration.ofMinutes(15))
+                .readRefusal(durationNever()).writeRefusal(never(DurationFormat.WriteRefusal.class)).build();
         assertTrue(durations.isValid("PT15M"));
         assertFalse(durations.isValid("PT10M"));
         assertFalse(durations.isValid("PT000015M"));
         assertFalse(durations.isValid("P1M".getBytes(StandardCharsets.US_ASCII), 0, 3));
-        assertEquals(Optional.of(DurationConstraintException.Constraint.MULTIPLE_OF),
-                durations.violation(Duration.ofMinutes(10)));
+        assertFalse(durations.isWritable(Duration.ofMinutes(10)));
+        assertFalse(durations.isWritable(Duration.ofSeconds(Long.MAX_VALUE)));
+        assertFalse(durations.isWritable(Duration.ofSeconds(1)));
 
-        PeriodParser<Object> periods = Periods.parser().minLength(3).multipleOf(Period.ofYears(1))
-                .reading(months -> fail("value"), periodNever()).build();
+        PeriodFormat periods = PeriodFormat.builder().minLength(3).multipleOf(Period.ofYears(1))
+                .readRefusal(periodNever()).writeRefusal(never(PeriodFormat.WriteRefusal.class)).build();
         assertTrue(periods.isValid("P2Y"));
         assertFalse(periods.isValid("P1"));
         assertFalse(periods.isValid("P18M"));
         assertFalse(periods.isValid("P1D".getBytes(StandardCharsets.US_ASCII), 0, 3));
-        assertEquals(Optional.empty(), periods.violation(Period.ofYears(3)));
+        assertTrue(periods.isWritable(Period.ofYears(3)));
+        assertFalse(periods.isWritable(Period.ofDays(1)));
+        assertFalse(periods.isWritable(Period.ofYears(Integer.MAX_VALUE)));
+        assertFalse(periods.isWritable(1));
+        EpochSecondsFormat counts = EpochSecondsFormat.builder().maxDigits(2).minLength(2)
+                .writeRefusal(never(EpochSecondsFormat.WriteRefusal.class)).build();
+        assertTrue(counts.isWritable(12));
+        assertFalse(counts.isWritable(7));
+        assertFalse(counts.isWritable(123));
+        assertFalse(counts.isWritable(Instant.ofEpochSecond(12, 1)));
     }
 
-    /** A value function that returns null makes {@code parse} return null and {@code tryParse} empty. */
+    /** A value function's null is a {@code NullPointerException} to {@code readValue} and {@code tryReadValue}. */
     @Test
-    void aValueReturningNullIsNullToParseAndEmptyToTryParse() {
-        DateParser<Object> dates = Dates.parser().reading((year, month, day) -> null, DateRefusal.throwing()).build();
-        assertNull(dates.parse("2026-01-31"));
-        assertEquals(Optional.empty(), dates.tryParse("2026-01-31"));
-        TimeParser<Object> times = Times.parser().reading((hour, minute, second, nano, offset, unknown) -> null,
-                TimeRefusal.throwing()).build();
-        assertNull(times.parse("10:15:30Z"));
-        assertEquals(Optional.empty(), times.tryParse("10:15:30Z"));
-        DateTimeParser<Object> dateTimes = DateTimes.parser().reading(
-                (year, month, day, hour, minute, second, nano, offset, unknown) -> null, DateTimeRefusal.throwing())
-                .build();
-        assertNull(dateTimes.parse("2026-01-31T10:15:30Z"));
-        assertEquals(Optional.empty(), dateTimes.tryParse("2026-01-31T10:15:30Z"));
-        DurationParser<Object> durations = Durations.parser().reading((seconds, nano) -> null,
-                DurationRefusal.throwing()).build();
-        assertNull(durations.parse("PT1H"));
-        assertEquals(Optional.empty(), durations.tryParse("PT1H"));
-        PeriodParser<Object> periods = Periods.parser().reading(months -> null, PeriodRefusal.throwing()).build();
-        assertNull(periods.parse("P1Y"));
-        assertEquals(Optional.empty(), periods.tryParse("P1Y"));
-    }
-
-    /** The README's validating parser: it agrees with {@code isValid}, and its refusal is told why and where. */
-    @Test
-    void aBooleanParserValidatesAndItsRefusalKeepsTheReasonAndIndex() {
-        final class Why {
-            Enum<?> code;
-            int index = -1;
+    void aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue() {
+        List<Executable> reads = List.of(
+                () -> DateFormat.STANDARD.readValue("2026-01-31", (year, month, day) -> null),
+                () -> DateFormat.STANDARD.tryReadValue("2026-01-31", (year, month, day) -> null),
+                () -> DateFormat.STANDARD.readValue("2026-01-31".getBytes(StandardCharsets.US_ASCII), 0, 10,
+                        (year, month, day) -> null),
+                () -> TimeFormat.STANDARD.readValue("10:15:30Z", (hour, minute, second, nano, offset, unknown) -> null),
+                () -> TimeFormat.STANDARD.tryReadValue("10:15:30Z",
+                        (hour, minute, second, nano, offset, unknown) -> null),
+                () -> DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z",
+                        (year, month, day, hour, minute, second, nano, offset, unknown) -> null),
+                () -> DateTimeFormat.STANDARD.tryReadValue("2026-01-31T10:15:30Z",
+                        (year, month, day, hour, minute, second, nano, offset, unknown) -> null),
+                () -> DurationFormat.STANDARD.readValue("PT1H", (seconds, nano) -> null),
+                () -> DurationFormat.STANDARD.tryReadValue("PT1H", (seconds, nano) -> null),
+                () -> PeriodFormat.STANDARD.readValue("P1Y", months -> null),
+                () -> PeriodFormat.STANDARD.tryReadValue("P1Y", months -> null),
+                () -> EpochSecondsFormat.STANDARD.readValue("7", seconds -> null),
+                () -> EpochSecondsFormat.STANDARD.tryReadValue("7", seconds -> null));
+        for (Executable read : reads) {
+            assertEquals("the value function returned null", assertThrows(NullPointerException.class, read)
+                    .getMessage());
         }
-        Why why = new Why();
-        DateTimeParser<Boolean> valid = DateTimes.parser()
-                .min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC))
-                .reading((year, month, day, hour, minute, second, nano, offset, unknown) -> Boolean.TRUE,
-                        DateTimeRefusal.of(
-                                (text, from, to, reason, index) -> {
-                                    why.code = reason;
-                                    why.index = index;
-                                    return Boolean.FALSE;
-                                },
-                                (text, from, to, parser, constraint, year, month, day, hour, minute, second, nano,
-                                        offset, unknown) -> {
-                                    why.code = constraint;
-                                    return Boolean.FALSE;
-                                },
-                                (text, from, to, limit, bound, index) -> {
-                                    why.code = limit;
-                                    why.index = index;
-                                    return Boolean.FALSE;
-                                }))
-                .build();
-        assertSame(Boolean.TRUE, valid.parse("2026-01-31T10:15:30Z"));
-        assertSame(Boolean.TRUE, valid.parse("[2026-01-31T10:15:30Z]", 1, 21));
-        assertSame(Boolean.TRUE, valid.parse("2026-01-31T10:15:30Z".getBytes(StandardCharsets.US_ASCII), 0, 20));
-        assertNull(why.code, "no refusal was called");
-
-        assertSame(Boolean.FALSE, valid.parse("[2026-01-31T24:15:30Z]", 1, 21));
-        assertEquals(DateTimeSyntaxException.Reason.HOUR + " 12", why.code + " " + why.index);
-        assertSame(Boolean.FALSE, valid.parse("1999-12-31T23:59:59Z"));
-        assertSame(DateTimeConstraintException.Constraint.MIN, why.code);
-        assertSame(Boolean.FALSE, valid.parse("2026-01-31T10:15:30.1234567890Z"));
-        assertEquals(DateTimeLimitException.Limit.FRACTION_LENGTH + " 29", why.code + " " + why.index);
-
-        DateTimeParser<OffsetDateTime> plain = DateTimes.parser()
-                .min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)).build();
-        for (String text : List.of("2026-01-31T10:15:30Z", "2026-01-31T10:15:60Z", "2026-01-31", "1999-12-31T00:00:00Z",
-                "2026-02-29T00:00:00Z", "")) {
-            assertEquals(plain.isValid(text), valid.parse(text), text);
-        }
+        assertEquals(Optional.empty(), DateFormat.STANDARD.tryReadValue("2026-02-30", (year, month, day) -> null),
+                "a refused text is empty, and the value function is not called");
     }
 
+    /** A builder changed after it built a format leaves that format as it was. */
     @Test
-    void readingLeavesTheBuilderItIsCalledOnAsItWas() {
+    void aBuilderChangedAfterItBuildsLeavesTheFormatAsItWas() {
         LocalDate first = LocalDate.of(2000, 1, 1);
-        DateParser.Builder<LocalDate> dates = Dates.parser().min(first);
-        DateParser<String> datesReading = dates.reading((year, month, day) -> "read", DateRefusal.throwing()).build();
-        dates.min(LocalDate.of(2010, 1, 1));
-        assertEquals(Optional.of(first), datesReading.min());
+        DateFormat.Builder dates = DateFormat.builder().min(first);
+        DateFormat built = dates.build();
+        dates.min(LocalDate.of(2010, 1, 1)).readRefusal(dateNever());
+        assertEquals(Optional.of(first), built.min());
+        assertEquals(LocalDate.of(2005, 1, 1), built.readLocalDate("2005-01-01"));
         assertEquals(Optional.of(LocalDate.of(2010, 1, 1)), dates.build().min());
-        assertEquals("read", datesReading.parse("2005-01-01"));
-        assertThrows(DateConstraintException.class, () -> dates.build().parse("2005-01-01"));
 
-        TimeParser.Builder<OffsetTime> times = Times.parser().fractionDigits(3);
-        TimeParser<String> timesReading = times.reading((hour, minute, second, nano, offset, unknown) -> "read",
-                TimeRefusal.throwing()).build();
-        times.fractionDigits(0);
-        assertEquals(OptionalInt.of(3), timesReading.fractionDigits());
-        assertEquals("read", timesReading.parse("10:15:30.5Z"));
-        assertEquals(OptionalInt.of(0), times.build().fractionDigits());
-
-        DateTimeParser.Builder<OffsetDateTime> dateTimes = DateTimes.parser().fractionDigits(3);
-        DateTimeParser<String> dateTimesReading = dateTimes.reading(
-                (year, month, day, hour, minute, second, nano, offset, unknown) -> "read", DateTimeRefusal.throwing())
-                .build();
-        dateTimes.fractionDigits(0);
-        assertEquals(OptionalInt.of(3), dateTimesReading.fractionDigits());
-        assertEquals(OptionalInt.of(0), dateTimes.build().fractionDigits());
-
-        DurationParser.Builder<Duration> durations = Durations.parser().maxLength(8);
-        DurationParser<String> durationsReading = durations.reading((seconds, nano) -> "read",
-                DurationRefusal.throwing()).build();
+        DurationFormat.Builder durations = DurationFormat.builder().maxLength(8);
+        DurationFormat durationsBuilt = durations.build();
         durations.maxLength(16);
-        assertEquals(8, durationsReading.maxLength());
-        assertEquals(16, durations.build().maxLength());
-        assertThrows(DurationConstraintException.class, () -> durationsReading.parse("PT0000001H"));
-
-        PeriodParser.Builder<Period> periods = Periods.parser().multipleOf(Period.ofYears(1));
-        PeriodParser<String> periodsReading = periods.reading(months -> "read", PeriodRefusal.throwing()).build();
-        periods.multipleOf(Period.ofMonths(6));
-        assertEquals(Optional.of(Period.ofYears(1)), periodsReading.multipleOf());
-        assertEquals(Optional.of(Period.ofMonths(6)), periods.build().multipleOf());
-    }
-
-    /** Every option given before {@code reading} is the new builder's, each read back from the parser built. */
-    @Test
-    void readingKeepsTheOptionsGivenBeforeIt() {
-        LocalDate early = LocalDate.of(2000, 1, 1);
-        LocalDate late = LocalDate.of(2030, 1, 1);
-        for (DateParser.Builder<LocalDate> dates : List.of(Dates.parser().min(early).max(late),
-                Dates.parser().exclusiveMin(early).exclusiveMax(late))) {
-            DateParser<LocalDate> plain = dates.build();
-            DateParser<String> reading = dates.reading((year, month, day) -> "", DateRefusal.throwing()).build();
-            assertEquals(List.of(plain.min(), plain.exclusiveMin(), plain.max(), plain.exclusiveMax()),
-                    List.of(reading.min(), reading.exclusiveMin(), reading.max(), reading.exclusiveMax()));
-        }
-        OffsetTime morning = OffsetTime.of(6, 0, 0, 0, ZoneOffset.UTC);
-        OffsetTime evening = OffsetTime.of(18, 0, 0, 0, ZoneOffset.UTC);
-        for (TimeParser.Builder<OffsetTime> times : List.of(Times.parser().min(morning).max(evening).fractionDigits(3),
-                Times.parser().exclusiveMin(morning).exclusiveMax(evening))) {
-            TimeParser<OffsetTime> plain = times.build();
-            TimeParser<String> reading = times.reading((hour, minute, second, nano, offset, unknown) -> "",
-                    TimeRefusal.throwing()).build();
-            assertEquals(List.of(plain.min(), plain.exclusiveMin(), plain.max(), plain.exclusiveMax(),
-                    plain.fractionDigits()), List.of(reading.min(), reading.exclusiveMin(), reading.max(),
-                    reading.exclusiveMax(), reading.fractionDigits()));
-        }
-        OffsetDateTime first = OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
-        OffsetDateTime last = OffsetDateTime.of(2030, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
-        for (DateTimeParser.Builder<OffsetDateTime> dateTimes : List.of(
-                DateTimes.parser().min(first).max(last).fractionDigits(3),
-                DateTimes.parser().exclusiveMin(first).exclusiveMax(last))) {
-            DateTimeParser<OffsetDateTime> plain = dateTimes.build();
-            DateTimeParser<String> reading = dateTimes.reading(
-                    (year, month, day, hour, minute, second, nano, offset, unknown) -> "", DateTimeRefusal.throwing())
-                    .build();
-            assertEquals(List.of(plain.min(), plain.exclusiveMin(), plain.max(), plain.exclusiveMax(),
-                    plain.fractionDigits()), List.of(reading.min(), reading.exclusiveMin(), reading.max(),
-                    reading.exclusiveMax(), reading.fractionDigits()));
-        }
-        Duration least = Duration.ofMinutes(15);
-        Duration most = Duration.ofHours(8);
-        for (DurationParser.Builder<Duration> durations : List.of(
-                Durations.parser().minLength(3).maxLength(20).min(least).max(most).fractionDigits(3)
-                        .multipleOf(least),
-                Durations.parser().exclusiveMin(least).exclusiveMax(most))) {
-            DurationParser<Duration> plain = durations.build();
-            DurationParser<String> reading = durations.reading((seconds, nano) -> "", DurationRefusal.throwing())
-                    .build();
-            assertEquals(List.of(plain.minLength(), plain.maxLength(), plain.min(), plain.exclusiveMin(), plain.max(),
-                    plain.exclusiveMax(), plain.fractionDigits(), plain.multipleOf()), List.of(reading.minLength(),
-                    reading.maxLength(), reading.min(), reading.exclusiveMin(), reading.max(), reading.exclusiveMax(),
-                    reading.fractionDigits(), reading.multipleOf()));
-        }
-        Period fewest = Period.ofMonths(6);
-        Period longest = Period.ofYears(10);
-        for (PeriodParser.Builder<Period> periods : List.of(
-                Periods.parser().minLength(3).maxLength(20).min(fewest).max(longest).multipleOf(fewest),
-                Periods.parser().exclusiveMin(fewest).exclusiveMax(longest))) {
-            PeriodParser<Period> plain = periods.build();
-            PeriodParser<String> reading = periods.reading(months -> "", PeriodRefusal.throwing()).build();
-            assertEquals(List.of(plain.minLength(), plain.maxLength(), plain.min(), plain.exclusiveMin(), plain.max(),
-                    plain.exclusiveMax(), plain.multipleOf()), List.of(reading.minLength(), reading.maxLength(),
-                    reading.min(), reading.exclusiveMin(), reading.max(), reading.exclusiveMax(),
-                    reading.multipleOf()));
-        }
+        assertEquals(8L, durationsBuilt.maxLength());
+        assertEquals(16L, durations.build().maxLength());
+        assertThrows(DurationConstraintException.class, () -> durationsBuilt.readDuration("PT0000001H"));
     }
 
     @Test
-    void readingTakesNoNullFunction() {
+    void noReadOrBuilderTakesANullFunction() {
         List<Executable> nullValues = List.of(
-                () -> Dates.parser().reading(null, DateRefusal.throwing()),
-                () -> Times.parser().reading(null, TimeRefusal.throwing()),
-                () -> DateTimes.parser().reading(null, DateTimeRefusal.throwing()),
-                () -> Durations.parser().reading(null, DurationRefusal.throwing()),
-                () -> Periods.parser().reading(null, PeriodRefusal.throwing()));
+                () -> DateFormat.STANDARD.readValue("2026-01-31", null),
+                () -> TimeFormat.STANDARD.readValue("10:15:30Z", null),
+                () -> DateTimeFormat.STANDARD.readValue("2026-01-31T10:15:30Z", null),
+                () -> DurationFormat.STANDARD.readValue("PT1H", null),
+                () -> PeriodFormat.STANDARD.readValue("P1Y", null),
+                () -> EpochSecondsFormat.STANDARD.readValue("1", null),
+                () -> DateFormat.STANDARD.tryReadValue("2026-01-31", null),
+                () -> PeriodFormat.STANDARD.tryReadValue("x", null));
         for (Executable each : nullValues) {
             assertEquals("value", assertThrows(NullPointerException.class, each).getMessage());
         }
         List<Executable> nullRefusals = List.of(
-                () -> Dates.parser().reading(LocalDate::of, null),
-                () -> Times.parser().reading(Times::of, null),
-                () -> DateTimes.parser().reading(DateTimes::of, null),
-                () -> Durations.parser().reading(Duration::ofSeconds, null),
-                () -> Periods.parser().reading(Periods::of, null));
+                () -> DateFormat.builder().readRefusal(null),
+                () -> TimeFormat.builder().writeRefusal(null),
+                () -> DateTimeFormat.builder().readRefusal(null),
+                () -> DurationFormat.builder().writeRefusal(null),
+                () -> PeriodFormat.builder().readRefusal(null),
+                () -> EpochSecondsFormat.builder().writeRefusal(null));
         for (Executable each : nullRefusals) {
             assertEquals("refusal", assertThrows(NullPointerException.class, each).getMessage());
         }
     }
 
-    /** Every field of a parser is final, so a parser built is immutable whatever its builder does after. */
+    /** Every field of a format is final, so a format built is immutable whatever its builder does after. */
     @Test
-    void aParserIsImmutableByConstruction() {
-        for (Class<?> parser : List.of(DateParser.class, TimeParser.class, DateTimeParser.class, DurationParser.class,
-                PeriodParser.class)) {
-            for (Field field : parser.getDeclaredFields()) {
+    void aFormatIsImmutableByConstruction() {
+        for (Class<?> format : List.of(DateFormat.class, TimeFormat.class, DateTimeFormat.class, DurationFormat.class,
+                PeriodFormat.class, EpochSecondsFormat.class)) {
+            for (Field field : format.getDeclaredFields()) {
                 assertTrue(Modifier.isFinal(field.getModifiers()), field::toString);
             }
         }
     }
 
-    /** A refusal for a parse that must not refuse through it: each method fails the test. */
-    private static <T> DateRefusal<T> dateNever() {
-        return DateRefusal.of((text, from, to, reason, index) -> fail("syntax"),
-                (text, from, to, parser, constraint, year, month, day) -> fail("constraint"));
+    /** A refusal for a read that must not refuse through it: each method fails the test. */
+    private static DateFormat.ReadRefusal dateNever() {
+        return Handed.date((text, from, to, reason, index) -> fail("syntax"),
+                (text, from, to, format, constraint, year, month, day) -> fail("constraint"));
     }
 
-    private static <T> TimeRefusal<T> timeNever() {
-        return TimeRefusal.of((text, from, to, reason, index) -> fail("syntax"),
-                (text, from, to, parser, constraint, hour, minute, second, nano, offset, unknown) -> fail("constraint"),
+    private static TimeFormat.ReadRefusal timeNever() {
+        return Handed.time((text, from, to, reason, index) -> fail("syntax"),
+                (text, from, to, format, constraint, hour, minute, second, nano, offset, unknown) -> fail("constraint"),
                 (text, from, to, limit, bound, index) -> fail("limit"));
     }
 
-    private static <T> DateTimeRefusal<T> dateTimeNever() {
-        return DateTimeRefusal.of((text, from, to, reason, index) -> fail("syntax"),
-                (text, from, to, parser, constraint, year, month, day, hour, minute, second, nano, offset, unknown) ->
+    private static DateTimeFormat.ReadRefusal dateTimeNever() {
+        return Handed.dateTime((text, from, to, reason, index) -> fail("syntax"),
+                (text, from, to, format, constraint, year, month, day, hour, minute, second, nano, offset, unknown) ->
                         fail("constraint"), (text, from, to, limit, bound, index) -> fail("limit"));
     }
 
-    private static <T> DurationRefusal<T> durationNever() {
-        return DurationRefusal.of((text, from, to, reason, index) -> fail("syntax"),
+    private static DurationFormat.ReadRefusal durationNever() {
+        return Handed.duration((text, from, to, reason, index) -> fail("syntax"),
                 (text, from, to, constraint, bound) -> fail("length"),
-                (text, from, to, parser, constraint, seconds, nano) -> fail("constraint"),
+                (text, from, to, format, constraint, seconds, nano) -> fail("constraint"),
                 (text, from, to, limit, bound, index) -> fail("limit"));
     }
 
-    private static <T> PeriodRefusal<T> periodNever() {
-        return PeriodRefusal.of((text, from, to, reason, index) -> fail("syntax"),
+    private static PeriodFormat.ReadRefusal periodNever() {
+        return Handed.period((text, from, to, reason, index) -> fail("syntax"),
                 (text, from, to, constraint, bound) -> fail("length"),
-                (text, from, to, parser, constraint, months) -> fail("constraint"),
+                (text, from, to, format, constraint, months) -> fail("constraint"),
                 (text, from, to, limit, bound, index) -> fail("limit"));
     }
 
@@ -594,22 +515,21 @@ class CallerFunctionsTest {
     void aWriterWritesWhatAReadGivesTheFieldsOf() {
         byte[] destination = new byte[40];
         Arrays.fill(destination, (byte) '#');
-        int end = DateTimes.writeText(2026, 1, 31, 10, 15, 30, 250_000_000, -19_800, false, ZReading.RFC_9557,
-                destination, 2);
+        int end = DateTimeFormat.STANDARD.write(destination, 2, 2026, 1, 31, 10, 15, 30, 250_000_000, -19_800, false);
         assertEquals("##2026-01-31T10:15:30.25-05:30#", new String(destination, 0, end + 1,
                 StandardCharsets.US_ASCII));
-        end = Times.writeText(12, 0, 0, 0, 0, true, ZReading.RFC_3339, destination, 0);
+        end = Written.times(ZReading.RFC_3339).write(destination, 0, 12, 0, 0, 0, 0, true);
         assertEquals("12:00:00-00:00", new String(destination, 0, end, StandardCharsets.US_ASCII));
-        assertEquals("12:0:0.0 0 true", Times.parser().reading((h, m, s, n, o, u) -> h + ":" + m + ":" + s + "." + n
-                + " " + o + " " + u, TimeRefusal.throwing()).build().parse(destination, 0, end));
-        end = Dates.writeText(2024, 2, 29, destination, 0);
+        assertEquals("12:0:0.0 0 true", TimeFormat.STANDARD.readValue(destination, 0, end, (h, m, s, n, o, u) -> h + ":"
+                + m + ":" + s + "." + n + " " + o + " " + u));
+        end = DateFormat.STANDARD.write(destination, 0, 2024, 2, 29);
         assertEquals("2024-02-29", new String(destination, 0, end, StandardCharsets.US_ASCII));
-        end = Durations.writeText(-2, 500_000_000, destination, 0);
+        end = DurationFormat.STANDARD.write(destination, 0, -2, 500_000_000);
         assertEquals("-PT1.5S", new String(destination, 0, end, StandardCharsets.US_ASCII));
-        end = Durations.writeText(-9_223_372_037L, 145_224_193, destination, 0);
-        assertEquals(Durations.text(Durations.LONGEST_NEGATED), new String(destination, 0, end,
+        end = DurationFormat.STANDARD.write(destination, 0, -9_223_372_037L, 145_224_193);
+        assertEquals(Written.duration(SpanText.LONGEST_NEGATED), new String(destination, 0, end,
                 StandardCharsets.US_ASCII));
-        end = Periods.writeText(Integer.MIN_VALUE, destination, 0);
+        end = PeriodFormat.STANDARD.write(destination, 0, Integer.MIN_VALUE);
         assertEquals("-P178956970Y8M", new String(destination, 0, end, StandardCharsets.US_ASCII));
     }
 
@@ -618,40 +538,41 @@ class CallerFunctionsTest {
         byte[] destination = new byte[30];
         Arrays.fill(destination, (byte) '#');
         byte[] untouched = destination.clone();
-        assertThrows(IndexOutOfBoundsException.class, () -> Dates.writeText(2026, 1, 31, destination, 21));
-        assertThrows(IndexOutOfBoundsException.class, () -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, 0, 0, false,
-                ZReading.RFC_9557, destination, 11));
-        assertThrows(IndexOutOfBoundsException.class, () -> Times.writeText(10, 15, 30, 1, 3600, false,
-                ZReading.RFC_9557, destination, 10));
-        assertThrows(IndexOutOfBoundsException.class, () -> Durations.writeText(1, 1, destination, 20));
-        assertThrows(IndexOutOfBoundsException.class, () -> Durations.writeText(1, 0, destination, -1));
-        assertThrows(IndexOutOfBoundsException.class, () -> Periods.writeText(18, destination, 26));
+        assertThrows(IndexOutOfBoundsException.class, () -> DateFormat.STANDARD.write(destination, 21, 2026, 1, 31));
+        assertThrows(IndexOutOfBoundsException.class, () -> DateTimeFormat.STANDARD.write(
+                destination, 11, 2026, 1, 31, 10, 15, 30, 0, 0, false));
+        assertThrows(IndexOutOfBoundsException.class, () -> TimeFormat.STANDARD.write(
+                destination, 10, 10, 15, 30, 1, 3600, false));
+        assertThrows(IndexOutOfBoundsException.class, () -> DurationFormat.STANDARD.write(destination, 20, 1, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> DurationFormat.STANDARD.write(destination, -1, 1, 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> PeriodFormat.STANDARD.write(destination, 26, 18));
         assertArrayEquals(untouched, destination);
-        assertEquals(30, Times.writeText(10, 15, 30, 0, 0, false, ZReading.RFC_3339, destination, 21));
-        assertEquals(30, Durations.writeText(1, 1, destination, 16));
+        assertEquals(30, Written.times(ZReading.RFC_3339).write(destination, 21, 10, 15, 30, 0, 0, false));
+        assertEquals(30, DurationFormat.STANDARD.write(destination, 16, 1, 1));
     }
 
     /** Each writer's count of the room it needs is the length of what it writes: that much room is enough, and no less. */
     @Test
     void aWriterNeedsExactlyTheRoomItsTextTakes() {
-        List<Writer> writers = new ArrayList<>(List.of((d, at) -> Dates.writeText(2026, 1, 31, d, at)));
+        List<Writer> writers = new ArrayList<>(List.of((d, at) -> DateFormat.STANDARD.write(d, at, 2026, 1, 31)));
         for (int nano : new int[] {0, 500_000_000, 250_000_000, 123_000_000, 100_010_000, 123_456_780, 1}) {
             for (ZReading z : ZReading.values()) {
                 for (int offset : new int[] {0, 3600, -19_800, 86_340}) {
-                    writers.add((d, at) -> Times.writeText(10, 15, 30, nano, offset, false, z, d, at));
-                    writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, offset, false, z, d, at));
+                    writers.add((d, at) -> Written.times(z).write(d, at, 10, 15, 30, nano, offset, false));
+                    writers.add((d, at) -> Written.dateTimes(z).write(
+                            d, at, 2026, 1, 31, 10, 15, 30, nano, offset, false));
                 }
-                writers.add((d, at) -> Times.writeText(10, 15, 30, nano, 0, true, z, d, at));
-                writers.add((d, at) -> DateTimes.writeText(2026, 1, 31, 10, 15, 30, nano, 0, true, z, d, at));
+                writers.add((d, at) -> Written.times(z).write(d, at, 10, 15, 30, nano, 0, true));
+                writers.add((d, at) -> Written.dateTimes(z).write(d, at, 2026, 1, 31, 10, 15, 30, nano, 0, true));
             }
             for (long seconds : new long[] {0, 5, 59, 60, 600, 3600, 3605, 36_000, 91_815, 9_223_372_035L, -1, -2, -60,
                 -61, -3600, -3601, -36_011, -9_223_372_036L}) {
-                writers.add((d, at) -> Durations.writeText(seconds, nano, d, at));
+                writers.add((d, at) -> DurationFormat.STANDARD.write(d, at, seconds, nano));
             }
         }
         for (int months : new int[] {0, 1, 11, 12, 18, 119, 120, 131, -1, -12, -23, Integer.MAX_VALUE,
             Integer.MIN_VALUE}) {
-            writers.add((d, at) -> Periods.writeText(months, d, at));
+            writers.add((d, at) -> PeriodFormat.STANDARD.write(d, at, months));
         }
         for (Writer writer : writers) {
             byte[] roomy = new byte[64];
@@ -670,48 +591,68 @@ class CallerFunctionsTest {
         int write(byte[] destination, int offset);
     }
 
-    /** One field out of its range at a time, below and above, of each writer, which names it and writes nothing. */
+    /**
+     * One field out of its range at a time, below and above, of each writer, which names it and writes nothing; a year
+     * the form cannot spell and an offset's seconds are the write refusal's, as a value's are.
+     */
     @Test
     void aWriterRefusesEachFieldOutOfItsRange() {
-        int[][] dates = {{-1, 1, 1}, {10_000, 1, 1}, {2026, 0, 1}, {2026, 13, 1}, {2026, 1, 0}, {2026, 1, 32},
+        for (int year : new int[] {-1, 10_000}) {
+            unwritable(DateTimeTextException.Reason.YEAR, (d, at) -> DateFormat.STANDARD.write(d, at, year, 1, 1));
+            unwritable(DateTimeTextException.Reason.YEAR,
+                    (d, at) -> DateTimeFormat.STANDARD.write(d, at, year, 1, 1, 10, 15, 30, 0, 0, false));
+        }
+        unwritable(DateTimeTextException.Reason.OFFSET_SECONDS,
+                (d, at) -> TimeFormat.STANDARD.write(d, at, 0, 0, 0, 0, -3601, false));
+        unwritable(DateTimeTextException.Reason.OFFSET_SECONDS,
+                (d, at) -> DateTimeFormat.STANDARD.write(d, at, 2026, 1, 31, 0, 0, 0, 0, -3601, false));
+        int[][] dates = {{2026, 0, 1}, {2026, 13, 1}, {2026, 1, 0}, {2026, 1, 32},
             {2026, 2, 29}, {2024, 2, 30}, {2026, 4, 31}};
-        String[] dateMessages = {"year -1 is outside 0 to 9999", "year 10000 is outside 0 to 9999",
-            "month 0 is outside 1 to 12", "month 13 is outside 1 to 12", "day 0 is outside 1 to 31",
+        String[] dateMessages = {"month 0 is outside 1 to 12", "month 13 is outside 1 to 12",
+                "day 0 is outside 1 to 31",
             "day 32 is outside 1 to 31", "day 29 is outside 1 to 28", "day 30 is outside 1 to 29",
             "day 31 is outside 1 to 30"};
         for (int i = 0; i < dates.length; i++) {
             int[] f = dates[i];
-            refuses(dateMessages[i], (d, at) -> Dates.writeText(f[0], f[1], f[2], d, at));
-            refuses(dateMessages[i], (d, at) -> DateTimes.writeText(f[0], f[1], f[2], 10, 15, 30, 0, 0, false,
-                    ZReading.RFC_9557, d, at));
+            refuses(dateMessages[i], (d, at) -> DateFormat.STANDARD.write(d, at, f[0], f[1], f[2]));
+            refuses(dateMessages[i], (d, at) -> DateTimeFormat.STANDARD.write(
+                    d, at, f[0], f[1], f[2], 10, 15, 30, 0, 0, false));
         }
         int[][] times = {{-1, 0, 0, 0, 0}, {24, 0, 0, 0, 0}, {0, -1, 0, 0, 0}, {0, 60, 0, 0, 0}, {0, 0, -1, 0, 0},
-            {0, 0, 60, 0, 0}, {0, 0, 0, -1, 0}, {0, 0, 0, 1_000_000_000, 0}, {0, 0, 0, 0, -86_400}, {0, 0, 0, 0, 86_400},
-            {0, 0, 0, 0, -3601}};
+            {0, 0, 60, 0, 0}, {0, 0, 0, -1, 0}, {0, 0, 0, 1_000_000_000, 0}, {0, 0, 0, 0, -86_400},
+            {0, 0, 0, 0, 86_400}};
         String[] timeMessages = {"hour -1 is outside 0 to 23", "hour 24 is outside 0 to 23",
             "minute -1 is outside 0 to 59", "minute 60 is outside 0 to 59", "second -1 is outside 0 to 59",
             "second 60 is outside 0 to 59", "nano -1 is outside 0 to 999999999",
             "nano 1000000000 is outside 0 to 999999999", "offsetSeconds -86400 is outside -86340 to 86340",
-            "offsetSeconds 86400 is outside -86340 to 86340",
-            "offsetSeconds -3601 is not a whole number of minutes, where the form's offset is hours and minutes"};
+            "offsetSeconds 86400 is outside -86340 to 86340"};
         for (int i = 0; i < times.length; i++) {
             int[] f = times[i];
-            refuses(timeMessages[i], (d, at) -> Times.writeText(f[0], f[1], f[2], f[3], f[4], false,
-                    ZReading.RFC_9557, d, at));
-            refuses(timeMessages[i], (d, at) -> DateTimes.writeText(2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false,
-                    ZReading.RFC_9557, d, at));
+            refuses(timeMessages[i], (d, at) -> TimeFormat.STANDARD.write(d, at, f[0], f[1], f[2], f[3], f[4], false));
+            refuses(timeMessages[i], (d, at) -> DateTimeFormat.STANDARD.write(
+                    d, at, 2026, 1, 31, f[0], f[1], f[2], f[3], f[4], false));
         }
         String unknown = "unknownOffset is set with offsetSeconds 3600, where the unknown offset is 0";
-        refuses(unknown, (d, at) -> Times.writeText(0, 0, 0, 0, 3600, true, ZReading.RFC_9557, d, at));
-        refuses(unknown, (d, at) -> DateTimes.writeText(2026, 1, 31, 0, 0, 0, 0, 3600, true, ZReading.RFC_3339, d,
-                at));
-        refuses("nano -1 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, -1, d, at));
-        refuses("nano 1000000000 is outside 0 to 999999999", (d, at) -> Durations.writeText(0, 1_000_000_000, d, at));
+        refuses(unknown, (d, at) -> TimeFormat.STANDARD.write(d, at, 0, 0, 0, 0, 3600, true));
+        refuses(unknown, (d, at) -> Written.dateTimes(ZReading.RFC_3339).write(d, at, 2026, 1, 31, 0, 0, 0, 0, 3600,
+                true));
+        refuses("nano -1 is outside 0 to 999999999", (d, at) -> DurationFormat.STANDARD.write(d, at, 0, -1));
+        refuses("nano 1000000000 is outside 0 to 999999999", (d, at) -> DurationFormat.STANDARD.write(
+                d, at, 0, 1_000_000_000));
         for (long[] f : new long[][] {{9_223_372_036L, 854_775_808}, {9_223_372_037L, 0}, {Long.MAX_VALUE, 0},
             {-9_223_372_037L, 145_224_192}, {-9_223_372_038L, 999_999_999}, {Long.MIN_VALUE, 0}}) {
-            refuses("seconds " + f[0] + " and nano " + f[1] + " have a magnitude past 2^63 - 1 nanoseconds, which no "
-                    + "duration read has", (d, at) -> Durations.writeText(f[0], (int) f[1], d, at));
+            byte[] destination = new byte[64];
+            assertEquals(SpanTextException.Reason.MAGNITUDE, assertThrows(SpanTextException.class,
+                    () -> DurationFormat.STANDARD.write(destination, 0, f[0], (int) f[1])).reason());
+            assertArrayEquals(new byte[64], destination);
         }
+    }
+
+    /** A year the form cannot spell, or an offset's seconds, is the write refusal's to answer, as a value's is. */
+    private static void unwritable(DateTimeTextException.Reason reason, Writer writer) {
+        byte[] destination = new byte[64];
+        assertEquals(reason, assertThrows(DateTimeTextException.class, () -> writer.write(destination, 0)).reason());
+        assertArrayEquals(new byte[64], destination, reason::name);
     }
 
     private static void refuses(String message, Writer writer) {
@@ -725,120 +666,119 @@ class CallerFunctionsTest {
     void theLongestDurationIsReadAndWritten() {
         byte[] destination = new byte[64];
         assertEquals(SpanLimitException.Limit.MAGNITUDE, assertThrows(SpanLimitException.class,
-                () -> Durations.parse("PT9223372036.854775808S")).limit());
-        assertEquals(Duration.ofSeconds(9_223_372_036L, 854_775_807), Durations.parse("PT9223372036.854775807S"));
-        int end = Durations.writeText(9_223_372_036L, 854_775_807, destination, 0);
-        assertEquals(Durations.text(Durations.LONGEST), new String(destination, 0, end, StandardCharsets.US_ASCII));
+                () -> DurationFormat.STANDARD.readDuration("PT9223372036.854775808S")).limit());
+        assertEquals(Duration.ofSeconds(9_223_372_036L, 854_775_807), DurationFormat.STANDARD.readDuration(
+                "PT9223372036.854775807S"));
+        int end = DurationFormat.STANDARD.write(destination, 0, 9_223_372_036L, 854_775_807);
+        assertEquals(Written.duration(SpanText.LONGEST), new String(destination, 0, end, StandardCharsets.US_ASCII));
     }
 
     /** The refusal is told which bound, what it is and the range given. */
     @Test
     void aSpansRefusalIsToldOfALength() {
-        DurationRefusal<String> told = DurationRefusal.of(
+        DurationFormat.ReadRefusal told = Handed.duration(
                 (text, from, to, reason, index) -> text + " " + from + " " + to + " " + reason + " " + index,
                 (text, from, to, constraint, bound) -> text + " " + from + " " + to + " " + constraint + " " + bound,
-                DurationRefusal.<String>throwing()::constraint, DurationRefusal.<String>throwing()::limit);
-        DurationParser<String> parser = Durations.parser().minLength(4).maxLength(5)
-                .reading((seconds, nano) -> "", told).build();
+                (text, from, to, format, constraint, seconds, nano) -> fail(),
+                (text, from, to, limit, bound, index) -> fail());
+        DurationFormat format = DurationFormat.builder().minLength(4).maxLength(5).readRefusal(told).build();
         String text = "<PT1H30M>";
         byte[] octets = text.getBytes(StandardCharsets.US_ASCII);
-        assertEquals(text + " 1 8 MAX_LENGTH 5", parser.parse(text, 1, 8));
-        assertEquals(text + " 1 4 MIN_LENGTH 4", parser.parse(text, 1, 4));
-        assertEquals(text + " 1 6 END 6", parser.parse(octets, 1, 6));
-        assertEquals(text + " 1 8 MAX_LENGTH 5", parser.parse(octets, 1, 8));
-        assertEquals(text + " 1 4 MIN_LENGTH 4", parser.parse(octets, 1, 4));
+        assertEquals(text + " 1 8 MAX_LENGTH 5", handed(() -> format.readDuration(text, 1, 8)));
+        assertEquals(text + " 1 4 MIN_LENGTH 4", handed(() -> format.readDuration(text, 1, 4)));
+        assertEquals(text + " 1 6 END 6", handed(() -> format.readDuration(octets, 1, 6)));
+        assertEquals(text + " 1 8 MAX_LENGTH 5", handed(() -> format.readDuration(octets, 1, 8)));
+        assertEquals(text + " 1 4 MIN_LENGTH 4", handed(() -> format.readDuration(octets, 1, 4)));
         String longer = "P" + "0".repeat(63) + "D";
-        assertEquals(longer + " 0 65 MAX_LENGTH 64", Durations.parser().reading((seconds, nano) -> "", told).build()
-                .parse(longer));
-        PeriodRefusal<Integer> bound = PeriodRefusal.of((of, from, to, reason, index) -> {
+        DurationFormat byDefault = DurationFormat.builder().readRefusal(told).build();
+        assertEquals(longer + " 0 65 MAX_LENGTH 64", handed(() -> byDefault.readDuration(longer)));
+        PeriodFormat.ReadRefusal bound = Handed.period((of, from, to, reason, index) -> {
             throw new AssertionError(reason);
-        }, (of, from, to, constraint, most) -> most, PeriodRefusal.<Integer>throwing()::constraint,
-                PeriodRefusal.<Integer>throwing()::limit);
-        assertEquals(64, Periods.parser().reading(months -> months, bound).build().parse(longer));
-        PeriodParser<Integer> between = Periods.parser().minLength(4).maxLength(5).reading(months -> months, bound)
+        }, (of, from, to, constraint, most) -> most, (of, from, to, f, constraint, months) -> fail(),
+                (of, from, to, limit, most, index) -> fail());
+        assertEquals(64, handed(() -> PeriodFormat.builder().readRefusal(bound).build().readPeriod(longer)));
+        PeriodFormat between = PeriodFormat.builder().minLength(4).maxLength(5).readRefusal(bound).build();
+        assertEquals(5, handed(() -> between.readPeriod(octets, 1, 8)));
+        assertEquals(4, handed(() -> between.readPeriod(octets, 1, 4)));
+        assertEquals(5, handed(() -> between.readPeriod(text, 1, 8)));
+        assertEquals(4, handed(() -> between.readPeriod(text, 1, 4)));
+    }
+
+    /** Each kind reaches its own method of the refusal, and none of the library's: no default throws in its place. */
+    @Test
+    void eachKindOfRefusalReachesItsOwnMethod() {
+        DateFormat.ReadRefusal date = Handed.date((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, format, constraint, year, month, day) -> "constraint " + constraint + " " + year);
+        assertEquals("syntax MONTH", handed(() -> DateFormat.builder().readRefusal(date).build()
+                .readLocalDate("2026-13-01")));
+        assertEquals("constraint MIN 1999", handed(() -> DateFormat.builder().min(LocalDate.of(2000, 1, 1))
+                .readRefusal(date).build().readLocalDate("1999-12-31")));
+        TimeFormat.ReadRefusal time = Handed.time((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, format, constraint, h, m, s, n, o, u) -> "constraint " + constraint + " " + h,
+                (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index);
+        assertEquals("syntax HOUR", handed(() -> TimeFormat.builder().readRefusal(time).build()
+                .readOffsetTime("24:00:00Z")));
+        assertEquals("constraint FRACTION_DIGITS 12", handed(() -> TimeFormat.builder().fractionDigits(0)
+                .readRefusal(time).build().readOffsetTime("12:00:00.5Z")));
+        assertEquals("limit FRACTION_LENGTH 9 18", handed(() -> TimeFormat.builder().readRefusal(time).build()
+                .readOffsetTime("12:00:00.1234567890Z")));
+        DateTimeFormat.ReadRefusal dateTime = Handed.dateTime((text, from, to, reason, index) -> "syntax " + reason,
+                (text, from, to, format, constraint, y, mo, d, h, mi, s, n, o, u) -> "constraint " + constraint,
+                (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index);
+        assertEquals("syntax END", handed(() -> DateTimeFormat.builder().readRefusal(dateTime).build()
+                .readOffsetDateTime("2026-01-01")));
+        assertEquals("constraint MAX", handed(() -> DateTimeFormat.builder().max(OffsetDateTime.of(2000, 1, 1, 0, 0,
+                0, 0, ZoneOffset.UTC)).readRefusal(dateTime).build().readOffsetDateTime("2026-01-01T00:00:00Z")));
+        assertEquals("limit FRACTION_LENGTH 9 29", handed(() -> DateTimeFormat.builder().readRefusal(dateTime).build()
+                .readOffsetDateTime("2026-01-01T00:00:00.1234567890Z")));
+        DurationFormat quarters = DurationFormat.builder().multipleOf(Duration.ofMinutes(15)).readRefusal(
+                Handed.duration((text, from, to, reason, index) -> "syntax " + reason,
+                        (text, from, to, constraint, bound) -> "length " + constraint + " " + bound,
+                        (text, from, to, format, constraint, seconds, nano) -> "constraint " + constraint + " "
+                                + seconds,
+                        (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index))
                 .build();
-        assertEquals(5, between.parse(octets, 1, 8));
-        assertEquals(4, between.parse(octets, 1, 4));
-        assertEquals(5, between.parse(text, 1, 8));
-        assertEquals(4, between.parse(text, 1, 4));
+        assertEquals("syntax COMPONENT", handed(() -> quarters.readDuration("P1M")));
+        assertEquals("length MAX_LENGTH 64", handed(() -> quarters.readDuration("PT" + "0".repeat(1_000) + "1H")));
+        assertEquals("constraint MULTIPLE_OF 600", handed(() -> quarters.readDuration("PT10M")));
+        assertEquals("limit FRACTION_LENGTH 9 13", handed(() -> quarters.readDuration("PT0.1234567890S")));
+        assertEquals("limit MAGNITUDE 9223372036854775807 1", handed(() -> quarters.readDuration("P106752D")));
+        PeriodFormat years = PeriodFormat.builder().multipleOf(Period.ofYears(1)).minLength(3).readRefusal(
+                Handed.period((text, from, to, reason, index) -> "syntax " + reason,
+                        (text, from, to, constraint, bound) -> "length " + constraint + " " + bound,
+                        (text, from, to, format, constraint, months) -> "constraint " + constraint + " " + months,
+                        (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index))
+                .build();
+        assertEquals("syntax COMPONENT", handed(() -> years.readPeriod("P1D")));
+        assertEquals("length MIN_LENGTH 3", handed(() -> years.readPeriod("P1")));
+        assertEquals("length MAX_LENGTH 64", handed(() -> years.readPeriod("P" + "0".repeat(1_000) + "1Y")));
+        assertEquals("constraint MULTIPLE_OF 18", handed(() -> years.readPeriod("P1Y6M")));
+        assertEquals("limit MONTHS_RANGE -2147483648 2", handed(() -> years.readPeriod("-P2147483649M")));
     }
 
-    /** Each kind reaches its own function, and none of the library's: no default throws in its place. */
+    /** A caller's refusal is handed a text past every format's bound on its length whole, and nothing else throws. */
     @Test
-    void aRefusalMadeByOfAnswersEachKindByItsOwnFunction() {
-        DateRefusal<String> date = DateRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
-                (text, from, to, parser, constraint, year, month, day) -> "constraint " + constraint + " " + year);
-        assertEquals("syntax MONTH", Dates.parser().reading((y, m, d) -> "", date).build().parse("2026-13-01"));
-        assertEquals("constraint MIN 1999", Dates.parser().min(LocalDate.of(2000, 1, 1)).reading((y, m, d) -> "", date)
-                .build().parse("1999-12-31"));
-        TimeRefusal<String> time = TimeRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
-                (text, from, to, parser, constraint, h, m, s, n, o, u) -> "constraint " + constraint + " " + h,
-                (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index);
-        assertEquals("syntax HOUR", Times.parser().reading((h, m, s, n, o, u) -> "", time).build()
-                .parse("24:00:00Z"));
-        assertEquals("constraint FRACTION_DIGITS 12", Times.parser().fractionDigits(0)
-                .reading((h, m, s, n, o, u) -> "", time).build().parse("12:00:00.5Z"));
-        assertEquals("limit FRACTION_LENGTH 9 18", Times.parser().reading((h, m, s, n, o, u) -> "", time).build()
-                .parse("12:00:00.1234567890Z"));
-        DateTimeRefusal<String> dateTime = DateTimeRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
-                (text, from, to, parser, constraint, y, mo, d, h, mi, s, n, o, u) -> "constraint " + constraint,
-                (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index);
-        assertEquals("syntax END", DateTimes.parser().reading((y, mo, d, h, mi, s, n, o, u) -> "", dateTime).build()
-                .parse("2026-01-01"));
-        assertEquals("constraint MAX", DateTimes.parser().max(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
-                ZoneOffset.UTC)).reading((y, mo, d, h, mi, s, n, o, u) -> "", dateTime).build()
-                .parse("2026-01-01T00:00:00Z"));
-        assertEquals("limit FRACTION_LENGTH 9 29", DateTimes.parser().reading((y, mo, d, h, mi, s, n, o, u) -> "",
-                dateTime).build().parse("2026-01-01T00:00:00.1234567890Z"));
-        DurationRefusal<String> duration = DurationRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
-                (text, from, to, constraint, bound) -> "length " + constraint + " " + bound,
-                (text, from, to, parser, constraint, seconds, nano) -> "constraint " + constraint + " " + seconds,
-                (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index);
-        DurationParser<String> quarters = Durations.parser().multipleOf(Duration.ofMinutes(15))
-                .reading((seconds, nano) -> "", duration).build();
-        assertEquals("syntax COMPONENT", quarters.parse("P1M"));
-        assertEquals("length MAX_LENGTH 64", quarters.parse("PT" + "0".repeat(1_000) + "1H"));
-        assertEquals("constraint MULTIPLE_OF 600", quarters.parse("PT10M"));
-        assertEquals("limit FRACTION_LENGTH 9 13", quarters.parse("PT0.1234567890S"));
-        assertEquals("limit MAGNITUDE 9223372036854775807 1", quarters.parse("P106752D"));
-        PeriodRefusal<String> period = PeriodRefusal.of((text, from, to, reason, index) -> "syntax " + reason,
-                (text, from, to, constraint, bound) -> "length " + constraint + " " + bound,
-                (text, from, to, parser, constraint, months) -> "constraint " + constraint + " " + months,
-                (text, from, to, limit, bound, index) -> "limit " + limit + " " + bound + " " + index);
-        PeriodParser<String> years = Periods.parser().multipleOf(Period.ofYears(1)).minLength(3)
-                .reading(months -> "", period).build();
-        assertEquals("syntax COMPONENT", years.parse("P1D"));
-        assertEquals("length MIN_LENGTH 3", years.parse("P1"));
-        assertEquals("length MAX_LENGTH 64", years.parse("P" + "0".repeat(1_000) + "1Y"));
-        assertEquals("constraint MULTIPLE_OF 18", years.parse("P1Y6M"));
-        assertEquals("limit MONTHS_RANGE -2147483648 2", years.parse("-P2147483649M"));
-        assertThrows(NullPointerException.class, () -> DateRefusal.of(null, DateRefusal.throwing()::constraint));
-        assertThrows(NullPointerException.class, () -> PeriodRefusal.of((text, from, to, reason, index) -> "",
-                (text, from, to, constraint, bound) -> "", null, (text, from, to, limit, bound, index) -> ""));
-        assertThrows(NullPointerException.class, () -> TimeRefusal.of((text, from, to, reason, index) -> "",
-                TimeRefusal.<String>throwing()::constraint, null));
-    }
-
-    /** A refusal of lambdas that never throw never throws, for a text past every parser's bound on its length. */
-    @Test
-    void aRefusalMadeByOfNeverThrowsForALongText() {
+    void aCallersRefusalIsHandedALongTextAndNothingElseThrows() {
         String longest = "PT" + "0".repeat(100_000) + "1H";
         byte[] octets = longest.getBytes(StandardCharsets.US_ASCII);
-        DurationRefusal<Duration> none = DurationRefusal.of((text, from, to, reason, index) -> null,
-                (text, from, to, constraint, bound) -> null, (text, from, to, parser, constraint, s, n) -> null,
+        DurationFormat.ReadRefusal none = Handed.duration((text, from, to, reason, index) -> null,
+                (text, from, to, constraint, bound) -> text.length(), (text, from, to, format, constraint, s, n) ->
+                null,
                 (text, from, to, limit, bound, index) -> null);
-        PeriodRefusal<Period> nothing = PeriodRefusal.of((text, from, to, reason, index) -> null,
-                (text, from, to, constraint, bound) -> null, (text, from, to, parser, constraint, months) -> null,
+        PeriodFormat.ReadRefusal nothing = Handed.period((text, from, to, reason, index) -> null,
+                (text, from, to, constraint, bound) -> text.length(), (text, from, to, format, constraint, m) -> null,
                 (text, from, to, limit, bound, index) -> null);
-        for (DurationParser.Builder<Duration> options : List.of(Durations.parser(), Durations.parser().maxLength(512))) {
-            DurationParser<Duration> parser = options.reading(Duration::ofSeconds, none).build();
-            assertNull(parser.parse(longest));
-            assertNull(parser.parse(octets, 0, octets.length));
+        for (DurationFormat.Builder options : List.of(DurationFormat.builder(),
+                DurationFormat.builder().maxLength(512))) {
+            DurationFormat format = options.readRefusal(none).build();
+            assertEquals(longest.length(), handed(() -> format.readDuration(longest)));
+            assertEquals(longest.length(), handed(() -> format.readDuration(octets, 0, octets.length)));
         }
-        for (PeriodParser.Builder<Period> options : List.of(Periods.parser(), Periods.parser().maxLength(512))) {
-            PeriodParser<Period> parser = options.reading(Periods::of, nothing).build();
-            assertNull(parser.parse(longest));
-            assertNull(parser.parse(octets, 0, octets.length));
+        for (PeriodFormat.Builder options : List.of(PeriodFormat.builder(),
+                PeriodFormat.builder().maxLength(512))) {
+            PeriodFormat format = options.readRefusal(nothing).build();
+            assertEquals(longest.length(), handed(() -> format.readPeriod(longest)));
+            assertEquals(longest.length(), handed(() -> format.readPeriod(octets, 0, octets.length)));
         }
     }
 }

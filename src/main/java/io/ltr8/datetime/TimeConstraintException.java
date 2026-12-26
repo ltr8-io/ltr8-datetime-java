@@ -3,16 +3,17 @@ package io.ltr8.datetime;
 import java.time.OffsetTime;
 
 /**
- * Thrown by {@link TimeParser#parse} when the text is a time and the parser's options refuse it: a different type
- * from {@link DateTimeSyntaxException} so that text not of the form and a time outside the options are told apart.
- * {@link #constraint()} names the option. The message states the option and its value, the parser's own, and nothing
- * of the time refused, so that a refusal is safe to log; it is for reading, and may change.
+ * Thrown by a read of {@link TimeFormat} when the text is a time and the format's options refuse it, and by its write
+ * of a time they refuse: a different type from {@link DateTimeSyntaxException} so that text not of the form and a time
+ * outside the options are told apart. {@link #constraint()} names the option. The message states the option and its
+ * value, the format's own, and nothing of the time refused, so that a refusal is safe to log; it is for reading, and
+ * may change.
  */
 public final class TimeConstraintException extends DateTimeParserException {
 
     /**
-     * The option that refused the time, in the order a parser judges them. The bounds compare the time of day in
-     * UTC, as {@link TimeParser} states. A minor version may add a constraint; a caller that matches every constraint
+     * The option that refused the time, in the order a format judges them. The bounds compare the time of day in
+     * UTC, as {@link TimeFormat} states. A minor version may add a constraint; a caller that matches every constraint
      * keeps a default arm. A new kind of refusal is a change a caller sees too (see {@link DateTimeParserException}).
      */
     public enum Constraint {
@@ -34,10 +35,10 @@ public final class TimeConstraintException extends DateTimeParserException {
     }
 
     private final Constraint constraint;
-    private final int digits;
+    private final long digits;
     private final OffsetTime value;
 
-    TimeConstraintException(Constraint constraint, int digits) {
+    TimeConstraintException(Constraint constraint, long digits) {
         super(null);
         this.constraint = constraint;
         this.digits = digits;
@@ -53,7 +54,7 @@ public final class TimeConstraintException extends DateTimeParserException {
 
     @Override
     public String getMessage() {
-        return Options.refusal("time", constraint.name(), value == null ? Integer.toString(digits) : value.toString());
+        return Options.refusal("time", constraint.name(), value == null ? Long.toString(digits) : value.toString());
     }
 
     /** The option that refused the time. */
@@ -65,7 +66,7 @@ public final class TimeConstraintException extends DateTimeParserException {
      * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a time judges the
      * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
      */
-    public int bound() {
+    public long bound() {
         return -1;
     }
 }

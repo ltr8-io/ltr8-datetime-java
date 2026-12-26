@@ -1,7 +1,7 @@
 package io.ltr8.datetime;
 
 /**
- * Thrown when text is not a duration or a period of the form {@link Durations} or {@link Periods} reads.
+ * Thrown when text is not a duration or a period of the form {@link DurationFormat} or {@link PeriodFormat} reads.
  * {@link #reason()} and {@link #index()} say what was wrong and where, and are the same in
  * every port of this library; {@link #detail()} and the message are for reading, and may change.
  * The message is {@link #detail()}, which holds nothing of the text: neither a character of it nor a field it

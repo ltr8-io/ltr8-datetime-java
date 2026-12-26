@@ -1,0 +1,581 @@
+package io.ltr8.datetime;
+
+import io.ltr8.datetime.DateConstraintException.Constraint;
+import io.ltr8.datetime.DateTimeSyntaxException.Reason;
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Reads RFC 3339's {@code full-date} and writes it, under one set of options: from {@link #builder()}. Immutable, and
+ * as safe to share between threads as the refusals it is built with; safe where it is given none.
+ *
+ * <p>RFC 3339's {@code full-date} read strictly to a {@link LocalDate}: {@code YYYY-MM-DD}, exactly four digits of year
+ * and two each of month and day, {@code 0} to {@code 9} only, separated by single hyphens, the day within its month
+ * in the proleptic Gregorian calendar. Nothing else is accepted: no sign or fifth digit of year, which
+ * {@link LocalDate#parse} accepts, no short field, no space before or after. Every year from {@code 0000} to
+ * {@code 9999} is one, {@code 0000} a leap year. {@link LocalDate#toString()} writes the same form for those years.
+ *
+ * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
+ * ASCII or UTF-8. It reads the form strictly, as above, then judges the date against its lower bound,
+ * {@code min} or {@code exclusiveMin}, and then its upper, {@code max} or {@code exclusiveMax}, in the calendar's
+ * order. Each read is named for what it answers: {@link #readLocalDate}, {@link #readString}, the text as given, and
+ * {@link #readValue(CharSequence, DateValue)}, what the caller's value function makes of the fields, given at the read. A
+ * refused read throws what the format's {@link ReadRefusal} answers. {@code tryRead} and its siblings answer empty in
+ * place of refusing, and {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception.
+ *
+ * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
+ * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
+ * {@code write(String)}, is written as read. Every date read is written.
+ *
+ * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value:
+ * {@code YYYY-MM-DD}, the one spelling a date has. It refuses where that read would refuse the text, and a value the
+ * form has no text for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a
+ * {@code String} appends it as given, where a read of it would succeed. A write of the parts also writes into a
+ * {@code byte[]}, from an offset, and answers the index after the text, under the same refusals.
+ *
+ * <p>Text must not change during a call, and nothing retains it after the call returns.
+ */
+public final class DateFormat {
+
+    /** The standard's reading, the format of every date: no option set, and the library's refusals. */
+    public static final DateFormat STANDARD = builder().build();
+
+    private static final DateValue<LocalDate> LOCAL_DATE = LocalDate::of;
+    private static final DateValue<Boolean> ADMITTED = (year, month, day) -> Boolean.TRUE;
+    /** What a quiet read answers for a refusal: no value function answers it. */
+    private static final Object REFUSED = new Object();
+    private static final int READ = 0;
+    private static final int QUIET = 1;
+    private static final int WRITE = 2;
+
+    /** Each null where unset. */
+    private final LocalDate min;
+    private final LocalDate exclusiveMin;
+    private final LocalDate max;
+    private final LocalDate exclusiveMax;
+    /** Each bound as {@link #key} orders it, so that a date read is judged on its fields. */
+    private final long minKey;
+    private final long exclusiveMinKey;
+    private final long maxKey;
+    private final long exclusiveMaxKey;
+    private final ReadRefusal readRefusal;
+    private final WriteRefusal writeRefusal;
+
+    private DateFormat(Builder builder) {
+        this.min = builder.min;
+        this.exclusiveMin = builder.exclusiveMin;
+        this.max = builder.max;
+        this.exclusiveMax = builder.exclusiveMax;
+        this.minKey = min == null ? Long.MIN_VALUE : key(min);
+        this.exclusiveMinKey = exclusiveMin == null ? Long.MIN_VALUE : key(exclusiveMin);
+        this.maxKey = max == null ? Long.MAX_VALUE : key(max);
+        this.exclusiveMaxKey = exclusiveMax == null ? Long.MAX_VALUE : key(exclusiveMax);
+        this.readRefusal = builder.readRefusal;
+        this.writeRefusal = builder.writeRefusal;
+    }
+
+    /** A builder of RFC 3339's {@code full-date}, no bound set, and the library's refusals. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** As {@link #readLocalDate(CharSequence, int, int)}, of the whole of {@code text}. */
+    public LocalDate readLocalDate(CharSequence text) {
+        return readLocalDate(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The date {@code [from, to)} of {@code text} names, if the options admit it.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, by default a
+     *         {@link DateTimeSyntaxException} or a {@link DateConstraintException}, where the text is refused
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public LocalDate readLocalDate(CharSequence text, int from, int to) {
+        return (LocalDate) judged(Formats.checked(text, from, to), from, to, LOCAL_DATE, READ);
+    }
+
+    /**
+     * As {@link #readLocalDate(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}, as ASCII or
+     * UTF-8, read in place. The refusal is handed them as a {@link CharSequence} whose every character is the octet of
+     * its value, and its index counts octets.
+     */
+    public LocalDate readLocalDate(byte[] text, int from, int to) {
+        return (LocalDate) judged(Formats.checked(text, from, to), from, to, LOCAL_DATE, READ);
+    }
+
+    /** As {@link #readValue(CharSequence, int, int, DateValue)}, of the whole of {@code text}. */
+    public <T> T readValue(CharSequence text, DateValue<T> value) {
+        return readValue(text, 0, Formats.length(text), value);
+    }
+
+    /**
+     * What {@code value} makes of the fields of the date {@code [from, to)} of {@code text} names, if the options
+     * admit it. The options are judged before {@code value} is called, so a refused date is never made; what it
+     * returns or throws is the read's, null included.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(CharSequence text, int from, int to, DateValue<T> value) {
+        return (T) judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value, "value"), READ);
+    }
+
+    /** As {@link #readValue(CharSequence, int, int, DateValue)}, of the octets {@code [from, to)} of {@code text}. */
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(byte[] text, int from, int to, DateValue<T> value) {
+        return (T) judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value, "value"), READ);
+    }
+
+    /** As {@link #readString(CharSequence, int, int)}, of the whole of {@code text}. */
+    public String readString(CharSequence text) {
+        return readString(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The text {@code [from, to)} of {@code text}, as given, if {@link #readLocalDate(CharSequence, int, int)} would
+     * read it: judged by every option, and refused as that read refuses it.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public String readString(CharSequence text, int from, int to) {
+        judged(Formats.checked(text, from, to), from, to, ADMITTED, READ);
+        return Formats.string(text, from, to);
+    }
+
+    /** As {@link #readString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public String readString(byte[] text, int from, int to) {
+        judged(Formats.checked(text, from, to), from, to, ADMITTED, READ);
+        return Formats.string(text, from, to);
+    }
+
+    /** As {@link #tryReadLocalDate(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Optional<LocalDate> tryReadLocalDate(CharSequence text) {
+        return tryReadLocalDate(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The date {@link #readLocalDate(CharSequence, int, int)} would answer, or empty where it would refuse the text.
+     * The refusal is not called.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<LocalDate> tryReadLocalDate(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, LOCAL_DATE, QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadValue(CharSequence, int, int, DateValue)}, of the whole of {@code text}. */
+    public <T> Optional<T> tryReadValue(CharSequence text, DateValue<T> value) {
+        return tryReadValue(text, 0, Formats.length(text), value);
+    }
+
+    /**
+     * What {@link #readValue(CharSequence, int, int, DateValue)} would answer, or empty where it would refuse the text.
+     * The refusal is not called. A value function that returns null is a {@code NullPointerException}, as at
+     * {@code readValue}.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     */
+    public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, DateValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Optional<String> tryReadString(CharSequence text) {
+        return tryReadString(text, 0, Formats.length(text));
+    }
+
+    /**
+     * What {@link #readString(CharSequence, int, int)} would answer, or empty where it would refuse the text. The
+     * refusal is not called.
+     */
+    public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #isValid(CharSequence, int, int)}, of the whole of {@code text}. */
+    public boolean isValid(CharSequence text) {
+        return isValid(text, 0, Formats.length(text));
+    }
+
+    /**
+     * Whether a read of {@code [from, to)} of {@code text} would answer a date: no refusal is called, and no exception
+     * made.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public boolean isValid(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
+    }
+
+    /** As {@link #isValid(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public boolean isValid(byte[] text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) != REFUSED;
+    }
+
+    /**
+     * Whether a write of {@code date} would succeed: true exactly when the same format's write of it would write it,
+     * and false where it would refuse it, for a year the form cannot spell or an option. It calls neither refusal,
+     * makes no text, and allocates nothing. Every date a read of this format answers is writable.
+     *
+     * @throws NullPointerException if {@code date} is null
+     */
+    public boolean isWritable(LocalDate date) {
+        Objects.requireNonNull(date, "date");
+        int year = date.getYear();
+        return year >= 0 && year <= Formats.LARGEST_YEAR && judge(key(year, date.getMonthValue(),
+                date.getDayOfMonth())) == null;
+    }
+
+    /**
+     * Whether a write of the parts would succeed, as {@link #isWritable(LocalDate)} answers it: false too for parts no
+     * read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
+     */
+    public boolean isWritable(int year, int month, int day) {
+        return year >= 0 && year <= Formats.LARGEST_YEAR && month >= 1 && month <= 12 && day >= 1
+                && day <= DateTimeGrammar.lengthOfMonth(year, month) && judge(key(year, month, day)) == null;
+    }
+
+    public Optional<LocalDate> min() {
+        return Optional.ofNullable(min);
+    }
+
+    public Optional<LocalDate> exclusiveMin() {
+        return Optional.ofNullable(exclusiveMin);
+    }
+
+    public Optional<LocalDate> max() {
+        return Optional.ofNullable(max);
+    }
+
+    public Optional<LocalDate> exclusiveMax() {
+        return Optional.ofNullable(exclusiveMax);
+    }
+
+    /**
+     * Appends {@code date} as {@code YYYY-MM-DD} to {@code sink}, which {@link #readLocalDate} reads back to an equal
+     * date.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
+     *         {@link DateTimeTextException} for a year outside {@code 0000} to {@code 9999}, which the form cannot
+     *         spell, or a {@link DateConstraintException} for a date the options refuse
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, LocalDate date) {
+        Objects.requireNonNull(sink, "sink");
+        Objects.requireNonNull(date, "date");
+        write(sink, date.getYear(), date.getMonthValue(), date.getDayOfMonth(), date);
+    }
+
+    /**
+     * Appends the date {@code year}-{@code month}-{@code day}, the fields a {@link DateValue} is handed, which
+     * {@link #readValue(CharSequence, DateValue)} reads back to the same fields.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as {@link #write(StringBuilder,
+     *         LocalDate)} refuses
+     * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
+     *         month, which no read hands a value function
+     * @throws NullPointerException if {@code sink} is null
+     */
+    public void write(StringBuilder sink, int year, int month, int day) {
+        Objects.requireNonNull(sink, "sink");
+        write(sink, year, month, day, null);
+    }
+
+    /**
+     * Appends {@code text} to {@code sink} as given, where {@link #readString} reads it.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers where the read would refuse the text,
+     *         with the reason and the index, or the constraint, the read gives
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, String text) {
+        Objects.requireNonNull(sink, "sink");
+        judged(Objects.requireNonNull(text, "text"), 0, text.length(), ADMITTED, WRITE);
+        sink.append(text);
+    }
+
+    /**
+     * Writes the date {@code year}-{@code month}-{@code day}, the fields a {@link DateValue} is handed, into
+     * {@code destination} from {@code offset}: 10 ASCII octets, as {@link #write(StringBuilder, int, int, int)}
+     * appends them, under the same refusals.
+     *
+     * @return the index after the last octet written, {@code offset + 10}
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as {@link #write(StringBuilder,
+     *         LocalDate)} refuses
+     * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
+     *         month, which no read hands a value function
+     * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
+     *         anything is written
+     * @throws NullPointerException if {@code destination} is null
+     */
+    public int write(byte[] destination, int offset, int year, int month, int day) {
+        Objects.requireNonNull(destination, "destination");
+        check(year, month, day, null);
+        return DateTimeText.writeDate(year, month, day, destination, offset);
+    }
+
+    /** {@code date} where a value is written, and null where its parts are, which are then a caller's. */
+    private void write(StringBuilder sink, int year, int month, int day, LocalDate date) {
+        check(year, month, day, date);
+        DateTimeText.appendDate(sink, year, month, day);
+    }
+
+    /**
+     * Refuses a date the form cannot spell or the options refuse, handing the refusal {@code date}, or the parts where
+     * it is null.
+     */
+    private void check(int year, int month, int day, LocalDate date) {
+        Constraint broken = broken(year, month, day, date == null, writeRefusal, date);
+        if (broken != null) {
+            throw date != null ? writeRefusal.constraint(date, this, broken)
+                    : writeRefusal.constraint(year, month, day, this, broken);
+        }
+    }
+
+    /**
+     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
+     * form cannot spell, handed {@code date} or, where it is null, the parts, and as an
+     * {@link IllegalArgumentException} a part no read hands a value function.
+     */
+    private Constraint broken(int year, int month, int day, boolean fields, WriteRefusal refusal, LocalDate date) {
+        if (year < 0 || year > Formats.LARGEST_YEAR) {
+            throw date != null ? refusal.unwritable(date, this, DateTimeTextException.Reason.YEAR)
+                    : refusal.unwritable(year, month, day, this, DateTimeTextException.Reason.YEAR);
+        }
+        if (fields) {
+            DateTimeText.checkField("month", month, 1, 12);
+            DateTimeText.checkField("day", day, 1, DateTimeGrammar.lengthOfMonth(year, month));
+        }
+        return judge(key(year, month, day));
+    }
+
+    /**
+     * The one scan and the one judgement behind every read and the write of a text: a read throws what the read
+     * refusal answers, a write what the write refusal answers, and a quiet read answers {@link #REFUSED}, so that it
+     * makes no exception.
+     */
+    private Object judged(Object text, int from, int to, DateValue<?> value, int mode) {
+        long scanned = DateTimeGrammar.date(text, from, to);
+        if (scanned < 0) {
+            if (mode == QUIET) {
+                return REFUSED;
+            }
+            Reason reason = DateTimeGrammar.reason(scanned);
+            int index = DateTimeGrammar.index(scanned);
+            throw mode == READ ? readRefusal.syntax(Input.sequence(text), from, to, this, reason, index)
+                    : writeRefusal.syntax((CharSequence) text, this, reason, index);
+        }
+        int year = DateTimeGrammar.number(text, from, 4);
+        int month = DateTimeGrammar.number(text, from + 5, 2);
+        int day = DateTimeGrammar.number(text, from + 8, 2);
+        Constraint broken = judge(key(year, month, day));
+        if (broken == null) {
+            return Formats.made(value.of(year, month, day));
+        }
+        if (mode == QUIET) {
+            return REFUSED;
+        }
+        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, year, month, day)
+                : writeRefusal.constraint((CharSequence) text, this, broken);
+    }
+
+    private Constraint judge(long date) {
+        if (date < minKey) {
+            return Constraint.MIN;
+        }
+        if (date <= exclusiveMinKey) {
+            return Constraint.EXCLUSIVE_MIN;
+        }
+        if (date > maxKey) {
+            return Constraint.MAX;
+        }
+        return date >= exclusiveMaxKey ? Constraint.EXCLUSIVE_MAX : null;
+    }
+
+    /** The calendar's order, for any year {@link LocalDate} holds: a month and a day add less than a year. */
+    private static long key(int year, int month, int day) {
+        return year * 10_000L + month * 100 + day;
+    }
+
+    private static long key(LocalDate date) {
+        return key(date.getYear(), date.getMonthValue(), date.getDayOfMonth());
+    }
+
+    LocalDate bound(Constraint constraint) {
+        return switch (constraint) {
+            case MIN -> min;
+            case EXCLUSIVE_MIN -> exclusiveMin;
+            case MAX -> max;
+            case EXCLUSIVE_MAX -> exclusiveMax;
+        };
+    }
+
+    /**
+     * What a read of a {@link DateFormat} throws in place of a date it refuses: the format is built with one, and
+     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what the
+     * read was, the sequence and the range, then the format that refused, then why it refused, and answers the
+     * exception to throw, which must not be null. It is called only where a read refuses, and never by a
+     * {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No method has a default, so
+     * that a refusal answers each kind itself.
+     */
+    public interface ReadRefusal {
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, which is not a {@code full-date}. {@link #detail}
+         * words it.
+         *
+         * @param reason what was wrong, as {@link DateTimeSyntaxException#reason()} says it
+         * @param index where, as {@link DateTimeSyntaxException#index()} says it: into {@code text}, not the range
+         */
+        RuntimeException syntax(CharSequence text, int from, int to, DateFormat format, Reason reason, int index);
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, the date {@code year}-{@code month}-{@code day}, which
+         * breaks {@code constraint} of {@code format}, the first option in judging order it breaks.
+         */
+        RuntimeException constraint(CharSequence text, int from, int to, DateFormat format, Constraint constraint,
+                int year, int month, int day);
+
+        /**
+         * The refusal a format reads with where it is given none: a {@link DateTimeSyntaxException} or a
+         * {@link DateConstraintException}, with what its method is given and nothing of the text.
+         */
+        static ReadRefusal throwing() {
+            return ThrowingRefusals.DATE_READ;
+        }
+
+        /**
+         * What is wrong with {@code [from, to)} of {@code text}, refused for {@code reason} at {@code index}, as
+         * {@link DateTimeSyntaxException#detail()} words it, naming no character and no field of the text.
+         */
+        static String detail(CharSequence text, int from, int to, Reason reason, int index) {
+            return DateTimeGrammar.detail(DateTimeGrammar::date, text, from, to, reason, index);
+        }
+    }
+
+    /**
+     * What a write of a {@link DateFormat} throws in place of a value it refuses: the format is built with one, and
+     * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
+     * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
+     * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
+     * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
+     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, then the format that refused,
+     * with nothing boxed or allocated to hand them over. The library's refusal, {@link #throwing()}, ignores them and
+     * holds nothing of them. No method has a default.
+     */
+    public interface WriteRefusal {
+
+        /**
+         * The exception for {@code text}, a {@code String} written, which the format's read refuses for
+         * {@code reason} at {@code index}, an index into {@code text}.
+         */
+        RuntimeException syntax(CharSequence text, DateFormat format, Reason reason, int index);
+
+        /**
+         * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of
+         * {@code format}.
+         */
+        RuntimeException constraint(CharSequence text, DateFormat format, Constraint constraint);
+
+        /** The exception for {@code date}, a value written, that breaks {@code constraint} of {@code format}. */
+        RuntimeException constraint(LocalDate date, DateFormat format, Constraint constraint);
+
+        /**
+         * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, that break
+         * {@code constraint} of {@code format}.
+         */
+        RuntimeException constraint(int year, int month, int day, DateFormat format, Constraint constraint);
+
+        /** The exception for {@code date}, which the form has no text for: {@code reason} says which part. */
+        RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason);
+
+        /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
+        RuntimeException unwritable(int year, int month, int day, DateFormat format,
+                DateTimeTextException.Reason reason);
+
+        /**
+         * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a
+         * {@link DateConstraintException} or a {@link DateTimeTextException}, holding nothing of the value.
+         */
+        static WriteRefusal throwing() {
+            return ThrowingRefusals.DATE_WRITE;
+        }
+    }
+
+    /**
+     * The options of a {@link DateFormat} and its refusals, each unset or the library's until given; an option given
+     * twice is the second.
+     */
+    public static final class Builder {
+
+        private LocalDate min;
+        private LocalDate exclusiveMin;
+        private LocalDate max;
+        private LocalDate exclusiveMax;
+        private ReadRefusal readRefusal = ReadRefusal.throwing();
+        private WriteRefusal writeRefusal = WriteRefusal.throwing();
+
+        private Builder() {
+        }
+
+        /** The earliest date admitted. */
+        public Builder min(LocalDate min) {
+            this.min = Objects.requireNonNull(min, "min");
+            return this;
+        }
+
+        /** The date every date admitted is after. */
+        public Builder exclusiveMin(LocalDate exclusiveMin) {
+            this.exclusiveMin = Objects.requireNonNull(exclusiveMin, "exclusiveMin");
+            return this;
+        }
+
+        /** The latest date admitted. */
+        public Builder max(LocalDate max) {
+            this.max = Objects.requireNonNull(max, "max");
+            return this;
+        }
+
+        /** The date every date admitted is before. */
+        public Builder exclusiveMax(LocalDate exclusiveMax) {
+            this.exclusiveMax = Objects.requireNonNull(exclusiveMax, "exclusiveMax");
+            return this;
+        }
+
+        /** What a read throws in place of a date it refuses: {@link ReadRefusal#throwing()} until given. */
+        public Builder readRefusal(ReadRefusal refusal) {
+            readRefusal = Objects.requireNonNull(refusal, "refusal");
+            return this;
+        }
+
+        /** What a write throws in place of a value it refuses: {@link WriteRefusal#throwing()} until given. */
+        public Builder writeRefusal(WriteRefusal refusal) {
+            writeRefusal = Objects.requireNonNull(refusal, "refusal");
+            return this;
+        }
+
+        /**
+         * The format of these options and refusals.
+         *
+         * @throws IllegalArgumentException naming the options, where {@code min} and {@code exclusiveMin} are both
+         *         set, or {@code max} and {@code exclusiveMax}, or the bounds admit no date: the lower after the
+         *         upper, or the two one date and either exclusive
+         */
+        public DateFormat build() {
+            Options.checkBounds(min, exclusiveMin, max, exclusiveMax, LocalDate::compareTo);
+            return new DateFormat(this);
+        }
+    }
+}

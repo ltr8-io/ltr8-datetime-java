@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
  */
 class LengthBoundTest {
 
-    private static final DurationParser<Duration> LONG_DURATIONS = Durations.parser().maxLength(512).build();
-    private static final PeriodParser<Period> LONG_PERIODS = Periods.parser().maxLength(512).build();
+    private static final DurationFormat LONG_DURATIONS = DurationFormat.builder().maxLength(512).build();
+    private static final PeriodFormat LONG_PERIODS = PeriodFormat.builder().maxLength(512).build();
 
     private static String answer(int from, Supplier<?> parse) {
         try {
@@ -68,28 +68,28 @@ class LengthBoundTest {
             int max = Math.max(1, points + random.nextInt(-3, 4));
             int min = Math.clamp(points + random.nextInt(-3, 4), 0, max);
             String refused = points < min ? "MIN_LENGTH" : points > max ? "MAX_LENGTH" : null;
-            DurationParser<Duration> durations = Durations.parser().minLength(min).maxLength(max).build();
-            PeriodParser<Period> periods = Periods.parser().minLength(min).maxLength(max).build();
-            String duration = refused != null ? refused : answer(0, () -> LONG_DURATIONS.parse(text));
-            String period = refused != null ? refused : answer(0, () -> LONG_PERIODS.parse(text));
+            DurationFormat durations = DurationFormat.builder().minLength(min).maxLength(max).build();
+            PeriodFormat periods = PeriodFormat.builder().minLength(min).maxLength(max).build();
+            String duration = refused != null ? refused : answer(0, () -> LONG_DURATIONS.readDuration(text));
+            String period = refused != null ? refused : answer(0, () -> LONG_PERIODS.readPeriod(text));
             String of = Quote.of(text) + ", " + points + " code points, min " + min + ", max " + max;
-            assertEquals(duration, answer(0, () -> durations.parse(text)), of);
-            assertEquals(period, answer(0, () -> periods.parse(text)), of);
+            assertEquals(duration, answer(0, () -> durations.readDuration(text)), of);
+            assertEquals(period, answer(0, () -> periods.readPeriod(text)), of);
             assertEquals(duration.startsWith("read"), durations.isValid(text), of);
             assertEquals(period.startsWith("read"), periods.isValid(text), of);
-            assertEquals(duration.startsWith("read"), durations.tryParse(text).isPresent(), of);
-            assertEquals(period.startsWith("read"), periods.tryParse(text).isPresent(), of);
+            assertEquals(duration.startsWith("read"), durations.tryReadDuration(text).isPresent(), of);
+            assertEquals(period.startsWith("read"), periods.tryReadPeriod(text).isPresent(), of);
             // beside each end, the other half of a pair the text may begin or end with half of
             String buffer = "\uD83D" + text + "\uDE00";
-            assertEquals(duration, answer(1, () -> durations.parse(buffer, 1, 1 + text.length())), of);
-            assertEquals(period, answer(1, () -> periods.parse(buffer, 1, 1 + text.length())), of);
+            assertEquals(duration, answer(1, () -> durations.readDuration(buffer, 1, 1 + text.length())), of);
+            assertEquals(period, answer(1, () -> periods.readPeriod(buffer, 1, 1 + text.length())), of);
             if (text.codePoints().noneMatch(c -> c >= 0xD800 && c < 0xE000)) {
                 byte[] octets = ("€" + text + "€").getBytes(StandardCharsets.UTF_8);
                 int end = 3 + text.getBytes(StandardCharsets.UTF_8).length;
-                assertEquals(refused != null ? refused : answer(3, () -> LONG_DURATIONS.parse(octets, 3, end)),
-                        answer(3, () -> durations.parse(octets, 3, end)), of);
-                assertEquals(refused != null ? refused : answer(3, () -> LONG_PERIODS.parse(octets, 3, end)),
-                        answer(3, () -> periods.parse(octets, 3, end)), of);
+                assertEquals(refused != null ? refused : answer(3, () -> LONG_DURATIONS.readDuration(octets, 3, end)),
+                        answer(3, () -> durations.readDuration(octets, 3, end)), of);
+                assertEquals(refused != null ? refused : answer(3, () -> LONG_PERIODS.readPeriod(octets, 3, end)),
+                        answer(3, () -> periods.readPeriod(octets, 3, end)), of);
                 assertEquals(duration.startsWith("read"), durations.isValid(octets, 3, end), of);
                 assertEquals(period.startsWith("read"), periods.isValid(octets, 3, end), of);
             }
@@ -127,14 +127,34 @@ class LengthBoundTest {
 
     /** Two units are at least one code point, so a text of more than twice the bound is past it, read or not. */
     @Test
+    void aFigureOptionIsALongAndBuildRefusesOneOutOfRangeWithoutNarrowingIt() {
+        long wide = (1L << 32) + 64;
+        List<Runnable> builds = List.of(
+                () -> DurationFormat.builder().maxLength(wide).build(),
+                () -> DurationFormat.builder().minLength(Long.MIN_VALUE).build(),
+                () -> PeriodFormat.builder().maxLength(Long.MAX_VALUE).build(),
+                () -> EpochSecondsFormat.builder().maxLength(wide).build(),
+                () -> EpochSecondsFormat.builder().maxDigits(wide).build(),
+                () -> TimeFormat.builder().fractionDigits((1L << 32) + 3).build(),
+                () -> DateTimeFormat.builder().fractionDigits(Long.MIN_VALUE).build(),
+                () -> DurationFormat.builder().fractionDigits(wide).build());
+        for (Runnable build : builds) {
+            String message = assertThrows(IllegalArgumentException.class, build::run).getMessage();
+            assertTrue(message.contains(Long.toString(wide)) || message.contains("9223372036854775807")
+                    || message.contains("-9223372036854775808") || message.contains("4294967299"), message);
+        }
+        assertEquals(512L, EpochSecondsFormat.builder().maxLength(512L).build().maxLength());
+    }
+
+    @Test
     void noCharacterIsReadOfATextOfMoreThanTwiceTheBoundInUnits() {
         for (int length : new int[] {129, 1 << 20, Integer.MAX_VALUE}) {
             for (String repeated : new String[] {"0", " ", "\uD800", "\uD83D\uDE00"}) {
                 Watched text = new Watched(length, repeated);
-                assertFalse(Durations.isValid(text));
-                assertFalse(Periods.isValid(text));
-                assertEquals(Optional.empty(), Durations.tryParse(text));
-                assertEquals(Optional.empty(), Periods.tryParse(text));
+                assertFalse(DurationFormat.STANDARD.isValid(text));
+                assertFalse(PeriodFormat.STANDARD.isValid(text));
+                assertEquals(Optional.empty(), DurationFormat.STANDARD.tryReadDuration(text));
+                assertEquals(Optional.empty(), PeriodFormat.STANDARD.tryReadPeriod(text));
                 assertEquals(0, text.read);
             }
         }
@@ -146,7 +166,7 @@ class LengthBoundTest {
         long[] read = new long[4];
         for (int i = 0; i < 4; i++) {
             Watched text = new Watched(62 + i, "0");
-            assertFalse(Periods.isValid(text));
+            assertFalse(PeriodFormat.STANDARD.isValid(text));
             read[i] = text.read;
         }
         assertEquals(read[0] + 1, read[1]);
@@ -162,10 +182,10 @@ class LengthBoundTest {
      */
     @Test
     void aTextIsCountedNoFurtherThanTells() {
-        DurationParser<Duration> durations = Durations.parser().maxLength(64).build();
+        DurationFormat durations = DurationFormat.builder().maxLength(64).build();
         for (String repeated : new String[] {"0", "\u20AC"}) {
             Watched text = new Watched(100, repeated);
-            assertEquals("MAX_LENGTH", answer(0, () -> durations.parse(text)));
+            assertEquals("MAX_LENGTH", answer(0, () -> durations.readDuration(text)));
             text.read = 0;
             assertFalse(durations.isValid(text));
             assertEquals(29, text.read);
@@ -188,38 +208,43 @@ class LengthBoundTest {
         for (int each = 1; each <= 9; each++) {
             int length = each;
             String expected = length < 7 ? "MAX_LENGTH" : "DESIGNATOR 2";
-            assertEquals(expected, answer(0, () -> Periods.parser().maxLength(length).build().parse(octets, 0, 9)));
-            assertEquals(expected, answer(0, () -> Durations.parser().maxLength(length).build().parse(octets, 0, 9)));
+            assertEquals(expected, answer(0,
+                    () -> PeriodFormat.builder().maxLength(length).build().readPeriod(octets, 0, 9)));
+            assertEquals(expected, answer(0,
+                    () -> DurationFormat.builder().maxLength(length).build().readDuration(octets, 0, 9)));
             String least = length > 7 ? "MIN_LENGTH" : "DESIGNATOR 2";
-            assertEquals(least, answer(0, () -> Periods.parser().minLength(length).maxLength(9).build()
-                    .parse(octets, 0, 9)));
+            assertEquals(least, answer(0, () -> PeriodFormat.builder().minLength(length).maxLength(9).build()
+                    .readPeriod(octets, 0, 9)));
         }
     }
 
     @Test
     void aRefusalStatesTheBoundInForceAndNothingOfTheText() {
-        DurationParser<Duration> durations = Durations.parser().minLength(5).maxLength(6).build();
+        DurationFormat durations = DurationFormat.builder().minLength(5).maxLength(6).build();
         assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
-                DurationConstraintException.class, () -> durations.parse("PT1H30M")).getMessage());
+                DurationConstraintException.class, () -> durations.readDuration("PT1H30M")).getMessage());
         assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
-                DurationConstraintException.class, () -> durations.parse("PT1H30M", 0, 4)).getMessage());
-        PeriodParser<Period> periods = Periods.parser().minLength(5).maxLength(6).build();
+                DurationConstraintException.class, () -> durations.readDuration("PT1H30M", 0, 4)).getMessage());
+        PeriodFormat periods = PeriodFormat.builder().minLength(5).maxLength(6).build();
         assertEquals("the text is longer than maxLength, 6 code points", assertThrows(
-                PeriodConstraintException.class, () -> periods.parse("P100Y6M")).getMessage());
+                PeriodConstraintException.class, () -> periods.readPeriod("P100Y6M")).getMessage());
         assertEquals(-1, assertThrows(DateConstraintException.class,
-                () -> Dates.parser().min(LocalDate.of(2026, 1, 1)).build().parse("2025-12-31")).bound());
+                () -> DateFormat.builder().min(LocalDate.of(2026, 1, 1)).build().readLocalDate("2025-12-31")).bound());
         assertEquals(-1, assertThrows(TimeConstraintException.class,
-                () -> Times.parser().fractionDigits(0).build().parse("10:15:30.5Z")).bound());
+                () -> TimeFormat.builder().fractionDigits(0).build().readOffsetTime("10:15:30.5Z")).bound());
         assertEquals(-1, assertThrows(DateTimeConstraintException.class,
-                () -> DateTimes.parser().fractionDigits(0).build().parse("2026-01-31T10:15:30.5Z")).bound());
+                () -> DateTimeFormat.builder().fractionDigits(0).build().readOffsetDateTime("2026-01-31T10:15:30.5Z"))
+                .bound());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
         assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
-                PeriodConstraintException.class, () -> periods.parse(octets, 1, 4)).getMessage());
+                PeriodConstraintException.class, () -> periods.readPeriod(octets, 1, 4)).getMessage());
         String longer = "P" + "0".repeat(63) + "M";
         String message = "the text is longer than maxLength, 64 code points";
-        assertEquals(message, assertThrows(DurationConstraintException.class, () -> Durations.parse(longer))
+        assertEquals(message, assertThrows(
+                DurationConstraintException.class, () -> DurationFormat.STANDARD.readDuration(longer))
                 .getMessage());
-        assertEquals(message, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longer)).getMessage());
+        assertEquals(message, assertThrows(
+                PeriodConstraintException.class, () -> PeriodFormat.STANDARD.readPeriod(longer)).getMessage());
     }
 
     /** A length refusal carries its bound as data; a refusal of a value, of a date, a time or a date-time, -1. */
@@ -227,28 +252,32 @@ class LengthBoundTest {
     void aLengthRefusalCarriesItsBoundAndARefusalOfTheValueNone() {
         String longest = "P" + "0".repeat(511) + "1D";
         assertEquals(512, assertThrows(DurationConstraintException.class,
-                () -> Durations.parser().maxLength(512).build().parse(longest)).bound());
-        assertEquals(64, assertThrows(DurationConstraintException.class, () -> Durations.parse(longest)).bound());
-        assertEquals(64, assertThrows(PeriodConstraintException.class, () -> Periods.parse(longest)).bound());
+                () -> DurationFormat.builder().maxLength(512).build().readDuration(longest)).bound());
+        assertEquals(64, assertThrows(
+                DurationConstraintException.class, () -> DurationFormat.STANDARD.readDuration(longest)).bound());
+        assertEquals(64, assertThrows(
+                PeriodConstraintException.class, () -> PeriodFormat.STANDARD.readPeriod(longest)).bound());
         assertEquals(5, assertThrows(DurationConstraintException.class,
-                () -> Durations.parser().minLength(5).build().parse("P1D")).bound());
+                () -> DurationFormat.builder().minLength(5).build().readDuration("P1D")).bound());
         assertEquals(5, assertThrows(PeriodConstraintException.class,
-                () -> Periods.parser().minLength(5).build().parse("P1Y")).bound());
+                () -> PeriodFormat.builder().minLength(5).build().readPeriod("P1Y")).bound());
         assertEquals(-1, assertThrows(DurationConstraintException.class,
-                () -> Durations.parser().multipleOf(Duration.ofMinutes(15)).build().parse("PT10M")).bound());
+                () -> DurationFormat.builder().multipleOf(Duration.ofMinutes(15)).build().readDuration("PT10M")).bound(
+                ));
         assertEquals(-1, assertThrows(DurationConstraintException.class,
-                () -> Durations.parser().fractionDigits(0).build().parse("PT0.5S")).bound());
+                () -> DurationFormat.builder().fractionDigits(0).build().readDuration("PT0.5S")).bound());
         assertEquals(-1, assertThrows(PeriodConstraintException.class,
-                () -> Periods.parser().max(Period.ofYears(1)).build().parse("P2Y")).bound());
+                () -> PeriodFormat.builder().max(Period.ofYears(1)).build().readPeriod("P2Y")).bound());
         assertEquals(-1, assertThrows(DateConstraintException.class,
-                () -> Dates.parser().min(LocalDate.of(2026, 1, 1)).build().parse("2025-12-31")).bound());
+                () -> DateFormat.builder().min(LocalDate.of(2026, 1, 1)).build().readLocalDate("2025-12-31")).bound());
         assertEquals(-1, assertThrows(TimeConstraintException.class,
-                () -> Times.parser().fractionDigits(0).build().parse("10:15:30.5Z")).bound());
+                () -> TimeFormat.builder().fractionDigits(0).build().readOffsetTime("10:15:30.5Z")).bound());
         assertEquals(-1, assertThrows(DateTimeConstraintException.class,
-                () -> DateTimes.parser().fractionDigits(0).build().parse("2026-01-31T10:15:30.5Z")).bound());
+                () -> DateTimeFormat.builder().fractionDigits(0).build().readOffsetDateTime("2026-01-31T10:15:30.5Z"))
+                .bound());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
         assertEquals(5, assertThrows(PeriodConstraintException.class,
-                () -> Periods.parser().minLength(5).build().parse(octets, 1, 4)).bound());
+                () -> PeriodFormat.builder().minLength(5).build().readPeriod(octets, 1, 4)).bound());
     }
 
     @Test
@@ -261,38 +290,57 @@ class LengthBoundTest {
         String message = "minLength, 6, is greater than maxLength, 5";
         assertEquals(List.of(message, message), refused(6, 5));
         message = "minLength, 65, is greater than maxLength, 64";
-        assertEquals(message, assertThrows(IllegalArgumentException.class, Durations.parser().minLength(65)::build)
+        assertEquals(message, assertThrows(
+                IllegalArgumentException.class, DurationFormat.builder().minLength(65)::build)
                 .getMessage());
-        assertEquals(message, assertThrows(IllegalArgumentException.class, Periods.parser().minLength(65)::build)
+        assertEquals(message, assertThrows(IllegalArgumentException.class, PeriodFormat.builder().minLength(65)::build)
                 .getMessage());
-        DurationParser<Duration> durations = Durations.parser().minLength(4).maxLength(4).build();
-        assertEquals(List.of(4, 4), List.of(durations.minLength(), durations.maxLength()));
+        DurationFormat durations = DurationFormat.builder().minLength(4).maxLength(4).build();
+        assertEquals(List.of(4L, 4L), List.of(durations.minLength(), durations.maxLength()));
         assertEquals(List.of(false, true, false), List.of(durations.isValid("P1D"), durations.isValid("P10D"),
                 durations.isValid("P100D")));
-        PeriodParser<Period> periods = Periods.parser().minLength(4).maxLength(4).build();
-        assertEquals(List.of(4, 4), List.of(periods.minLength(), periods.maxLength()));
+        PeriodFormat periods = PeriodFormat.builder().minLength(4).maxLength(4).build();
+        assertEquals(List.of(4L, 4L), List.of(periods.minLength(), periods.maxLength()));
         assertEquals(List.of(false, true, false), List.of(periods.isValid("P1Y"), periods.isValid("P10Y"),
                 periods.isValid("P100Y")));
-        assertEquals(List.of(0, 64, 0, 64), List.of(DurationParser.ANY.minLength(), DurationParser.ANY.maxLength(),
-                PeriodParser.ANY.minLength(), PeriodParser.ANY.maxLength()));
+        assertEquals(List.of(0L, 64L, 0L, 64L), List.of(
+                DurationFormat.STANDARD.minLength(), DurationFormat.STANDARD.maxLength(),
+                PeriodFormat.STANDARD.minLength(), PeriodFormat.STANDARD.maxLength()));
     }
 
     private static List<String> refused(int min, int max) {
         return List.of(
-                assertThrows(IllegalArgumentException.class, Durations.parser().minLength(min).maxLength(max)::build)
+                assertThrows(IllegalArgumentException.class, DurationFormat.builder().minLength(min).maxLength(
+                max)::build)
                         .getMessage(),
-                assertThrows(IllegalArgumentException.class, Periods.parser().minLength(min).maxLength(max)::build)
+                assertThrows(IllegalArgumentException.class, PeriodFormat.builder().minLength(min).maxLength(
+                max)::build)
                         .getMessage());
     }
 
-    /** No value's text is past the default, and a length is no option a value breaks. */
+    /**
+     * No value's text is past the default, and a write of a value judges the length of the text it would make.
+     */
     @Test
-    void aValueIsWrittenWhateverABoundSays() {
-        DurationParser<Duration> durations = Durations.parser().maxLength(1).build();
-        assertEquals(Optional.empty(), durations.violation(Durations.LONGEST));
-        assertEquals(Optional.empty(), Periods.parser().maxLength(1).build().violation(Periods.of(18)));
-        assertTrue(Durations.text(Durations.LONGEST.negated()).length() <= 64);
-        assertTrue(Periods.text(Periods.of(Integer.MIN_VALUE)).length() <= 64);
+    void aValuesWriteIsJudgedByTheLengthOfTheTextItWouldMake() {
+        DurationFormat durations = DurationFormat.builder().maxLength(1).build();
+        assertEquals(Optional.of(DurationConstraintException.Constraint.MAX_LENGTH),
+                Broken.of(out -> durations.write(out, SpanText.LONGEST)));
+        assertEquals(Optional.of(DurationConstraintException.Constraint.MIN_LENGTH),
+                Broken.of(out -> DurationFormat.builder().minLength(5).build().write(out, Duration.ofSeconds(1))));
+        assertEquals(Optional.empty(),
+                Broken.of(out -> DurationFormat.builder().minLength(4).build().write(out, 1, 0)));
+        assertEquals(Optional.of(PeriodConstraintException.Constraint.MAX_LENGTH),
+                Broken.of(out -> PeriodFormat.builder().maxLength(4).build().write(out, Periods.of(18))));
+        assertEquals(Optional.empty(), Broken.of(out -> PeriodFormat.builder().maxLength(5).build().write(out, 18)));
+        assertEquals(Optional.empty(),
+                Broken.of(out -> DurationFormat.STANDARD.write(out, SpanText.LONGEST.negated())));
+        assertEquals(Optional.empty(), Broken.of(out -> PeriodFormat.STANDARD.write(out, Integer.MIN_VALUE)));
+        DurationFormat five = DurationFormat.builder().minLength(5).build();
+        assertEquals(Optional.of(DurationConstraintException.Constraint.MIN_LENGTH),
+                Broken.of(out -> five.write(out, five.readDuration("PT05S"))));
+        assertTrue(Written.duration(SpanText.LONGEST.negated()).length() <= 64);
+        assertTrue(Written.period(Periods.of(Integer.MIN_VALUE)).length() <= 64);
     }
 
     @Test
@@ -304,24 +352,25 @@ class LengthBoundTest {
         assertEquals(3, rows.size());
         int count = number(rows.get(2)[2]);
         int countMost = number(rows.get(2)[3]);
-        EpochSecondsParser<Instant> zeros = EpochSeconds.parser().allowLeadingZeros(true).build();
+        EpochSecondsFormat zeros = EpochSecondsFormat.builder().allowLeadingZeros(true).build();
         assertTrue(zeros.isValid("0".repeat(count - 1) + "1"));
-        assertEquals("MAX_LENGTH", answer(0, () -> zeros.parse("0".repeat(count) + "1")));
-        assertTrue(EpochSeconds.parser().allowLeadingZeros(true).maxLength(countMost).build()
+        assertEquals("MAX_LENGTH", answer(0, () -> zeros.readInstant("0".repeat(count) + "1")));
+        assertTrue(EpochSecondsFormat.builder().allowLeadingZeros(true).maxLength(countMost).build()
                 .isValid("0".repeat(countMost - 1) + "1"));
-        assertThrows(IllegalArgumentException.class, () -> EpochSeconds.parser().maxLength(countMost + 1).build());
+        assertThrows(IllegalArgumentException.class, () -> EpochSecondsFormat.builder().maxLength(countMost + 1).build(
+                ));
         for (int i = 0; i < 2; i++) {
             int bound = number(rows.get(i)[2]);
             int most = number(rows.get(i)[3]);
             String unit = i == 0 ? "D" : "M";
             String atBound = "P" + "0".repeat(bound - 3) + "1" + unit;
             String atMost = "P" + "0".repeat(most - 3) + "1" + unit;
-            assertEquals(i == 0, Durations.isValid(atBound));
-            assertEquals(i == 1, Periods.isValid(atBound));
-            assertEquals("MAX_LENGTH", answer(0, () -> Durations.parse(atBound + "1")));
-            assertEquals("MAX_LENGTH", answer(0, () -> Periods.parse(atBound + "1")));
-            assertEquals(i == 0, Durations.parser().maxLength(most).build().isValid(atMost));
-            assertEquals(i == 1, Periods.parser().maxLength(most).build().isValid(atMost));
+            assertEquals(i == 0, DurationFormat.STANDARD.isValid(atBound));
+            assertEquals(i == 1, PeriodFormat.STANDARD.isValid(atBound));
+            assertEquals("MAX_LENGTH", answer(0, () -> DurationFormat.STANDARD.readDuration(atBound + "1")));
+            assertEquals("MAX_LENGTH", answer(0, () -> PeriodFormat.STANDARD.readPeriod(atBound + "1")));
+            assertEquals(i == 0, DurationFormat.builder().maxLength(most).build().isValid(atMost));
+            assertEquals(i == 1, PeriodFormat.builder().maxLength(most).build().isValid(atMost));
             refused(0, most + 1);
         }
         assertTrue(readme.contains("of more than " + rows.get(0)[2].strip() + " code points is refused for its"));
@@ -336,10 +385,10 @@ class LengthBoundTest {
     @Test
     void theReadmesExampleDoesWhatItSays() throws IOException {
         String readme = Files.readString(Path.of("README.md"));
-        assertTrue(readme.contains("DurationParser<Duration> longer = Durations.parser().maxLength(128).build();"));
-        assertTrue(readme.contains("longer.parse(\"PT\" + \"0\".repeat(80) + \"90M\");"));
+        assertTrue(readme.contains("DurationFormat longer = DurationFormat.builder().maxLength(128).build();"));
+        assertTrue(readme.contains("longer.readDuration(\"PT\" + \"0\".repeat(80) + \"90M\");"));
         String text = "PT" + "0".repeat(80) + "90M";
-        assertEquals(Duration.ofMinutes(90), Durations.parser().maxLength(128).build().parse(text));
-        assertEquals("MAX_LENGTH", answer(0, () -> Durations.parse(text)));
+        assertEquals(Duration.ofMinutes(90), DurationFormat.builder().maxLength(128).build().readDuration(text));
+        assertEquals("MAX_LENGTH", answer(0, () -> DurationFormat.STANDARD.readDuration(text)));
     }
 }

@@ -25,25 +25,25 @@ class ReasonTest {
 
         Object parse(CharSequence text, int from, int to) {
             return switch (this) {
-                case DATE -> Dates.parse(text, from, to);
-                case TIME -> Times.parse(text, from, to);
-                case DATE_TIME -> DateTimes.parse(text, from, to);
+                case DATE -> DateFormat.STANDARD.readLocalDate(text, from, to);
+                case TIME -> TimeFormat.STANDARD.readOffsetTime(text, from, to);
+                case DATE_TIME -> DateTimeFormat.STANDARD.readOffsetDateTime(text, from, to);
             };
         }
 
         boolean isValid(CharSequence text, int from, int to) {
             return switch (this) {
-                case DATE -> Dates.isValid(text, from, to);
-                case TIME -> Times.isValid(text, from, to);
-                case DATE_TIME -> DateTimes.isValid(text, from, to);
+                case DATE -> DateFormat.STANDARD.isValid(text, from, to);
+                case TIME -> TimeFormat.STANDARD.isValid(text, from, to);
+                case DATE_TIME -> DateTimeFormat.STANDARD.isValid(text, from, to);
             };
         }
 
         boolean tryParses(CharSequence text, int from, int to) {
             return switch (this) {
-                case DATE -> Dates.tryParse(text, from, to).isPresent();
-                case TIME -> Times.tryParse(text, from, to).isPresent();
-                case DATE_TIME -> DateTimes.tryParse(text, from, to).isPresent();
+                case DATE -> DateFormat.STANDARD.tryReadLocalDate(text, from, to).isPresent();
+                case TIME -> TimeFormat.STANDARD.tryReadOffsetTime(text, from, to).isPresent();
+                case DATE_TIME -> DateTimeFormat.STANDARD.tryReadOffsetDateTime(text, from, to).isPresent();
             };
         }
     }
@@ -162,43 +162,49 @@ class ReasonTest {
 
     @Test
     void theValuesAreTheTextsFields() {
-        assertEquals(LocalDate.of(0, 2, 29), Dates.parse("0000-02-29"));
-        assertEquals(LocalDate.of(9999, 12, 31), Dates.parse("9999-12-31"));
+        assertEquals(LocalDate.of(0, 2, 29), DateFormat.STANDARD.readLocalDate("0000-02-29"));
+        assertEquals(LocalDate.of(9999, 12, 31), DateFormat.STANDARD.readLocalDate("9999-12-31"));
         assertEquals(OffsetTime.of(23, 59, 59, 999_999_999, ZoneOffset.ofHoursMinutes(-18, 0)),
-                Times.parse("23:59:59.999999999-18:00"));
-        assertEquals(OffsetTime.of(12, 0, 0, 500_000_000, ZoneOffset.UTC), Times.parse("12:00:00.5z"));
-        assertEquals(ZoneOffset.UTC, Times.parse("12:00:00-00:00").getOffset());
+                TimeFormat.STANDARD.readOffsetTime("23:59:59.999999999-18:00"));
+        assertEquals(OffsetTime.of(12, 0, 0, 500_000_000, ZoneOffset.UTC), TimeFormat.STANDARD.readOffsetTime(
+                "12:00:00.5z"));
+        assertEquals(ZoneOffset.UTC, TimeFormat.STANDARD.readOffsetTime("12:00:00-00:00").getOffset());
         assertEquals(OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 1, ZoneOffset.ofHoursMinutes(5, 30)),
-                DateTimes.parse("2026-01-01t00:00:00.000000001+05:30"));
+                DateTimeFormat.STANDARD.readOffsetDateTime("2026-01-01t00:00:00.000000001+05:30"));
     }
 
     /** Beyond what {@link ZoneOffset} holds, the value is returned at UTC: the same time of day, the same instant. */
     @Test
     void anOffsetBeyondEighteenHoursIsReadAtUtc() {
-        assertEquals(OffsetTime.of(1, 30, 0, 0, ZoneOffset.UTC), Times.parse("21:30:00+20:00"));
-        assertEquals(OffsetTime.of(1, 29, 0, 0, ZoneOffset.UTC), Times.parse("01:30:00-23:59"));
-        assertEquals(OffsetTime.of(23, 59, 0, 500_000_000, ZoneOffset.UTC), Times.parse("18:00:00.5+18:01"));
-        assertEquals(OffsetTime.of(18, 1, 0, 0, ZoneOffset.UTC), Times.parse("00:00:00-18:01"));
+        assertEquals(OffsetTime.of(1, 30, 0, 0, ZoneOffset.UTC), TimeFormat.STANDARD.readOffsetTime("21:30:00+20:00"));
+        assertEquals(OffsetTime.of(1, 29, 0, 0, ZoneOffset.UTC), TimeFormat.STANDARD.readOffsetTime("01:30:00-23:59"));
+        assertEquals(OffsetTime.of(23, 59, 0, 500_000_000, ZoneOffset.UTC), TimeFormat.STANDARD.readOffsetTime(
+                "18:00:00.5+18:01"));
+        assertEquals(OffsetTime.of(18, 1, 0, 0, ZoneOffset.UTC), TimeFormat.STANDARD.readOffsetTime("00:00:00-18:01"));
         assertEquals(OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC),
-                DateTimes.parse("2026-01-01T20:00:00+20:00"));
+                DateTimeFormat.STANDARD.readOffsetDateTime("2026-01-01T20:00:00+20:00"));
         assertEquals(OffsetDateTime.of(2026, 1, 1, 0, 1, 0, 0, ZoneOffset.UTC),
-                DateTimes.parse("2025-12-31T00:02:00-23:59"));
+                DateTimeFormat.STANDARD.readOffsetDateTime("2025-12-31T00:02:00-23:59"));
         assertEquals(OffsetDateTime.of(-1, 12, 31, 4, 0, 0, 0, ZoneOffset.UTC),
-                DateTimes.parse("0000-01-01T00:00:00+20:00"));
+                DateTimeFormat.STANDARD.readOffsetDateTime("0000-01-01T00:00:00+20:00"));
         assertEquals(OffsetDateTime.of(10000, 1, 1, 19, 0, 0, 0, ZoneOffset.UTC),
-                DateTimes.parse("9999-12-31T23:00:00-20:00"));
-        assertEquals(ZoneOffset.ofHours(18), Times.parse("12:00:00+18:00").getOffset());
-        assertEquals(ZoneOffset.ofHours(-18), DateTimes.parse("2026-01-01T12:00:00-18:00").getOffset());
-        assertEquals(ZoneOffset.UTC, Times.parse("12:00:00-00:00").getOffset());
+                DateTimeFormat.STANDARD.readOffsetDateTime("9999-12-31T23:00:00-20:00"));
+        assertEquals(ZoneOffset.ofHours(18), TimeFormat.STANDARD.readOffsetTime("12:00:00+18:00").getOffset());
+        assertEquals(ZoneOffset.ofHours(-18), DateTimeFormat.STANDARD.readOffsetDateTime(
+                "2026-01-01T12:00:00-18:00").getOffset());
+        assertEquals(ZoneOffset.UTC, TimeFormat.STANDARD.readOffsetTime("12:00:00-00:00").getOffset());
     }
 
     @Test
     void aRangeOutsideTheTextIsRefusedAtEntry() {
-        assertThrows(IndexOutOfBoundsException.class, () -> Dates.parse("2026-01-01", 3, 2));
-        assertThrows(IndexOutOfBoundsException.class, () -> Times.isValid("12:00:00Z", 0, 10));
-        assertThrows(IndexOutOfBoundsException.class, () -> DateTimes.tryParse("x", -1, 1));
-        assertEquals("text", assertThrows(NullPointerException.class, () -> Dates.parse(null)).getMessage());
-        assertEquals("text", assertThrows(NullPointerException.class, () -> Times.tryParse(null)).getMessage());
-        assertEquals("text", assertThrows(NullPointerException.class, () -> DateTimes.isValid(null)).getMessage());
+        assertThrows(IndexOutOfBoundsException.class, () -> DateFormat.STANDARD.readLocalDate("2026-01-01", 3, 2));
+        assertThrows(IndexOutOfBoundsException.class, () -> TimeFormat.STANDARD.isValid("12:00:00Z", 0, 10));
+        assertThrows(IndexOutOfBoundsException.class, () -> DateTimeFormat.STANDARD.tryReadOffsetDateTime("x", -1, 1));
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> DateFormat.STANDARD.readLocalDate(null)).getMessage());
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> TimeFormat.STANDARD.tryReadOffsetTime(null)).getMessage());
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> DateTimeFormat.STANDARD.isValid(null)).getMessage());
     }
 }

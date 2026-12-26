@@ -3,6 +3,7 @@ package io.ltr8.datetime;
 import java.time.Duration;
 import java.time.Period;
 import java.util.Comparator;
+import java.util.OptionalLong;
 
 /** What every builder of this package refuses, stated once over each format's order. */
 final class Options {
@@ -14,8 +15,23 @@ final class Options {
     private Options() {
     }
 
+    /** The least length a format judges: the one given, or 0. */
+    static int minLength(Long given) {
+        return given == null ? 0 : (int) (long) given;
+    }
+
+    /** The greatest length a format judges: the one given, or 64. */
+    static int maxLength(Long given) {
+        return given == null ? DEFAULT_MAX_LENGTH : (int) (long) given;
+    }
+
+    /** What an accessor answers of a figure whose absence is no restriction: the one given, or empty. */
+    static OptionalLong given(Long figure) {
+        return figure == null ? OptionalLong.empty() : OptionalLong.of(figure);
+    }
+
     /** Refuses lengths that admit no text, and a greatest length past the most an option may set. */
-    static void checkLengths(int minLength, int maxLength) {
+    static void checkLengths(long minLength, long maxLength) {
         if (minLength < 0) {
             throw new IllegalArgumentException("minLength is negative: " + minLength);
         }
@@ -76,10 +92,10 @@ final class Options {
         };
     }
 
-    /** Refuses a duration, unless null, whose magnitude is past what {@link Durations} reads. */
+    /** Refuses a duration, unless null, whose magnitude is past what {@link DurationFormat} reads. */
     static void checkMagnitude(String name, Duration duration) {
-        if (duration != null && (duration.compareTo(Durations.LONGEST) > 0
-                || duration.compareTo(Durations.LONGEST_NEGATED) < 0)) {
+        if (duration != null && (duration.compareTo(SpanText.LONGEST) > 0
+                || duration.compareTo(SpanText.LONGEST_NEGATED) < 0)) {
             throw new IllegalArgumentException(name + " " + duration + " has a magnitude past 2^63 - 1 nanoseconds, "
                     + "which no duration read has");
         }
@@ -94,13 +110,13 @@ final class Options {
     }
 
     /** The step a value's nano-of-second must be a multiple of, 1 admitting every value. */
-    static int fractionStep(int fractionDigits) {
+    static int fractionStep(long fractionDigits) {
         if (fractionDigits < 0 || fractionDigits > 9) {
             throw new IllegalArgumentException("fractionDigits is " + fractionDigits
                     + ", outside 0 to 9, the fractional-second digits of a nanosecond");
         }
         int step = 1;
-        for (int i = fractionDigits; i < 9; i++) {
+        for (long i = fractionDigits; i < 9; i++) {
             step *= 10;
         }
         return step;

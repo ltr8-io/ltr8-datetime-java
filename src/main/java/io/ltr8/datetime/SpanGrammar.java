@@ -4,12 +4,12 @@ import io.ltr8.datetime.SpanLimitException.Limit;
 import io.ltr8.datetime.SpanSyntaxException.Reason;
 
 /**
- * The one scanner behind every form of {@link Durations} and {@link Periods}, over a {@link CharSequence} or octets
- * ({@link Input}). A scan answers a {@code long}: the span's magnitude where the text is one, its sign the text's, and
- * otherwise a refusal packed by {@link #refusal}, of a reason or a limit, negative, so that it builds nothing. The form is
- * walked once from the left, each component added to the sum as it is passed, and what the walk found is judged after it in
- * the order {@link SpanSyntaxException} states. The sum is exact in a {@code long}: a component that would take it past the
- * span's range leaves it {@link #PAST}, never wrapped.
+ * The one scanner behind every read of {@link DurationFormat} and {@link PeriodFormat}, over a {@link CharSequence} or
+ * octets ({@link Input}). A scan answers a {@code long}: the span's magnitude where the text is one, its sign the
+ * text's, and otherwise a refusal packed by {@link #refusal}, of a reason or a limit, negative, so that it builds
+ * nothing. The form is walked once from the left, each component added to the sum as it is passed, and what the walk
+ * found is judged after it in the order {@link SpanSyntaxException} states. The sum is exact in a {@code long}: a
+ * component that would take it past the span's range leaves it {@link #PAST}, never wrapped.
  */
 final class SpanGrammar {
 

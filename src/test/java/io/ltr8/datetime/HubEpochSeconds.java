@@ -22,11 +22,12 @@ import java.util.function.Supplier;
 
 /**
  * The hub's cases of {@code epoch-seconds}, as its README, A count of seconds, states the reader. Each read is asked
- * for each of its three answers, the {@code Instant}, the {@code long} and the text, through the parser the case's
- * options build, a parser built {@code reading} a caller's value function and refusal, and, where the case sets no
- * option, the facade; whole and over a range of a {@code String}, a {@code StringBuilder}, a {@code CharBuffer} and a
- * {@code byte[]}. A refused case is refused alike by each. Each kind of question a case's answer calls for is counted,
- * and a case that leaves one unasked fails, so that a reader which asks nothing never passes.
+ * for each of its three answers, the {@code Instant}, the {@code long} and the text, through the format the case's
+ * options build, its {@code readValue} of a caller's value function under a caller's refusal, and, where the case sets
+ * no option, the format's {@code STANDARD}; whole and over a range of a {@code String}, a {@code StringBuilder}, a
+ * {@code CharBuffer} and a {@code byte[]}. A refused case is refused alike by each. Each kind of question a case's
+ * answer calls for is counted, and a case that leaves one unasked fails, so that a reader which asks nothing never
+ * passes.
  */
 final class HubEpochSeconds {
 
@@ -91,22 +92,21 @@ final class HubEpochSeconds {
             boolean whole = HubSuite.integer(fields(c.value()).get("nanosecond")) == 0;
             return q.end(whole && c.written() != null ? Set.of("written", "written of the count") : Set.of("written"));
         }
-        EpochSecondsParser<Instant> p;
-        EpochSecondsParser<Object> r;
+        EpochSecondsFormat f;
+        EpochSecondsFormat fr;
         try {
-            EpochSecondsParser.Builder<Instant> b = builder(c, true);
-            p = b.build();
-            r = b.reading(seconds -> seconds, CALLER).build();
+            f = formatBuilder(c, true).build();
+            fr = formatBuilder(c, true).readRefusal(CALLER_READ).build();
         } catch (IllegalArgumentException e) {
             q.ask("options");
             if (c.refused() == null || !c.refused().options()) {
-                q.differences.add("building the parser was refused: " + e.getMessage());
+                q.differences.add("building the format was refused: " + e.getMessage());
             }
             return q.end(Set.of("options"));
         }
         q.ask("options");
         if (c.refused() != null && c.refused().options()) {
-            q.differences.add("the parser was built, and the case refuses its options");
+            q.differences.add("the format was built, and the case refuses its options");
             return q.end(Set.of("options"));
         }
         Long seconds = null;
@@ -119,18 +119,33 @@ final class HubEpochSeconds {
             instant = Instant.ofEpochSecond(seconds);
         }
         Expected e = new Expected(c, instant, seconds, text);
-        reads(c, q, e, "parser", new Parser(p), r);
+        reads(c, q, e, "format", new Formatted(f), new Caller() {
+            public Object read(CharSequence t, int from, int to, boolean whole) {
+                return raising(() -> whole ? fr.readValue(t, SECONDS) : fr.readValue(t, from, to, SECONDS));
+            }
+
+            public Object read(byte[] t, int from, int to) {
+                return raising(() -> fr.readValue(t, from, to, SECONDS));
+            }
+
+            public Optional<?> tryRead(CharSequence t, int from, int to, boolean whole) {
+                return whole ? fr.tryReadValue(t, SECONDS) : fr.tryReadValue(t, from, to, SECONDS);
+            }
+        });
         if (c.options() == null) {
-            reads(c, q, e, "EpochSeconds", FACADE, null);
+            reads(c, q, e, "EpochSecondsFormat.STANDARD", STANDARD, null);
         }
+        strings(c, q, f);
         if (c.accepted() != null) {
-            accepted(c, q, p, seconds);
+            accepted(c, q, f, seconds);
+            formatWrites(c, q, f, seconds);
         } else if (c.refused().constraint() != null && BOUNDS.contains(c.refused().constraint())) {
-            judged(c, q, p);
+            judged(c, q, f);
         }
-        Set<String> required = new HashSet<>(Set.of("options", "instant", "long", "text", "valid", "caller"));
+        Set<String> required = new HashSet<>(Set.of("options", "instant", "long", "text", "valid", "caller",
+                "string"));
         if (c.accepted() != null) {
-            required.addAll(Set.of("violation", "written", "written of the instant"));
+            required.addAll(Set.of("writable", "written", "written of the instant"));
             if (fields(c.accepted()).containsKey("date_time")) {
                 required.add("date_time");
             }
@@ -138,9 +153,9 @@ final class HubEpochSeconds {
         return q.end(required);
     }
 
-    /** The builder of the case's options; {@code bounds} false leaves its bounds out, for the widest in their place. */
-    private static EpochSecondsParser.Builder<Instant> builder(Case c, boolean bounds) {
-        EpochSecondsParser.Builder<Instant> b = EpochSeconds.parser();
+    /** The format of the case's options; {@code bounds} false leaves its bounds out, for the widest in their place. */
+    private static EpochSecondsFormat.Builder formatBuilder(Case c, boolean bounds) {
+        EpochSecondsFormat.Builder b = EpochSecondsFormat.builder().writeRefusal(HandedWrites.EPOCH_SECONDS);
         if (c.option("allow_leading_zeros") != null) {
             b.allowLeadingZeros((Boolean) c.option("allow_leading_zeros"));
         }
@@ -174,7 +189,7 @@ final class HubEpochSeconds {
     private record Expected(Case c, Instant instant, Long seconds, String text) {
     }
 
-    /** The reads of a parser or of the facade, each answering its value or, by {@link #raising}, a refusal. */
+    /** The reads of a format or of {@code STANDARD}, each answering its value or, by {@link #raising}, a refusal. */
     private interface Reads {
         Object instant(CharSequence text, int from, int to, boolean whole);
 
@@ -199,106 +214,156 @@ final class HubEpochSeconds {
         boolean isValid(byte[] text, int from, int to);
     }
 
-    private record Parser(EpochSecondsParser<Instant> p) implements Reads {
-        public Object instant(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? p.parse(t) : p.parse(t, f, e));
+    /**
+     * The format that writes every count a bound may be, of any length a count's text has: the count's text, which
+     * the suite's {@code text} states, is what it writes. A format writes only what its own read would read, so that
+     * one of the case's lengths may refuse that text; {@link #formatWrites} judges that.
+     */
+    private static final EpochSecondsFormat WRITER = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST)
+            .writeRefusal(HandedWrites.EPOCH_SECONDS).build();
+
+    /**
+     * A format's reads, the text of a count answered as {@link #WRITER} writes the count read: {@code readString}
+     * answers the text as given, which {@link #strings} judges.
+     */
+    private record Formatted(EpochSecondsFormat f) implements Reads {
+        public Object instant(CharSequence t, int from, int to, boolean w) {
+            return raising(() -> w ? f.readInstant(t) : f.readInstant(t, from, to));
         }
 
-        public Object seconds(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? p.parseLong(t) : p.parseLong(t, f, e));
+        public Object seconds(CharSequence t, int from, int to, boolean w) {
+            return raising(() -> w ? f.readLong(t) : f.readLong(t, from, to));
         }
 
-        public Object text(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? p.parseText(t) : p.parseText(t, f, e));
+        public Object text(CharSequence t, int from, int to, boolean w) {
+            return raising(() -> written(WRITER, w ? f.readLong(t) : f.readLong(t, from, to)));
         }
 
-        public Object instant(byte[] t, int f, int e) {
-            return raising(() -> p.parse(t, f, e));
+        public Object instant(byte[] t, int from, int to) {
+            return raising(() -> f.readInstant(t, from, to));
         }
 
-        public Object seconds(byte[] t, int f, int e) {
-            return raising(() -> p.parseLong(t, f, e));
+        public Object seconds(byte[] t, int from, int to) {
+            return raising(() -> f.readLong(t, from, to));
         }
 
-        public Object text(byte[] t, int f, int e) {
-            return raising(() -> p.parseText(t, f, e));
+        public Object text(byte[] t, int from, int to) {
+            return raising(() -> written(WRITER, f.readLong(t, from, to)));
         }
 
-        public Optional<Instant> tryInstant(CharSequence t, int f, int e, boolean w) {
-            return w ? p.tryParse(t) : p.tryParse(t, f, e);
+        public Optional<Instant> tryInstant(CharSequence t, int from, int to, boolean w) {
+            return w ? f.tryReadInstant(t) : f.tryReadInstant(t, from, to);
         }
 
-        public OptionalLong trySeconds(CharSequence t, int f, int e, boolean w) {
-            return w ? p.tryParseLong(t) : p.tryParseLong(t, f, e);
+        public OptionalLong trySeconds(CharSequence t, int from, int to, boolean w) {
+            return w ? f.tryReadLong(t) : f.tryReadLong(t, from, to);
         }
 
-        public Optional<String> tryText(CharSequence t, int f, int e, boolean w) {
-            return w ? p.tryParseText(t) : p.tryParseText(t, f, e);
+        public Optional<String> tryText(CharSequence t, int from, int to, boolean w) {
+            OptionalLong read = trySeconds(t, from, to, w);
+            return read.isPresent() ? Optional.of(written(WRITER, read.getAsLong())) : Optional.empty();
         }
 
-        public boolean isValid(CharSequence t, int f, int e, boolean w) {
-            return w ? p.isValid(t) : p.isValid(t, f, e);
+        public boolean isValid(CharSequence t, int from, int to, boolean w) {
+            return w ? f.isValid(t) : f.isValid(t, from, to);
         }
 
-        public boolean isValid(byte[] t, int f, int e) {
-            return p.isValid(t, f, e);
+        public boolean isValid(byte[] t, int from, int to) {
+            return f.isValid(t, from, to);
         }
     }
 
-    private static final Reads FACADE = new Reads() {
-        public Object instant(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? EpochSeconds.parse(t) : EpochSeconds.parse(t, f, e));
+    private static String written(EpochSecondsFormat f, long seconds) {
+        StringBuilder sink = new StringBuilder();
+        HandedWrites.writing(List.of(seconds), () -> f.write(sink, seconds));
+        return sink.toString();
+    }
+
+    /** A read that answers what a caller's value function makes, and a caller's refusal what it is handed. */
+    private interface Caller {
+        Object read(CharSequence text, int from, int to, boolean whole);
+
+        Object read(byte[] text, int from, int to);
+
+        Optional<?> tryRead(CharSequence text, int from, int to, boolean whole);
+    }
+
+    private static final EpochSecondsValue<Object> SECONDS = seconds -> seconds;
+
+    /** {@link #CALLER} as a format's read refusal: it answers the exception that holds what it is handed. */
+    private static final EpochSecondsFormat.ReadRefusal CALLER_READ = new EpochSecondsFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, EpochSecondsFormat format,
+                DateTimeSyntaxException.Reason reason, int index) {
+            return new AnsweredRefusal(new Refusal(reason.name(), index, null, false));
         }
 
-        public Object seconds(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? EpochSeconds.parseLong(t) : EpochSeconds.parseLong(t, f, e));
+        @Override
+        public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return new AnsweredRefusal(new Refusal(null, Math.toIntExact(bound), constraint.name(),
+                    false));
         }
 
-        public Object text(CharSequence t, int f, int e, boolean w) {
-            return raising(() -> w ? EpochSeconds.parseText(t) : EpochSeconds.parseText(t, f, e));
-        }
-
-        public Object instant(byte[] t, int f, int e) {
-            return raising(() -> EpochSeconds.parse(t, f, e));
-        }
-
-        public Object seconds(byte[] t, int f, int e) {
-            return raising(() -> EpochSeconds.parseLong(t, f, e));
-        }
-
-        public Object text(byte[] t, int f, int e) {
-            return raising(() -> EpochSeconds.parseText(t, f, e));
-        }
-
-        public Optional<Instant> tryInstant(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.tryParse(t) : EpochSeconds.tryParse(t, f, e);
-        }
-
-        public OptionalLong trySeconds(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.tryParseLong(t) : EpochSeconds.tryParseLong(t, f, e);
-        }
-
-        public Optional<String> tryText(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.tryParseText(t) : EpochSeconds.tryParseText(t, f, e);
-        }
-
-        public boolean isValid(CharSequence t, int f, int e, boolean w) {
-            return w ? EpochSeconds.isValid(t) : EpochSeconds.isValid(t, f, e);
-        }
-
-        public boolean isValid(byte[] t, int f, int e) {
-            return EpochSeconds.isValid(t, f, e);
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long seconds) {
+            return new AnsweredRefusal(new Refusal(null, null, constraint.name(), false));
         }
     };
 
-    /** A caller's refusal, which answers what it is handed: the reason and index, or the constraint and its figure. */
-    private static final EpochSecondsRefusal<Object> CALLER = EpochSecondsRefusal.of(
-            (text, from, to, reason, index) -> new Refusal(reason.name(), index, null, false),
-            (text, from, to, constraint, bound) -> new Refusal(null, bound, constraint.name(), false),
-            (text, from, to, parser, constraint, seconds) -> new Refusal(null, null, constraint.name(), false));
+    private static final Reads STANDARD = new Reads() {
+        public Object instant(CharSequence t, int f, int e, boolean w) {
+            return raising(() -> w ? EpochSecondsFormat.STANDARD.readInstant(t)
+                    : EpochSecondsFormat.STANDARD.readInstant(t, f, e));
+        }
 
-    private static void reads(Case c, Questions q, Expected e, String name, Reads reads,
-            EpochSecondsParser<Object> caller) {
+        public Object seconds(CharSequence t, int f, int e, boolean w) {
+            return raising(() -> w ? EpochSecondsFormat.STANDARD.readLong(t) : EpochSecondsFormat.STANDARD.readLong(
+                    t, f, e));
+        }
+
+        public Object text(CharSequence t, int f, int e, boolean w) {
+            return raising(() -> w ? EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(t)) : EpochSeconds.text(
+                    EpochSecondsFormat.STANDARD.readLong(t, f, e)));
+        }
+
+        public Object instant(byte[] t, int f, int e) {
+            return raising(() -> EpochSecondsFormat.STANDARD.readInstant(t, f, e));
+        }
+
+        public Object seconds(byte[] t, int f, int e) {
+            return raising(() -> EpochSecondsFormat.STANDARD.readLong(t, f, e));
+        }
+
+        public Object text(byte[] t, int f, int e) {
+            return raising(() -> EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(t, f, e)));
+        }
+
+        public Optional<Instant> tryInstant(CharSequence t, int f, int e, boolean w) {
+            return w ? EpochSecondsFormat.STANDARD.tryReadInstant(t) : EpochSecondsFormat.STANDARD.tryReadInstant(
+                    t, f, e);
+        }
+
+        public OptionalLong trySeconds(CharSequence t, int f, int e, boolean w) {
+            return w ? EpochSecondsFormat.STANDARD.tryReadLong(t) : EpochSecondsFormat.STANDARD.tryReadLong(t, f, e);
+        }
+
+        public Optional<String> tryText(CharSequence t, int f, int e, boolean w) {
+            return w ? Written.text(EpochSecondsFormat.STANDARD.tryReadLong(t)) : Written.text(
+                    EpochSecondsFormat.STANDARD.tryReadLong(t, f, e));
+        }
+
+        public boolean isValid(CharSequence t, int f, int e, boolean w) {
+            return w ? EpochSecondsFormat.STANDARD.isValid(t) : EpochSecondsFormat.STANDARD.isValid(t, f, e);
+        }
+
+        public boolean isValid(byte[] t, int f, int e) {
+            return EpochSecondsFormat.STANDARD.isValid(t, f, e);
+        }
+    };
+
+    private static void reads(Case c, Questions q, Expected e, String name, Reads reads, Caller caller) {
         if (c.octets() != null) {
             octets(q, e, name, reads, caller, c.octets(), index -> index);
             return;
@@ -320,10 +385,10 @@ final class HubEpochSeconds {
             quiet(q, "text", in + ", tryParseText", reads.tryText(holder, from, to, false), e.text(), accepts);
             valid(q, in + ", isValid", reads.isValid(holder, from, to, false), accepts);
             if (caller != null) {
-                answer(q, e, "caller", in + ", reading a caller's functions", caller.parse(holder, from, to),
+                answer(q, e, "caller", in + ", reading a caller's functions", caller.read(holder, from, to, false),
                         e.seconds(), from, utf16);
-                quiet(q, "caller", in + ", reading a caller's functions, tryParse", caller.tryParse(holder, from, to),
-                        e.seconds(), accepts);
+                quiet(q, "caller", in + ", reading a caller's functions, tryParse",
+                        caller.tryRead(holder, from, to, false), e.seconds(), accepts);
             }
         }
         String in = name + " over a text";
@@ -335,9 +400,10 @@ final class HubEpochSeconds {
         quiet(q, "text", in + ", tryParseText", reads.tryText(text, 0, 0, true), e.text(), accepts);
         valid(q, in + ", isValid", reads.isValid(text, 0, 0, true), accepts);
         if (caller != null) {
-            answer(q, e, "caller", in + ", reading a caller's functions", caller.parse(text), e.seconds(), 0, utf16);
-            quiet(q, "caller", in + ", reading a caller's functions, tryParse", caller.tryParse(text), e.seconds(),
-                    accepts);
+            answer(q, e, "caller", in + ", reading a caller's functions", caller.read(text, 0, 0, true), e.seconds(),
+                    0, utf16);
+            quiet(q, "caller", in + ", reading a caller's functions, tryParse", caller.tryRead(text, 0, 0, true),
+                    e.seconds(), accepts);
         }
         // A text of a lone surrogate has no octets: getBytes answers those of another text.
         if (StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
@@ -345,8 +411,8 @@ final class HubEpochSeconds {
         }
     }
 
-    private static void octets(Questions q, Expected e, String name, Reads reads, EpochSecondsParser<Object> caller,
-            byte[] octets, IntUnaryOperator unit) {
+    private static void octets(Questions q, Expected e, String name, Reads reads, Caller caller, byte[] octets,
+            IntUnaryOperator unit) {
         byte[] before = BEFORE.getBytes(StandardCharsets.UTF_8);
         byte[] buffer = new byte[before.length + octets.length + AFTER.length()];
         System.arraycopy(before, 0, buffer, 0, before.length);
@@ -364,7 +430,7 @@ final class HubEpochSeconds {
             answer(q, e, "text", in + ", parseText", reads.text(holder, from, to), e.text(), from, unit);
             valid(q, in + ", isValid", reads.isValid(holder, from, to), accepts);
             if (caller != null) {
-                answer(q, e, "caller", in + ", reading a caller's functions", caller.parse(holder, from, to),
+                answer(q, e, "caller", in + ", reading a caller's functions", caller.read(holder, from, to),
                         e.seconds(), from, unit);
             }
         }
@@ -430,14 +496,97 @@ final class HubEpochSeconds {
         }
     }
 
-    /** An accepted count: no constraint broken, its date-time where the case states one, and its text written. */
-    private static void accepted(Case c, Questions q, EpochSecondsParser<Instant> p, long seconds) {
+    /**
+     * A format's text as given: {@code readString} and {@code tryReadString} answer the text, or refuse as the read
+     * does, whole and over a range, of text and of octets; and a write of the text appends it as given, or refuses as
+     * the read does and appends nothing.
+     */
+    private static void strings(Case c, Questions q, EpochSecondsFormat f) {
+        boolean accepts = c.accepted() != null;
+        Expected given = new Expected(c, null, null, c.input());
+        if (c.input() != null) {
+            String text = c.input();
+            String buffer = BEFORE + text + AFTER;
+            int from = BEFORE.length();
+            int to = from + text.length();
+            IntUnaryOperator utf16 = index -> Case.utf16(text, index);
+            answer(q, given, "string", "format.readString(text)", raising(() -> f.readString(text)), text, 0, utf16);
+            answer(q, given, "string", "format.readString(text, from, to)",
+                    raising(() -> f.readString(new StringBuilder(buffer), from, to)), text, from, utf16);
+            quiet(q, "string", "format.tryReadString(text)", f.tryReadString(text), text, accepts);
+            quiet(q, "string", "format.tryReadString(text, from, to)", f.tryReadString(buffer, from, to), text,
+                    accepts);
+            StringBuilder sink = new StringBuilder(BEFORE);
+            Object wrote = raising(() -> {
+                HandedWrites.writing(List.of(text), () -> f.write(sink, text));
+                return sink.substring(BEFORE.length());
+            });
+            answer(q, given, "string", "format.write(sink, text)", wrote, text, 0, utf16);
+            if (wrote instanceof Refusal && !sink.toString().equals(BEFORE)) {
+                q.differences.add("format.write(sink, text) refused and appended " + HubSuite.show(sink.toString()));
+            }
+            if (StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
+                byte[] octets = text.getBytes(StandardCharsets.UTF_8);
+                answer(q, given, "string", "format.readString(byte[], from, to)",
+                        raising(() -> f.readString(octets, 0, octets.length)),
+                        new String(octets, StandardCharsets.ISO_8859_1), 0, index -> Case.utf8(text, index));
+            }
+        } else {
+            byte[] octets = c.octets();
+            answer(q, given, "string", "format.readString(byte[], from, to)",
+                    raising(() -> f.readString(octets, 0, octets.length)),
+                    new String(octets, StandardCharsets.ISO_8859_1), 0, index -> index);
+        }
+    }
+
+    /**
+     * An accepted count written by the case's format, as a count and as an instant: the case's {@code written}, or,
+     * where that text is outside the case's lengths, as a text led by zeros may be, refused for the length it breaks,
+     * since a format writes only what its read reads, the one exception to the write rule; and the format's
+     * {@code isWritable} of the count, which is false for that length alone, and true where the count is written.
+     */
+    private static void formatWrites(Case c, Questions q, EpochSecondsFormat f, long seconds) {
+        Object min = c.option("min_length");
+        Object max = c.option("max_length");
+        String broken = lengthBroken(c, c.written());
+        Object expected = broken == null ? c.written() : new Refusal(null, broken.equals("MIN_LENGTH")
+                ? HubSuite.integer(min) : max != null ? HubSuite.integer(max) : MAX_LENGTH, broken, false);
+        q.ask("writable");
+        if (f.isWritable(seconds) != (broken == null)) {
+            q.differences.add(HubSuite.differs("format.isWritable", broken == null, f.isWritable(seconds)));
+        }
+        q.ask("written");
+        Object count = raising(() -> written(f, seconds));
+        if (!expected.equals(count)) {
+            q.differences.add(HubSuite.differs("format.write(sink, long)", expected, count));
+        }
+        q.ask("written of the instant");
+        Object instant = raising(() -> {
+            StringBuilder sink = new StringBuilder();
+            Instant written = Instant.ofEpochSecond(seconds);
+            HandedWrites.writing(List.of(written), () -> f.write(sink, written));
+            return sink.toString();
+        });
+        if (!expected.equals(instant)) {
+            q.differences.add(HubSuite.differs("format.write(sink, Instant)", expected, instant));
+        }
+    }
+
+    /** The length the case's options refuse {@code text} for, or null where they admit it. */
+    private static String lengthBroken(Case c, String text) {
+        int length = text.length();
+        Object min = c.option("min_length");
+        Object max = c.option("max_length");
+        return min != null && length < HubSuite.integer(min) ? "MIN_LENGTH"
+                : length > (max != null ? HubSuite.integer(max) : MAX_LENGTH) ? "MAX_LENGTH" : null;
+    }
+
+    /** An accepted count: its date-time where the case states one, and its text written. */
+    private static void accepted(Case c, Questions q, EpochSecondsFormat p, long seconds) {
         Map<String, Object> accepted = fields(c.accepted());
-        q.ask("violation");
-        p.violation(seconds).ifPresent(broken -> q.differences.add("parser.violation answered " + broken));
         if (accepted.get("date_time") instanceof String dateTime) {
             q.ask("date_time");
-            String converted = DateTimes.text(EpochSeconds.dateTime(seconds), ZeroOffset.UNKNOWN);
+            String converted = Written.dateTime(EpochSeconds.dateTime(seconds), ZeroOffset.UNKNOWN);
             if (!converted.equals(dateTime)) {
                 q.differences.add(HubSuite.differs("dateTime, as DateTimes.text writes it", dateTime, converted));
             }
@@ -460,21 +609,30 @@ final class HubEpochSeconds {
 
     /**
      * The value of a case refused for a bound, read again with the widest bounds in place of the case's, which the
-     * case's parser answers is outside it for the same constraint. A count past the widest bounds has no value read.
+     * case's format answers is outside it for the same constraint. A count past the widest bounds has no value read.
      */
-    private static void judged(Case c, Questions q, EpochSecondsParser<Instant> p) {
-        EpochSecondsParser<Instant> widest = builder(c, false).build();
+    private static void judged(Case c, Questions q, EpochSecondsFormat p) {
+        EpochSecondsFormat widest = formatBuilder(c, false).build();
         OptionalLong read = c.octets() != null
                 ? (widest.isValid(c.octets(), 0, c.octets().length)
-                        ? OptionalLong.of(widest.parseLong(c.octets(), 0, c.octets().length)) : OptionalLong.empty())
-                : widest.tryParseLong(c.input());
+                        ? OptionalLong.of(widest.readLong(c.octets(), 0, c.octets().length)) : OptionalLong.empty())
+                : widest.tryReadLong(c.input());
         if (read.isEmpty()) {
             return;
         }
-        q.ask("violation");
-        Optional<String> broken = p.violation(read.getAsLong()).map(Enum::name);
-        if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
-            q.differences.add(HubSuite.differs("parser.violation(" + read.getAsLong() + ")", c.refused().constraint(),
+        q.ask("writable");
+        if (p.isWritable(read.getAsLong())) {
+            q.differences.add(HubSuite.differs("format.isWritable(" + read.getAsLong() + ")", false, true));
+        }
+        Optional<String> broken = Broken.of(out -> p.write(out, read.getAsLong())).map(Enum::name);
+        // The text a write would make is the shortest, so a length it breaks comes before the bound.
+        if (broken.filter(b -> b.endsWith("_LENGTH")).isPresent()
+                && !broken.equals(Optional.ofNullable(lengthBroken(c, EpochSeconds.text(read.getAsLong()))))) {
+            q.differences.add(HubSuite.differs("format.write(" + read.getAsLong() + ")", "its text's length",
+                    broken));
+        } else if (broken.filter(b -> b.endsWith("_LENGTH")).isEmpty()
+                && !broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
+            q.differences.add(HubSuite.differs("format.write(" + read.getAsLong() + ")", c.refused().constraint(),
                     broken));
         }
     }
@@ -488,10 +646,21 @@ final class HubEpochSeconds {
         String text;
         try {
             text = EpochSeconds.text(Instant.ofEpochSecond(seconds, nanosecond));
-        } catch (DateTimeTextException e) {
+        } catch (EpochSecondsTextException e) {
             if (c.refused() == null || !e.reason().name().equals(c.refused().reason())) {
                 q.differences.add("text(Instant) refused " + e.reason() + ", expected "
                         + (c.written() != null ? HubSuite.show(c.written()) : HubSuite.expected(c.refused())));
+            }
+            StringBuilder sink = new StringBuilder("ab");
+            try {
+                Instant written = Instant.ofEpochSecond(seconds, nanosecond);
+                HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
+                q.differences.add("format.write(sink, Instant) wrote " + HubSuite.show(sink.toString()));
+            } catch (EpochSecondsTextException refused) {
+                if (refused.reason() != e.reason() || !sink.toString().equals("ab")) {
+                    q.differences.add("format.write(sink, Instant) refused " + refused.reason() + " and left "
+                            + HubSuite.show(sink.toString()));
+                }
             }
             return;
         }
@@ -503,8 +672,24 @@ final class HubEpochSeconds {
         if (!text.equals(c.written())) {
             q.differences.add(HubSuite.differs("text(Instant)", c.written(), text));
         }
+        // A format writes only what a bound may be, so that a count past the widest bound is refused for it.
+        Object expected = seconds < -WIDEST ? new Refusal(null, null, "MIN", false)
+                : seconds > WIDEST ? new Refusal(null, null, "MAX", false) : c.written();
+        Object ofInstant = raising(() -> {
+            StringBuilder sink = new StringBuilder();
+            Instant written = Instant.ofEpochSecond(seconds, nanosecond);
+            HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
+            return sink.toString();
+        });
+        if (!expected.equals(ofInstant)) {
+            q.differences.add(HubSuite.differs("format.write(sink, Instant)", expected, ofInstant));
+        }
         if (nanosecond == 0) {
             q.ask("written of the count");
+            Object written = raising(() -> written(WRITER, seconds));
+            if (!expected.equals(written)) {
+                q.differences.add(HubSuite.differs("format.write(sink, long)", expected, written));
+            }
             String count = EpochSeconds.text(seconds);
             if (!count.equals(c.written())) {
                 q.differences.add(HubSuite.differs("text(long)", c.written(), count));
@@ -531,12 +716,15 @@ final class HubEpochSeconds {
     private static Object raising(Supplier<?> read) {
         try {
             return read.get();
+        } catch (AnsweredRefusal e) {
+            return e.refusal();
         } catch (DateTimeSyntaxException e) {
             return new Refusal(e.reason().name(), e.index(), null, false);
         } catch (EpochSecondsConstraintException e) {
             boolean length = e.constraint() == EpochSecondsConstraintException.Constraint.MIN_LENGTH
                     || e.constraint() == EpochSecondsConstraintException.Constraint.MAX_LENGTH;
-            return new Refusal(null, length || e.bound() != -1 ? e.bound() : null, e.constraint().name(), false);
+            return new Refusal(null, length || e.bound() != -1 ? Integer.valueOf(Math.toIntExact(e.bound())) : null,
+                    e.constraint().name(), false);
         }
     }
 }
