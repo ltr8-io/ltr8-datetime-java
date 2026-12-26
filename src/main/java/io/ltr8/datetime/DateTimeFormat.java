@@ -3,6 +3,7 @@ package io.ltr8.datetime;
 import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 import io.ltr8.datetime.DateTimeConstraintException.Constraint;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,8 +27,9 @@ import java.util.OptionalLong;
  * format's {@link ZReading} says which offset of zero is the unknown offset, a caller's {@link DateTimeValue} is told
  * it as {@code unknownOffset}, and a write of the fields writes it back; a write of an {@link OffsetDateTime} takes the
  * format's {@link #zeroOffset()}, or the one given, for what a zero offset means ({@link ZeroOffset}). An
- * {@link java.time.Instant} names no offset, and is the unknown offset:
- * {@code write(sink, instant.atOffset(ZoneOffset.UTC))}, under the default {@code zeroOffset}.
+ * {@link Instant} names no offset, and is the unknown offset, as the hub's rule has a bare instant:
+ * {@link #readInstant} answers the instant the text names at any offset, and {@link #write(StringBuilder, Instant)}
+ * writes it at UTC as the unknown offset, whatever the format's {@code zeroOffset}.
  *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
  * ASCII or UTF-8. It reads the form strictly, as above, then judges the date-time against
@@ -44,7 +46,9 @@ import java.util.OptionalLong;
  * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
  * {@code write(String)}, is written as read. The one exception is the JDK's: a date-time read at an offset past ±18:00
  * is held at UTC, and where its year at UTC is outside 0000 to 9999, as {@code 0000-01-01T00:00:00+20:00}'s is, its
- * write is refused; its fields are written as read.
+ * write is refused; its fields are written as read. An {@link Instant} keeps no offset, so of {@link #readInstant}
+ * the exception is every text whose instant's year at UTC is outside 0000 to 9999, at any offset:
+ * {@code 0000-01-01T00:00:00+00:01} is an instant of the year -1, and its write as the unknown offset is refused.
  *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value: the
  * date, {@code T}, and the time: the seconds always, a fraction in the fewest digits that state it and none for a whole
@@ -65,10 +69,17 @@ public final class DateTimeFormat {
     public static final DateTimeFormat STANDARD = builder().build();
 
     private static final long SECONDS_PER_DAY = 86_400L;
+    /** The days from 0000-03-01, where an era of the civil count begins, to 1970-01-01. */
+    private static final long DAYS_0000_03_01_TO_1970 = 719_468L;
+    /** The days of 400 years of the proleptic Gregorian calendar. */
+    private static final long DAYS_PER_ERA = 146_097L;
     /** The days from 0000-01-01 to 1970-01-01, where an epoch day counts from. */
     private static final long DAYS_0000_TO_1970 = 719_528L;
 
     private static final DateTimeValue<OffsetDateTime> OFFSET_DATE_TIME = DateTimes::of;
+    private static final DateTimeValue<Instant> INSTANT = (year, month, day, hour, minute, second, nano,
+            offsetSeconds, unknownOffset) -> Instant.ofEpochSecond(
+                    epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano);
     private static final DateTimeValue<Boolean> ADMITTED = (year, month, day, hour, minute, second, nano,
             offsetSeconds, unknownOffset) -> Boolean.TRUE;
     /** What a quiet read answers for a refusal: no value function answers it. */
@@ -135,6 +146,31 @@ public final class DateTimeFormat {
         return (OffsetDateTime) judged(Formats.checked(text, from, to), from, to, OFFSET_DATE_TIME, READ);
     }
 
+    /** As {@link #readInstant(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Instant readInstant(CharSequence text) {
+        return readInstant(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The instant {@code [from, to)} of {@code text} names, if the options admit it, under the same refusals as
+     * {@link #readOffsetDateTime(CharSequence, int, int)}. An {@link Instant} holds every instant the form names, at
+     * every offset to ±23:59 and in the years before 0000 and after 9999 at UTC that such offsets reach, and holds no
+     * offset: what the text names beyond its instant is lost.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, as the read of an
+     *         {@link OffsetDateTime} refuses
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Instant readInstant(CharSequence text, int from, int to) {
+        return (Instant) judged(Formats.checked(text, from, to), from, to, INSTANT, READ);
+    }
+
+    /** As {@link #readInstant(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Instant readInstant(byte[] text, int from, int to) {
+        return (Instant) judged(Formats.checked(text, from, to), from, to, INSTANT, READ);
+    }
+
     /** As {@link #readValue(CharSequence, int, int, DateTimeValue)}, of the whole of {@code text}. */
     public <T> T readValue(CharSequence text, DateTimeValue<T> value) {
         return readValue(text, 0, Formats.length(text), value);
@@ -198,6 +234,22 @@ public final class DateTimeFormat {
      */
     public Optional<OffsetDateTime> tryReadOffsetDateTime(CharSequence text, int from, int to) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_DATE_TIME, QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadInstant(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Optional<Instant> tryReadInstant(CharSequence text) {
+        return tryReadInstant(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The instant {@link #readInstant(CharSequence, int, int)} would answer, or empty where it would refuse the text.
+     * The refusal is not called.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<Instant> tryReadInstant(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, INSTANT, QUIET), REFUSED);
     }
 
     /** As {@link #tryReadValue(CharSequence, int, int, DateTimeValue)}, of the whole of {@code text}. */
@@ -269,6 +321,20 @@ public final class DateTimeFormat {
         int year = dateTime.getYear();
         return year >= 0 && year <= Formats.LARGEST_YEAR && dateTime.getOffset().getTotalSeconds() % 60 == 0
                 && judge(dateTime.toEpochSecond(), dateTime.getNano()) == null;
+    }
+
+    /**
+     * Whether a write of {@code instant} would succeed, as {@link #isWritable(OffsetDateTime)} answers it: false for an
+     * instant whose year at UTC is outside 0000 to 9999, and for one the options refuse. It never throws but for a
+     * null, calls neither refusal, and allocates nothing.
+     *
+     * @throws NullPointerException if {@code instant} is null
+     */
+    public boolean isWritable(Instant instant) {
+        Objects.requireNonNull(instant, "instant");
+        long seconds = instant.getEpochSecond();
+        return seconds >= EpochSecondsGrammar.LEAST_DEFAULT && seconds <= EpochSecondsGrammar.GREATEST_DEFAULT
+                && judge(seconds, instant.getNano()) == null;
     }
 
     /**
@@ -354,6 +420,42 @@ public final class DateTimeFormat {
     }
 
     /**
+     * Appends {@code instant} at UTC as the unknown offset, spelt as the format's {@link ZReading} spells it, which
+     * {@link #readInstant} reads back to an equal instant. An {@link Instant} names no offset, and the hub's rule
+     * makes a bare instant the unknown offset, so the format's {@link #zeroOffset()} is not asked: it says what a 0
+     * of a value that holds an offset and no mark means. A caller who means a known 0 writes
+     * {@code write(sink, instant.atOffset(ZoneOffset.UTC), ZeroOffset.KNOWN)}. Nothing is allocated: the fields at
+     * UTC are counted from the instant's seconds.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, handed {@code instant}: by default a
+     *         {@link DateTimeTextException} for a year at UTC outside {@code 0000} to {@code 9999}, which the form
+     *         cannot spell as the unknown offset, or a {@link DateTimeConstraintException} for an instant the options
+     *         refuse
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, Instant instant) {
+        Objects.requireNonNull(sink, "sink");
+        Objects.requireNonNull(instant, "instant");
+        long seconds = instant.getEpochSecond();
+        if (seconds < EpochSecondsGrammar.LEAST_DEFAULT || seconds > EpochSecondsGrammar.GREATEST_DEFAULT) {
+            throw writeRefusal.unwritable(instant, this, DateTimeTextException.Reason.YEAR);
+        }
+        // The civil date of a count of days from 0000-03-01 (H. Hinnant's algorithm), within the years 0000 to 9999.
+        long days = Math.floorDiv(seconds, SECONDS_PER_DAY) + DAYS_0000_03_01_TO_1970;
+        int secondOfDay = (int) Math.floorMod(seconds, SECONDS_PER_DAY);
+        int era = (int) Math.floorDiv(days, DAYS_PER_ERA);
+        int dayOfEra = (int) (days - (long) era * DAYS_PER_ERA);
+        int yearOfEra = (dayOfEra - dayOfEra / 1_460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365;
+        int dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+        int shifted = (5 * dayOfYear + 2) / 153;
+        int day = dayOfYear - (153 * shifted + 2) / 5 + 1;
+        int month = shifted < 10 ? shifted + 3 : shifted - 9;
+        int year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
+        write(sink, year, month, day, secondOfDay / 3600, secondOfDay / 60 % 60, secondOfDay % 60, instant.getNano(),
+                0, true, instant);
+    }
+
+    /**
      * Appends the date-time the fields state, the fields a {@link DateTimeValue} is handed, which
      * {@link #readValue(CharSequence, DateTimeValue)} reads back to the same fields: the unknown offset,
      * {@code unknownOffset} set, and a known 0 spelt as the format's {@link ZReading} spells them.
@@ -407,24 +509,28 @@ public final class DateTimeFormat {
                 zReading, destination, offset);
     }
 
-    /** {@code dateTime} where a value is written, and null where its parts are, which are then a caller's. */
+    /**
+     * {@code value} is the {@link OffsetDateTime} or the {@link Instant} where one is written, and null where the
+     * parts are, which are then a caller's.
+     */
     private void write(StringBuilder sink, int year, int month, int day, int hour, int minute, int second, int nano,
-            int offsetSeconds, boolean unknownOffset, OffsetDateTime dateTime) {
-        check(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, dateTime);
+            int offsetSeconds, boolean unknownOffset, Object value) {
+        check(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, value);
         DateTimeText.appendDateTime(sink, year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
                 zReading);
     }
 
     /**
-     * Refuses a date-time the form cannot spell or the options refuse, handing the refusal {@code dateTime}, or the
-     * parts where it is null.
+     * Refuses a date-time the form cannot spell or the options refuse, handing the refusal {@code value}, the
+     * {@link OffsetDateTime} or the {@link Instant}, or the parts where it is null.
      */
     private void check(int year, int month, int day, int hour, int minute, int second, int nano, int offsetSeconds,
-            boolean unknownOffset, OffsetDateTime dateTime) {
+            boolean unknownOffset, Object value) {
         Constraint broken = broken(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
-                dateTime == null, writeRefusal, dateTime);
+                value == null, writeRefusal, value);
         if (broken != null) {
-            throw dateTime != null ? writeRefusal.constraint(dateTime, this, broken)
+            throw value instanceof Instant instant ? writeRefusal.constraint(instant, this, broken)
+                    : value != null ? writeRefusal.constraint((OffsetDateTime) value, this, broken)
                     : writeRefusal.constraint(year, month, day, hour, minute, second, nano, offsetSeconds,
                             unknownOffset, this, broken);
         }
@@ -436,7 +542,7 @@ public final class DateTimeFormat {
      * {@link IllegalArgumentException} a part no read hands a value function.
      */
     private Constraint broken(int year, int month, int day, int hour, int minute, int second, int nano,
-            int offsetSeconds, boolean unknownOffset, boolean fields, WriteRefusal refusal, OffsetDateTime dateTime) {
+            int offsetSeconds, boolean unknownOffset, boolean fields, WriteRefusal refusal, Object dateTime) {
         if (year < 0 || year > Formats.LARGEST_YEAR) {
             throw unwritable(refusal, DateTimeTextException.Reason.YEAR, dateTime, year, month, day, hour, minute,
                     second, nano, offsetSeconds, unknownOffset);
@@ -457,11 +563,15 @@ public final class DateTimeFormat {
         return judge(epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano);
     }
 
-    /** What {@code refusal} answers of a date-time it cannot spell: {@code dateTime}, or the parts where it is null. */
-    private RuntimeException unwritable(WriteRefusal refusal, DateTimeTextException.Reason reason,
-            OffsetDateTime dateTime, int year, int month, int day, int hour, int minute, int second, int nano,
-            int offsetSeconds, boolean unknownOffset) {
-        return dateTime != null ? refusal.unwritable(dateTime, this, reason)
+    /**
+     * What {@code refusal} answers of a date-time it cannot spell: {@code dateTime}, an {@link OffsetDateTime} or an
+     * {@link Instant}, or the parts where it is null.
+     */
+    private RuntimeException unwritable(WriteRefusal refusal, DateTimeTextException.Reason reason, Object dateTime,
+            int year, int month, int day, int hour, int minute, int second, int nano, int offsetSeconds,
+            boolean unknownOffset) {
+        return dateTime instanceof Instant instant ? refusal.unwritable(instant, this, reason)
+                : dateTime != null ? refusal.unwritable((OffsetDateTime) dateTime, this, reason)
                 : refusal.unwritable(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset, this,
                         reason);
     }
@@ -650,6 +760,9 @@ public final class DateTimeFormat {
         /** The exception for {@code dateTime}, a value written, that breaks {@code constraint} of {@code format}. */
         RuntimeException constraint(OffsetDateTime dateTime, DateTimeFormat format, Constraint constraint);
 
+        /** The exception for {@code instant}, an instant written, that breaks {@code constraint} of {@code format}. */
+        RuntimeException constraint(Instant instant, DateTimeFormat format, Constraint constraint);
+
         /**
          * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, that break
          * {@code constraint} of {@code format}.
@@ -663,6 +776,12 @@ public final class DateTimeFormat {
         /** The exception for {@code dateTime}, which the form has no text for: {@code reason} says which part. */
         RuntimeException unwritable(OffsetDateTime dateTime, DateTimeFormat format,
                 DateTimeTextException.Reason reason);
+
+        /**
+         * The exception for {@code instant}, which the form has no text for as the unknown offset: {@code reason} is
+         * {@code YEAR}, its year at UTC being outside 0000 to 9999.
+         */
+        RuntimeException unwritable(Instant instant, DateTimeFormat format, DateTimeTextException.Reason reason);
 
         /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
         RuntimeException unwritable(int year, int month, int day, int hour, int minute, int second, int nano,

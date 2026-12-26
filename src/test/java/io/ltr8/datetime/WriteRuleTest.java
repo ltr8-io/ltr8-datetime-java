@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -16,10 +18,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The write rule: a value a format's read answers is a value that format's write writes, and reads back to an equal
- * value, on every host type, through the value function's fields and as the text given. The one exception is a bound
- * on the text's length, since a write spells a value one way and a read admits others: {@code P1D} is written
- * {@code PT24H}. Every text here is an edge of the form: the first and the last year, offsets to ±23:59, those past
- * the ±18:00 the JDK holds among them, the magnitudes a duration and a period reach, and the widest counts.
+ * value, on every host type, through the value function's fields and as the text given. One exception is a bound on
+ * the text's length, since a write spells a value one way and a read admits others: {@code P1D} is written
+ * {@code PT24H}. The other is a date-time read past ±18:00, or as an {@code Instant} at any offset, whose year at UTC
+ * is outside 0000 to 9999. Every text here is an edge of the form: the first and the last year, offsets to ±23:59,
+ * those past the ±18:00 the JDK holds among them, the magnitudes a duration and a period reach, and the widest counts.
  */
 class WriteRuleTest {
 
@@ -64,6 +67,7 @@ class WriteRuleTest {
     void everyDateTimeReadIsWrittenOnEveryHostType() {
         int read = 0;
         List<String> unwritable = new ArrayList<>();
+        List<String> instants = new ArrayList<>();
         for (DateTimeFormat f : DATE_TIMES) {
             for (String date : DATES) {
                 for (String time : TIMES) {
@@ -95,6 +99,17 @@ class WriteRuleTest {
                         StringBuilder given = new StringBuilder();
                         f.write(given, f.readString(text));
                         assertEquals(text, given.toString());
+                        Instant instant = f.readInstant(text);
+                        int utcYear = instant.atOffset(ZoneOffset.UTC).getYear();
+                        if (utcYear < 0 || utcYear > 9999) {
+                            instants.add(text);
+                            assertEquals(false, f.isWritable(instant), text);
+                        } else {
+                            assertTrue(f.isWritable(instant), text);
+                            StringBuilder at = new StringBuilder();
+                            f.write(at, instant);
+                            assertEquals(instant, f.readInstant(at), text + " written " + at);
+                        }
                     }
                 }
             }
@@ -104,6 +119,11 @@ class WriteRuleTest {
         // -23:59 on 9999-12-31 after 24:00 less it: each is read, as the instant at UTC, of the year -1 or 10000.
         assertTrue(!unwritable.isEmpty() && unwritable.stream().allMatch(t -> t.startsWith("0000-01-01")
                 || t.startsWith("9999-12-31")), unwritable::toString);
+        // An Instant keeps no offset, so every text on those two days at an offset that takes it past the years at UTC
+        // is one: from +00:01 on 0000-01-01 and from -00:01 on 9999-12-31, those of the date-time among them.
+        assertTrue(instants.containsAll(unwritable) && instants.stream().allMatch(t -> t.startsWith("0000-01-01")
+                || t.startsWith("9999-12-31")), instants::toString);
+        assertTrue(instants.contains("0000-01-01T00:00:00+00:01"), instants::toString);
     }
 
     /**

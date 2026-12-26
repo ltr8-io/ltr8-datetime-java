@@ -22,8 +22,8 @@ import org.junit.jupiter.api.function.Executable;
 
 /**
  * Every method of every refusal is handed the format that refused, the very one, so that a caller's refusal reads its
- * options back from it: each refusal here answers the format it was handed and the method's name, and each refusal
- * method of each format is reached.
+ * options back from it: each refusal here answers the format it was handed and the method's signature, and each
+ * refusal method of each format, every overload, is reached.
  */
 class RefusalHandedTheFormatTest {
 
@@ -45,8 +45,18 @@ class RefusalHandedTheFormatTest {
                     handed = args[i];
                 }
             }
-            return new Carried(handed, method.getName());
+            return new Carried(handed, signature(method));
         }));
+    }
+
+    /** A method's name and its parameters' simple names, which tells each overload from the others. */
+    private static String signature(Method method) {
+        StringBuilder signature = new StringBuilder(method.getName()).append('(');
+        for (Class<?> parameter : method.getParameterTypes()) {
+            signature.append(signature.charAt(signature.length() - 1) == '(' ? "" : ",")
+                    .append(parameter.getSimpleName());
+        }
+        return signature.append(')').toString();
     }
 
     /** Runs each refused read or write, asks that it was handed {@code format}, and answers the methods reached. */
@@ -60,12 +70,12 @@ class RefusalHandedTheFormatTest {
         return methods;
     }
 
-    /** The names of the methods a refusal interface declares, its statics aside. */
+    /** The signatures of the methods a refusal interface declares, its statics aside. */
     private static Set<String> declared(Class<?> refusal) {
         Set<String> names = new TreeSet<>();
         for (Method method : refusal.getDeclaredMethods()) {
             if (!Modifier.isStatic(method.getModifiers())) {
-                names.add(method.getName());
+                names.add(signature(method));
             }
         }
         return names;
@@ -112,8 +122,11 @@ class RefusalHandedTheFormatTest {
         OffsetDateTime seconds = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.ofTotalSeconds(3_630));
         assertEquals(declared(DateTimeFormat.ReadRefusal.class), reached(f, List.of(
                 () -> f.readOffsetDateTime("x"), () -> f.readOffsetDateTime("1999-01-01T00:00:00Z"),
-                () -> f.readOffsetDateTime("2026-01-31T10:15:30.1234567890Z"))));
+                () -> f.readOffsetDateTime("2026-01-31T10:15:30.1234567890Z"),
+                () -> f.readInstant("1999-01-01T00:00:00Z"))));
         assertEquals(declared(DateTimeFormat.WriteRefusal.class), reached(f, List.of(
+                () -> f.write(sink, Instant.parse("1999-01-01T00:00:00Z")),
+                () -> f.write(sink, Instant.parse("-0001-12-31T23:59:59Z")),
                 () -> f.write(sink, "x"), () -> f.write(sink, "1999-01-01T00:00:00Z"),
                 () -> f.write(sink, "2026-01-31T10:15:30.1234567890Z"),
                 () -> f.write(sink, OffsetDateTime.of(1999, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)),

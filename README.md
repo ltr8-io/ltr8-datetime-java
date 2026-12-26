@@ -309,7 +309,9 @@ value one way and a read admits others: `P1D` under `maxLength(3)` reads, and it
 `MAX_LENGTH`. That is the one exception of an option. The one other is the JDK's: a date-time read at an offset past
 ±18:00, which `ZoneOffset` cannot hold, is read as the instant at UTC (below), and where that instant's year at UTC is
 outside 0000 to 9999 its write is refused, `YEAR`: `0000-01-01T00:00:00+20:00` reads as `-0001-12-31T04:00Z`. Its
-fields, from `readValue`, are written as read. `readString`, given to `write(String)`, is written as read, always.
+fields, from `readValue`, are written as read. Of `readInstant` the same exception is wider, since an `Instant` keeps
+no offset at all: every text whose instant's year at UTC is outside 0000 to 9999, `0000-01-01T00:00:00+00:01` among
+them, reads to an instant a write refuses. `readString`, given to `write(String)`, is written as read, always.
 `WriteRuleTest` holds both exceptions to exactly these cases.
 
 A period a caller makes may not be one a read answers. It is written by its months, and reads back as its
@@ -324,19 +326,22 @@ days.
 | `OffsetDateTime` | `2026-01-31T10:15:30.25+05:30`; the same | either of the above |
 | `Duration` | `PT25H30M0.5S`: hours carry the days, so `P3W` is `PT504H`; zero is `PT0S` | a magnitude past 2<sup>63</sup> - 1 ns |
 | `Period` | `P1Y6M`: years carry every twelve months; zero is `P0M` | days, or months outside 32 bits |
+| `Instant`, by `DateTimeFormat` | `2026-01-31T04:45:30.25Z`, at UTC as the unknown offset | a year at UTC outside `0000` to `9999` |
 | `Instant`, by `EpochSecondsFormat` | `1659578233`, its count of seconds; zero is `0` | a fraction of a second |
 
 **A zero offset of an `OffsetTime` or an `OffsetDateTime` is the format's or the caller's to say**, since the value
 cannot: a write given a `ZeroOffset` takes it, and one given none takes the format's, `zeroOffset`, which is
 `ZeroOffset.UNKNOWN` unless set. Under the default `ZReading`, `RFC_9557`, `ZeroOffset.UNKNOWN` is written `Z` and
-`ZeroOffset.KNOWN` `+00:00`; a value at any other offset names it, and is written so whichever is given. An `Instant`
-names no offset, and is the unknown offset:
+`ZeroOffset.KNOWN` `+00:00`; a value at any other offset names it, and is written so whichever is given. **An `Instant`
+names no offset, and is the unknown offset**, as the hub's rule has a bare instant: `write(sink, instant)` writes it
+at UTC as the unknown offset whatever the format's `zeroOffset`, which says what a 0 of a value that holds an offset
+means. A caller who means a known 0 writes its `OffsetDateTime` at UTC with `ZeroOffset.KNOWN`:
 
 ```java
 StringBuilder sink = new StringBuilder();
 DateTimeFormat.STANDARD.write(sink, OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC),
         ZeroOffset.KNOWN);                                                    // "…30+00:00"
-DateTimeFormat.STANDARD.write(sink, instant.atOffset(ZoneOffset.UTC));       // "…30Z"
+DateTimeFormat.STANDARD.write(sink, instant);                                // "…30Z"
 ```
 
 A format's write spells a zero offset under its `ZReading`, and so does its write of the fields: the unknown offset
@@ -472,10 +477,12 @@ read. A format is immutable, is not generic, and is safe to share between thread
 
 Every format has the same reads. `read` and the type's simple name read the type the library answers: `readLocalDate`,
 `readOffsetTime`, `readOffsetDateTime`, `readDuration`, `readPeriod`, and of a count both `readLong`, which allocates
-nothing, and `readInstant`. `readString` answers the text as given, judged by every option. `readValue` answers what a
-caller's value function makes of the fields, the function given at the read and not to the builder. Each has a form of
-a range, and each but the try reads a form of a range of a `byte[]`; `tryRead…` of each answers empty in place of a
-refusal, and `isValid` a boolean. Neither calls a refusal, and neither makes an exception.
+nothing, and `readInstant`. A date-time format reads an `Instant` too, `readInstant`, the instant the text names at
+every offset it spells, past ±18:00 and outside the years at UTC as well, and writes it. `readString` answers the text
+as given, judged by every option. `readValue` answers what a caller's value function makes of the fields, the function
+given at the read and not to the builder. Each has a form of a range, and each but the try reads a form of a range of a
+`byte[]`; `tryRead…` of each answers empty in place of a refusal, and `isValid` a boolean. Neither calls a refusal, and
+neither makes an exception.
 
 ```java
 DurationFormat slot = DurationFormat.builder().min(Duration.ZERO).max(Duration.ofHours(8))
@@ -604,6 +611,7 @@ figure in its row.
 | `DateTimeFormat.STANDARD.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,872 | |
 | `DateTimeFormat.STANDARD.tryReadOffsetDateTime` | `Optional<OffsetDateTime>` | 16 | | 0 |
 | `DateTimeFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
+| `DateTimeFormat.STANDARD.readInstant` | `Instant` (24) | 0 | its refusal is `readOffsetDateTime`'s, unmeasured here | |
 | a bounded `DateTimeFormat`, `.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,808 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `DurationFormat.STANDARD.readDuration` | `Duration` (24) | 0 | 2,864 | |

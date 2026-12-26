@@ -96,6 +96,8 @@ class FormatParseAllocationTest {
     private static final Period PERIOD_DAYS = Period.ofDays(1);
     private static final Instant INSTANT_PAST_DIGITS = Instant.ofEpochSecond(SECONDS);
     private static final Instant INSTANT_BEFORE = Instant.ofEpochSecond(-1);
+    private static final Instant DATE_TIME_INSTANT = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 250_000_000,
+            ZoneOffset.ofHoursMinutes(5, 30)).toInstant();
     private static final Instant INSTANT_FRACTION = Instant.ofEpochSecond(1, 1);
     private static final byte[] ROOM = new byte[64];
 
@@ -136,6 +138,8 @@ class FormatParseAllocationTest {
                 250_000_000, 19800, false));
         held(ledger, "date-time: a text", () -> DATE_TIME_HELD.write(OUT, DATE_TIME));
         held(ledger, "date-time: a value with no text", () -> DATE_TIME_HELD.write(OUT, DATE_TIME_UNWRITABLE));
+        held(ledger, "date-time: an instant", () -> DATE_TIME_HELD.write(OUT, DATE_TIME_INSTANT));
+        held(ledger, "date-time: an instant with no text", () -> DATE_TIME_HELD.write(OUT, Instant.MAX));
         held(ledger, "date-time: parts with no text", () -> DATE_TIME_HELD.write(OUT, 10_000, 1, 1, 0, 0, 0, 0, 0,
                 false));
         held(ledger, "duration: a value", () -> DURATION_HELD.write(OUT, DURATION_VALUE));
@@ -180,6 +184,10 @@ class FormatParseAllocationTest {
                 250_000_000, 19800, false));
         asked(ledger, "date-time: past fractionDigits", false, () -> DATE_TIME_HELD.isWritable(DATE_TIME_VALUE));
         asked(ledger, "date-time: no text", false, () -> DATE_TIME_HELD.isWritable(DATE_TIME_UNWRITABLE));
+        asked(ledger, "date-time: an instant", true, () -> DateTimeFormat.STANDARD.isWritable(DATE_TIME_INSTANT));
+        asked(ledger, "date-time: an instant past fractionDigits", false,
+                () -> DATE_TIME_HELD.isWritable(DATE_TIME_INSTANT));
+        asked(ledger, "date-time: an instant with no text", false, () -> DATE_TIME_HELD.isWritable(Instant.MAX));
         asked(ledger, "duration", true, () -> DurationFormat.STANDARD.isWritable(DURATION_VALUE));
         asked(ledger, "duration: the parts", true, () -> DurationFormat.STANDARD.isWritable(5400, 500_000_000));
         asked(ledger, "duration: not a multiple", false, () -> DURATION_HELD.isWritable(DURATION_VALUE));
@@ -274,6 +282,7 @@ class FormatParseAllocationTest {
     void dateTime() {
         AllocationProbe.Ledger ledger = new AllocationProbe.Ledger("DateTimeFormat");
         Runnable value = () -> sink = OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 250_000_000, PLUS_FIVE_THIRTY);
+        Runnable instant = () -> sink = Instant.ofEpochSecond(SECONDS, 250_000_000);
         for (DateTimeFormat f : new DateTimeFormat[] {DateTimeFormat.STANDARD, DATE_TIME_CONFIGURED}) {
             ledger.noneBeyond("readOffsetDateTime", () -> sink = f.readOffsetDateTime(DATE_TIME), value);
             ledger.none("readValue", () -> sink = f.readValue(DATE_TIME, DATE_TIME_FIELDS));
@@ -281,9 +290,15 @@ class FormatParseAllocationTest {
             ledger.none("isValid", () -> sink = f.isValid(DATE_TIME));
             ledger.none("isValid refused", () -> sink = f.isValid("2026-01-31T10:15:30"));
             ledger.none("tryReadValue refused", () -> sink = f.tryReadValue("2026-01-31T10:15:30", DATE_TIME_FIELDS));
+            ledger.noneBeyond("readInstant", () -> sink = f.readInstant(DATE_TIME), instant);
+            ledger.none("tryReadInstant refused", () -> sink = f.tryReadInstant("2026-01-31T10:15:30"));
             ledger.none("write", () -> {
                 OUT.setLength(0);
                 f.write(OUT, DATE_TIME_VALUE, ZeroOffset.KNOWN);
+            });
+            ledger.none("write an instant", () -> {
+                OUT.setLength(0);
+                f.write(OUT, DATE_TIME_INSTANT);
             });
             ledger.none("write at the format's zero offset", () -> {
                 OUT.setLength(0);

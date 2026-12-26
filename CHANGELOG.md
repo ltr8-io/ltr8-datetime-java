@@ -49,6 +49,13 @@ port; its patch is this port's own.
 - **The write rule, stated** (the same experiment). A value a format's read answers is a value its write writes, and
   the text reads back equal, but where a bound on the text's length refuses the one spelling a write makes, and where
   a date-time read at an offset past ±18:00 is held at UTC in a year outside 0000 to 9999, which a write refuses.
+- **A date-time format reads and writes an `Instant`** (the same experiment). `DateTimeFormat` gains `readInstant`,
+  whole, over a range and over a range of a `byte[]`, `tryReadInstant`, whole and over a range, `write(sink, Instant)`
+  and `isWritable(Instant)`. A read answers the instant the text names at every offset it spells, past ±18:00 and in
+  the years at UTC before 0000 and after 9999 that such offsets reach. A write writes the instant at UTC as the
+  unknown offset, a bare instant's, whatever the format's `zeroOffset`, and refuses one whose year at UTC is outside
+  0000 to 9999 for `YEAR`. `DateTimeFormat.WriteRefusal` gains `constraint(Instant, format, constraint)` and
+  `unwritable(Instant, format, reason)`, so a caller's refusal stops compiling until it has them.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

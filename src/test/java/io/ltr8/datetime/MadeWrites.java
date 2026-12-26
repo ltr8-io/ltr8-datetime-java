@@ -122,6 +122,12 @@ final class MadeWrites {
         }
 
         @Override
+        public RuntimeException constraint(Instant instant, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint) {
+            return MADE;
+        }
+
+        @Override
         public RuntimeException constraint(int year, int month, int day, int hour, int minute, int second, int nano,
                 int offsetSeconds, boolean unknownOffset, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint) {
@@ -136,6 +142,12 @@ final class MadeWrites {
 
         @Override
         public RuntimeException unwritable(OffsetDateTime dateTime, DateTimeFormat format,
+                DateTimeTextException.Reason reason) {
+            return MADE;
+        }
+
+        @Override
+        public RuntimeException unwritable(Instant instant, DateTimeFormat format,
                 DateTimeTextException.Reason reason) {
             return MADE;
         }

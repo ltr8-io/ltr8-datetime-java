@@ -45,6 +45,15 @@ class FormatSurfaceTest {
         return all;
     }
 
+    @SafeVarargs
+    private static Set<String> union(Set<String> members, Set<String>... more) {
+        Set<String> all = new TreeSet<>(members);
+        for (Set<String> each : more) {
+            all.addAll(each);
+        }
+        return all;
+    }
+
     private static final String DETAIL = "detail(CharSequence,int,int,Reason,int)";
 
     /** A read refusal's methods of a text, each handed the text and its range, then the format. */
@@ -97,12 +106,15 @@ class FormatSurfaceTest {
                             + ")", limit("TimeFormat")),
                     writes("TimeFormat", "OffsetTime", TIME_PARTS, true, false, true)),
             new Shape(DateTimeFormat.class, "OffsetDateTime", "DateTimeValue", DATE_TIME_PARTS,
-                    "OffsetDateTime,ZeroOffset", union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()",
-                    "write(StringBuilder,OffsetDateTime)"),
+                    "OffsetDateTime,ZeroOffset", union(union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()",
+                    "write(StringBuilder,OffsetDateTime)"), host("Instant"), Set.of("isWritable(Instant)",
+                    "write(StringBuilder,Instant)")),
                     bounds("OffsetDateTime", "fractionDigits(long)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
                     Set.of(syntax("DateTimeFormat"), "constraint(CharSequence,int,int,DateTimeFormat,Constraint,"
                             + DATE_TIME_PARTS + ")", limit("DateTimeFormat")),
-                    writes("DateTimeFormat", "OffsetDateTime", DATE_TIME_PARTS, true, false, true)),
+                    union(writes("DateTimeFormat", "OffsetDateTime", DATE_TIME_PARTS, true, false, true),
+                            Set.of("constraint(Instant,DateTimeFormat,Constraint)",
+                                    "unwritable(Instant,DateTimeFormat,Reason)"))),
             new Shape(DurationFormat.class, "Duration", "DurationValue", "long,int", "Duration",
                     union(BOUNDS, "fractionDigits()", "multipleOf()", "minLength()", "maxLength()"),
                     bounds("Duration", "fractionDigits(long)", "multipleOf(Duration)", "minLength(long)",

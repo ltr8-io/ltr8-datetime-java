@@ -164,6 +164,13 @@ final class HandedWrites {
         }
 
         @Override
+        public RuntimeException constraint(Instant instant, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint) {
+            return handed(List.of(instant), DateTimeFormat.WriteRefusal.throwing().constraint(instant, format,
+                    constraint));
+        }
+
+        @Override
         public RuntimeException constraint(int year, int month, int day, int hour, int minute, int second, int nano,
                 int offsetSeconds, boolean unknownOffset, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint) {
@@ -184,6 +191,12 @@ final class HandedWrites {
                 DateTimeTextException.Reason reason) {
             return handed(List.of(dateTime), DateTimeFormat.WriteRefusal.throwing().unwritable(dateTime, format,
                     reason));
+        }
+
+        @Override
+        public RuntimeException unwritable(Instant instant, DateTimeFormat format,
+                DateTimeTextException.Reason reason) {
+            return handed(List.of(instant), DateTimeFormat.WriteRefusal.throwing().unwritable(instant, format, reason));
         }
 
         @Override

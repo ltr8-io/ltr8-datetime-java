@@ -281,6 +281,9 @@ Each is easy to break silently; the test that holds it is named.
   answers null and a try read's empty is a refusal alone
   (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
   `isValidAndIsWritableCallNeitherRefusal`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
+- A date-time format reads an `Instant`, the instant the text names at every offset, and writes one at UTC as the
+  unknown offset whatever its `zeroOffset`, refusing a year at UTC outside 0000 to 9999; the date a write counts from
+  the seconds is the JDK's on every day of those years (`DateTimeInstantTest`, `WriteRuleTest`).
 - A format's `isWritable`, of a value and of the parts, is true exactly where its write succeeds, never throws but
   for a null, calls neither refusal and allocates nothing (`FormatTest.isWritableIsTrueExactlyWhereAWriteSucceeds`,
   `FormatParseAllocationTest.isWritableAllocatesNothing`; the suite's runners hold it of every value read).
