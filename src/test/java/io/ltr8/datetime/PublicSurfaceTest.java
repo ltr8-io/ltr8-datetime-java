@@ -68,7 +68,8 @@ class PublicSurfaceTest {
                 "TimeValue", "DateTimeValue", "DurationValue", "PeriodValue", "DateTimeParserException",
                 "DateTimeLimitException", "DateTimeLimitException$Limit", "SpanParserException", "SpanLimitException",
                 "SpanLimitException$Limit", "ZReading", "ZeroOffset", "EpochSeconds", "EpochSecondsConstraintException",
-                "EpochSecondsConstraintException$Constraint", "EpochSecondsValue", "DateFormat", "DateFormat$Builder",
+                "EpochSecondsConstraintException$Constraint", "EpochSecondsTextException",
+                "EpochSecondsTextException$Reason", "EpochSecondsValue", "DateFormat", "DateFormat$Builder",
                 "DateFormat$ReadRefusal", "DateFormat$WriteRefusal", "TimeFormat", "TimeFormat$Builder",
                 "TimeFormat$ReadRefusal", "TimeFormat$WriteRefusal", "DateTimeFormat", "DateTimeFormat$Builder",
                 "DateTimeFormat$ReadRefusal", "DateTimeFormat$WriteRefusal", "DurationFormat", "DurationFormat$Builder",
@@ -136,7 +137,7 @@ class PublicSurfaceTest {
                 DurationConstraintException.class, PeriodConstraintException.class, SpanTextException.class,
                 DateTimeParserException.class, DateTimeLimitException.class, SpanParserException.class,
                 SpanLimitException.class, EpochSeconds.class, EpochSecondsFormat.class, EpochSecondsFormat.Builder.class,
-                EpochSecondsConstraintException.class)) {
+                EpochSecondsConstraintException.class, EpochSecondsTextException.class)) {
             for (Constructor<?> constructor : type.getDeclaredConstructors()) {
                 assertFalse(Modifier.isPublic(constructor.getModifiers())
                         || Modifier.isProtected(constructor.getModifiers()), constructor::toString);
@@ -167,8 +168,9 @@ class PublicSurfaceTest {
         }
         assertEquals(Set.of(), publicMembers(DateTimeParserException.class));
         assertEquals(Set.of(), publicMembers(SpanParserException.class));
+        assertEquals(Set.of("reason()"), publicMembers(EpochSecondsTextException.class));
         for (Class<?> type : List.of(DateTimeTextException.class, SpanTextException.class,
-                DateTimeParserException.class, SpanParserException.class)) {
+                EpochSecondsTextException.class, DateTimeParserException.class, SpanParserException.class)) {
             assertEquals(IllegalArgumentException.class, type.getSuperclass(), type::getSimpleName);
         }
     }
@@ -208,8 +210,10 @@ class PublicSurfaceTest {
         assertEquals(List.of("DIGIT", "SEPARATOR", "OFFSET", "END", "TRAILING", "MONTH", "DAY",
                 "HOUR", "MINUTE", "SECOND", "LEAP_SECOND", "OFFSET_HOUR", "OFFSET_MINUTE"),
                 Arrays.stream(DateTimeSyntaxException.Reason.values()).map(Enum::name).toList());
-        assertEquals(List.of("YEAR", "OFFSET_SECONDS", "FRACTION"),
+        assertEquals(List.of("YEAR", "OFFSET_SECONDS"),
                 Arrays.stream(DateTimeTextException.Reason.values()).map(Enum::name).toList());
+        assertEquals(List.of("FRACTION"),
+                Arrays.stream(EpochSecondsTextException.Reason.values()).map(Enum::name).toList());
         assertEquals(List.of("DIGIT", "DESIGNATOR", "COMPONENT", "ORDER", "END", "TRAILING", "EMPTY"),
                 Arrays.stream(SpanSyntaxException.Reason.values()).map(Enum::name).toList());
         assertEquals(List.of("FRACTION_LENGTH"),
@@ -253,7 +257,7 @@ class PublicSurfaceTest {
                 PeriodFormat.Builder.class, SpanSyntaxException.class, DurationConstraintException.class,
                 PeriodConstraintException.class, SpanTextException.class, DateTimeLimitException.class,
                 SpanLimitException.class, EpochSeconds.class, EpochSecondsFormat.class, EpochSecondsFormat.Builder.class,
-                EpochSecondsConstraintException.class)) {
+                EpochSecondsConstraintException.class, EpochSecondsTextException.class)) {
             assertTrue(Modifier.isFinal(type.getModifiers()), type::toString);
         }
     }

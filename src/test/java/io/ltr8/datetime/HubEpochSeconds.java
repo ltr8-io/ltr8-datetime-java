@@ -644,7 +644,7 @@ final class HubEpochSeconds {
         String text;
         try {
             text = EpochSeconds.text(Instant.ofEpochSecond(seconds, nanosecond));
-        } catch (DateTimeTextException e) {
+        } catch (EpochSecondsTextException e) {
             if (c.refused() == null || !e.reason().name().equals(c.refused().reason())) {
                 q.differences.add("text(Instant) refused " + e.reason() + ", expected "
                         + (c.written() != null ? HubSuite.show(c.written()) : HubSuite.expected(c.refused())));
@@ -654,7 +654,7 @@ final class HubEpochSeconds {
                 Instant written = Instant.ofEpochSecond(seconds, nanosecond);
                 HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
                 q.differences.add("format.write(sink, Instant) wrote " + HubSuite.show(sink.toString()));
-            } catch (DateTimeTextException refused) {
+            } catch (EpochSecondsTextException refused) {
                 if (refused.reason() != e.reason() || !sink.toString().equals("ab")) {
                     q.differences.add("format.write(sink, Instant) refused " + refused.reason() + " and left "
                             + HubSuite.show(sink.toString()));

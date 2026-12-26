@@ -323,7 +323,7 @@ final class MadeWrites {
 
         @Override
         public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
-                DateTimeTextException.Reason reason) {
+                EpochSecondsTextException.Reason reason) {
             return MADE;
         }
     };

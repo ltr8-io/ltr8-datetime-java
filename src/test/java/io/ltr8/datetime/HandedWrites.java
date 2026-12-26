@@ -34,7 +34,8 @@ final class HandedWrites {
         HANDED.remove();
         try {
             write.run();
-        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException e) {
+        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException
+                | EpochSecondsTextException e) {
             List<Object> handed = HANDED.get();
             if (!asked.equals(handed)) {
                 throw new AssertionError("a refused write handed its refusal " + handed
@@ -395,7 +396,7 @@ final class HandedWrites {
 
         @Override
         public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
-                DateTimeTextException.Reason reason) {
+                EpochSecondsTextException.Reason reason) {
             return handed(List.of(instant), EpochSecondsFormat.WriteRefusal.throwing().unwritable(instant, format,
                     reason));
         }

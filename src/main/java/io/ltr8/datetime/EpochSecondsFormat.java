@@ -311,7 +311,7 @@ public final class EpochSecondsFormat {
     /**
      * What a write of {@code instant}'s count would be refused for, as {@link #violation(long)} answers it.
      *
-     * @throws DateTimeTextException for an instant with a fraction of a second, which the form cannot spell and no
+     * @throws EpochSecondsTextException for an instant with a fraction of a second, which the form cannot spell and no
      *         option names, as the library's write refusal answers it
      * @throws DateTimeSyntaxException as {@link #violation(long)} throws it
      * @throws NullPointerException if {@code instant} is null
@@ -319,7 +319,7 @@ public final class EpochSecondsFormat {
     public Optional<Constraint> violation(Instant instant) {
         Objects.requireNonNull(instant, "instant");
         if (instant.getNano() != 0) {
-            throw WriteRefusal.throwing().unwritable(instant, this, DateTimeTextException.Reason.FRACTION);
+            throw WriteRefusal.throwing().unwritable(instant, this, EpochSecondsTextException.Reason.FRACTION);
         }
         return Optional.ofNullable(broken(instant.getEpochSecond(), WriteRefusal.throwing(), instant));
     }
@@ -440,15 +440,15 @@ public final class EpochSecondsFormat {
      * Appends the count of {@code instant}'s seconds, which {@link #readInstant} reads back to an equal instant.
      *
      * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
-     *         {@link DateTimeTextException} for an instant with a fraction of a second, which the form cannot spell,
-     *         or what {@link #write(StringBuilder, long)} refuses
+     *         {@link EpochSecondsTextException} for an instant with a fraction of a second, which the form cannot
+     *         spell, or what {@link #write(StringBuilder, long)} refuses
      * @throws NullPointerException if an argument is null
      */
     public void write(StringBuilder sink, Instant instant) {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(instant, "instant");
         if (instant.getNano() != 0) {
-            throw writeRefusal.unwritable(instant, this, DateTimeTextException.Reason.FRACTION);
+            throw writeRefusal.unwritable(instant, this, EpochSecondsTextException.Reason.FRACTION);
         }
         check(instant.getEpochSecond(), instant);
         EpochSecondsGrammar.append(sink, instant.getEpochSecond());
@@ -657,11 +657,12 @@ public final class EpochSecondsFormat {
          * The exception for {@code instant}, which the form has no text for: {@code reason} says why. Every count has
          * a text, so no method is handed one.
          */
-        RuntimeException unwritable(Instant instant, EpochSecondsFormat format, DateTimeTextException.Reason reason);
+        RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
+                EpochSecondsTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, an
-         * {@link EpochSecondsConstraintException} or a {@link DateTimeTextException}, holding nothing of the value.
+         * {@link EpochSecondsConstraintException} or a {@link EpochSecondsTextException}, holding nothing of the value.
          */
         static WriteRefusal throwing() {
             return ThrowingRefusals.EPOCH_SECONDS_WRITE;

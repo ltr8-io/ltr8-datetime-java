@@ -184,8 +184,10 @@ date-time all the same, of a year a format's write refuses for `YEAR`.
 **The writer** is the format's `write(sink, long)`, `write(sink, Instant)` and `write(destination, offset, long)`,
 which write a count within the format's bounds and refuse the rest, as its read would. `EpochSeconds.text(long)`,
 `EpochSeconds.text(Instant)` and `EpochSeconds.writeText(long, byte[], int)` write every count, those past the widest
-bounds among them, which no format writes. An `Instant` with a fraction of a second is refused, for
-`DateTimeTextException.Reason.FRACTION`, and not cut to whole seconds.
+bounds among them, which no format writes. An `Instant` with a fraction of a second is refused, an
+`EpochSecondsTextException` for `Reason.FRACTION`, and not cut to whole seconds. It is the count's own exception, so
+that a caller of RFC 3339 switches over `DateTimeTextException`'s `YEAR` and `OFFSET_SECONDS` and no reason its writes
+cannot give.
 
 ### RFC 9651's Date
 
@@ -233,9 +235,9 @@ try {
 
 A minor version may add a reason, a constraint or a limit, and a caller that matches every one keeps a default arm. A
 new kind, a new permitted subclass of a base, is a change a caller sees: it breaks a switch with no `default`. A
-writer's refusal of a value the form cannot spell, `DateTimeTextException` or `SpanTextException`, is none of them; a
-format's write refuses what its read would refuse with the read's kinds. Refusals are not meant to be
-serialized; no serialized form is kept between versions.
+writer's refusal of a value the form cannot spell, `DateTimeTextException`, `EpochSecondsTextException` or
+`SpanTextException`, is none of them; a format's write refuses what its read would refuse with the read's kinds.
+Refusals are not meant to be serialized; no serialized form is kept between versions.
 
 The limits are the library's own, the same in every port. Each is judged after the form and before the fields' ranges
 or the options, but a span's length against its `minLength` and `maxLength`, which is judged first of all: a duration
@@ -514,7 +516,7 @@ an hour of 24, is the caller's error and an `IllegalArgumentException`.
 | a text whose length is outside `minLength` and `maxLength`: `PT24H` under `maxLength(3)`, though `P1D` reads | the same |
 | a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.syntax`, handed the count or the instant |
 | a `String` the read refuses | the read's reason and index, constraint or limit, each handed the text |
-| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException` or `SpanTextException`, by `writeRefusal.unwritable`, handed the value or the parts |
+| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException`, `EpochSecondsTextException` for a count, or `SpanTextException`, by `writeRefusal.unwritable`, handed the value or the parts |
 
 **`violation` answers what a write would be refused for**, of a value or of the parts, without making the text: the
 option it breaks, `minLength` and `maxLength` by the length of the text the write would make, or empty where it would be

@@ -748,9 +748,9 @@ class EpochSecondsTest {
                 }
             }
         }
-        DateTimeTextException written = assertThrows(DateTimeTextException.class,
+        EpochSecondsTextException written = assertThrows(EpochSecondsTextException.class,
                 () -> EpochSeconds.text(Instant.ofEpochSecond(86_420, 135_791)));
-        assertEquals(DateTimeTextException.Reason.FRACTION, written.reason());
+        assertEquals(EpochSecondsTextException.Reason.FRACTION, written.reason());
         assertFalse(written.getMessage().matches(".*[0-9].*"), written.getMessage());
         assertNull(written.getCause());
     }
@@ -787,9 +787,9 @@ class EpochSecondsTest {
         assertThrows(IndexOutOfBoundsException.class, () -> EpochSeconds.writeText(1, new byte[4], 4));
         assertThrows(NullPointerException.class, () -> EpochSeconds.writeText(1, null, 0));
         assertThrows(NullPointerException.class, () -> EpochSeconds.text((Instant) null));
-        assertEquals(DateTimeTextException.Reason.FRACTION, assertThrows(DateTimeTextException.class,
+        assertEquals(EpochSecondsTextException.Reason.FRACTION, assertThrows(EpochSecondsTextException.class,
                 () -> EpochSeconds.text(Instant.ofEpochSecond(0, 1))).reason());
-        assertEquals(DateTimeTextException.Reason.FRACTION, assertThrows(DateTimeTextException.class,
+        assertEquals(EpochSecondsTextException.Reason.FRACTION, assertThrows(EpochSecondsTextException.class,
                 () -> EpochSeconds.text(Instant.ofEpochSecond(-1, 999_999_999))).reason());
         assertEquals("-1", EpochSeconds.text(Instant.parse("1969-12-31T23:59:59Z")));
     }

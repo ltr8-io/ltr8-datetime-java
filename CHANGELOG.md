@@ -41,6 +41,10 @@ port; its patch is this port's own.
   and a count's `length(…, format, constraint, long bound)` is on the write refusal too, of the text, the value and
   the parts, where a write's length was a `constraint`; the read's was handed an `int` bound. A time's and a
   date-time's `limit` is handed its bound as a `long`.
+- **A count's unwritable instant is an `EpochSecondsTextException`** (the same experiment). Its `Reason` is
+  `FRACTION`, which `DateTimeTextException.Reason` held, and no longer holds: a date's, a time's and a date-time's
+  writes never give it. `EpochSecondsFormat.WriteRefusal.unwritable` is handed an `EpochSecondsTextException.Reason`,
+  and `EpochSeconds.text(Instant)` throws the new exception.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

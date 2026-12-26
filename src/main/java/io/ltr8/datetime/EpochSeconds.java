@@ -46,13 +46,13 @@ public final class EpochSeconds {
     /**
      * The count of seconds of {@code instant} as text, as {@link #text(long)} writes it.
      *
-     * @throws DateTimeTextException for {@link DateTimeTextException.Reason#FRACTION}, if the instant is not a whole
-     *         number of seconds, which a count cannot spell: it is refused rather than cut to one
+     * @throws EpochSecondsTextException for {@link EpochSecondsTextException.Reason#FRACTION}, if the instant is not a
+     *         whole number of seconds, which a count cannot spell: it is refused rather than cut to one
      * @throws NullPointerException if {@code instant} is null
      */
     public static String text(Instant instant) {
         if (instant.getNano() != 0) {
-            throw new DateTimeTextException(DateTimeTextException.Reason.FRACTION);
+            throw new EpochSecondsTextException(EpochSecondsTextException.Reason.FRACTION);
         }
         return EpochSecondsGrammar.text(instant.getEpochSecond());
     }

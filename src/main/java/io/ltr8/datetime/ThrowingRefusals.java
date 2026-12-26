@@ -464,8 +464,8 @@ final class ThrowingRefusals {
 
         @Override
         public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
-                DateTimeTextException.Reason reason) {
-            return new DateTimeTextException(reason);
+                EpochSecondsTextException.Reason reason) {
+            return new EpochSecondsTextException(reason);
         }
     };
 

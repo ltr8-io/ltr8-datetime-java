@@ -710,7 +710,7 @@ class FormatTest {
 
         @Override
         public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
-                DateTimeTextException.Reason reason) {
+                EpochSecondsTextException.Reason reason) {
             return new Answered("unwritable " + reason + " instant " + instant);
         }
     };
@@ -737,9 +737,9 @@ class FormatTest {
         DateTimeSyntaxException digits = assertThrows(DateTimeSyntaxException.class,
                 () -> EpochSecondsFormat.builder().maxDigits(3).build().write(new StringBuilder(), 1000));
         assertEquals(3, digits.index());
-        DateTimeTextException fraction = assertThrows(DateTimeTextException.class,
+        EpochSecondsTextException fraction = assertThrows(EpochSecondsTextException.class,
                 () -> EpochSecondsFormat.STANDARD.write(new StringBuilder(), Instant.ofEpochSecond(0, 1)));
-        assertEquals(DateTimeTextException.Reason.FRACTION, fraction.reason());
+        assertEquals(EpochSecondsTextException.Reason.FRACTION, fraction.reason());
     }
 
     // Neither refusal is called by isValid or a try read.
@@ -988,7 +988,8 @@ class FormatTest {
         String violated;
         try {
             violated = violation.violation().map(Enum::name).orElse("written");
-        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException e) {
+        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException
+                | EpochSecondsTextException e) {
             violated = e.getClass().getSimpleName() + " " + e.getMessage();
         }
         String written;
@@ -1007,7 +1008,8 @@ class FormatTest {
             written = e.constraint().name();
         } catch (EpochSecondsConstraintException e) {
             written = e.constraint().name();
-        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException e) {
+        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException
+                | EpochSecondsTextException e) {
             written = e.getClass().getSimpleName() + " " + e.getMessage();
         } catch (Throwable e) {
             throw new AssertionError(e);

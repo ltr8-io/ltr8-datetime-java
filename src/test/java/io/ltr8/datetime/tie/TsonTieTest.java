@@ -9,6 +9,7 @@ import io.ltr8.datetime.DateFormat;
 import io.ltr8.datetime.DateTimeFormat;
 import io.ltr8.datetime.DateTimeSyntaxException;
 import io.ltr8.datetime.DateTimeTextException;
+import io.ltr8.datetime.EpochSecondsTextException;
 import io.ltr8.datetime.DateValue;
 import io.ltr8.datetime.DurationConstraintException;
 import io.ltr8.datetime.DurationFormat;
@@ -329,7 +330,7 @@ class TsonTieTest {
         });
         Tie instant = tie(format, Instant.class);
         assertEquals(Instant.ofEpochSecond(7), (Instant) instant.read().invokeExact((CharSequence) "7"));
-        assertThrows(DateTimeTextException.class, () -> {
+        assertThrows(EpochSecondsTextException.class, () -> {
             instant.write().invokeExact(new StringBuilder(), Instant.ofEpochSecond(7, 1));
         });
     }
