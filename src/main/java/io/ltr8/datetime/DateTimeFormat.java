@@ -57,6 +57,7 @@ public final class DateTimeFormat {
     private final Integer fractionDigits;
     private final int fractionStep;
     private final ZReading zReading;
+    private final ZeroOffset zeroOffset;
     private final ReadRefusal readRefusal;
     private final WriteRefusal writeRefusal;
 
@@ -68,6 +69,7 @@ public final class DateTimeFormat {
         this.fractionDigits = builder.fractionDigits;
         this.fractionStep = fractionStep;
         this.zReading = builder.zReading;
+        this.zeroOffset = builder.zeroOffset;
         this.readRefusal = builder.readRefusal;
         this.writeRefusal = builder.writeRefusal;
     }
@@ -251,6 +253,25 @@ public final class DateTimeFormat {
     /** What {@code Z} says of a date-time read, and how a zero offset is written: {@link ZReading#RFC_9557} unless given. */
     public ZReading zReading() {
         return zReading;
+    }
+
+    /**
+     * What a write of a value at an offset of zero says of it, where the write is given no {@link ZeroOffset}:
+     * {@link ZeroOffset#UNKNOWN} unless given.
+     */
+    public ZeroOffset zeroOffset() {
+        return zeroOffset;
+    }
+
+    /**
+     * Appends {@code dateTime} to {@code sink} as {@link #write(StringBuilder, OffsetDateTime, ZeroOffset)} does, an
+     * offset of zero being the format's {@link #zeroOffset()}.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write given a {@code ZeroOffset} does
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, OffsetDateTime dateTime) {
+        write(sink, dateTime, zeroOffset);
     }
 
     /**
@@ -531,6 +552,7 @@ public final class DateTimeFormat {
         private OffsetDateTime exclusiveMax;
         private Integer fractionDigits;
         private ZReading zReading = ZReading.RFC_9557;
+        private ZeroOffset zeroOffset = ZeroOffset.UNKNOWN;
         private ReadRefusal readRefusal = ReadRefusal.throwing();
         private WriteRefusal writeRefusal = WriteRefusal.throwing();
 
@@ -579,6 +601,18 @@ public final class DateTimeFormat {
          */
         public Builder zReading(ZReading zReading) {
             this.zReading = Objects.requireNonNull(zReading, "zReading");
+            return this;
+        }
+
+        /**
+         * What a write of a date-time at an offset of zero says of it, where the write is given no {@link ZeroOffset}:
+         * {@link ZeroOffset#UNKNOWN} until given, which claims nothing of the local offset, since the value cannot
+         * say. It is spelt as the format's {@link ZReading} spells it. It is no constraint, and changes no read.
+         *
+         * @throws NullPointerException if {@code zeroOffset} is null
+         */
+        public Builder zeroOffset(ZeroOffset zeroOffset) {
+            this.zeroOffset = Objects.requireNonNull(zeroOffset, "zeroOffset");
             return this;
         }
 

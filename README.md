@@ -426,13 +426,22 @@ Day day = DateFormat.ANY.readValue("2026-01-31", Day::new);
 StringBuilder sink = new StringBuilder();
 slot.write(sink, d);                                                     // "PT1H45M"
 DateFormat.ANY.write(sink, day.year(), day.month(), day.day());          // the parts a value function is handed
+TimeFormat.ANY.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC));                     // "10:00:00Z"
 TimeFormat.ANY.write(sink, OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC), ZeroOffset.KNOWN);   // "10:00:00+00:00"
 ```
+
+**A time's and a date-time's zero offset is the format's**, where a write is given none: `zeroOffset(ZeroOffset)` on
+the builder, `ZeroOffset.UNKNOWN` until given. The JDK's value holds no mark of it, and the unknown offset claims
+nothing of the local offset that the value does not hold, so it is the default: under the default `ZReading` it is
+written `Z`, as `Instant.toString()` writes it. Under `RFC_3339` the unknown offset is `-00:00`, so a format that
+reads `Z` as a known 0 and writes it back as `Z` sets `zeroOffset(ZeroOffset.KNOWN)`. A write given a `ZeroOffset`
+uses that one. The option is no constraint and changes no read.
 
 **A write appends what the same format's read gives back as the same value, and refuses where that read would
 refuse.** It writes the value's type, the parts its value function is handed, and a `String`, which it appends as
 given where `readString` reads it. A refused write appends nothing. The text is what `text` writes, but that a time's
-and a date-time's zero offset is spelt under the format's `ZReading`, as `writeText` spells it. Since a write is judged
+and a date-time's zero offset is the format's or the one given, spelt under the format's `ZReading`, as `writeText`
+spells it. Since a write is judged
 by the format's options, it refuses a value they refuse, a text outside the lengths, a count of more digits than
 `maxDigits`, and a count past the format's bounds, which are the years 0000 to 9999 unless set: a format writes only
 what it reads. A value the form has no text for is refused with the `…TextException` `text` refuses it with, and a

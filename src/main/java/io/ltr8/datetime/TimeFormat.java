@@ -58,6 +58,7 @@ public final class TimeFormat {
     private final Integer fractionDigits;
     private final int fractionStep;
     private final ZReading zReading;
+    private final ZeroOffset zeroOffset;
     /** Each bound as {@link #utcNanoOfDay} orders it, so that a time read is judged on its fields. */
     private final long minUtc;
     private final long exclusiveMinUtc;
@@ -74,6 +75,7 @@ public final class TimeFormat {
         this.fractionDigits = builder.fractionDigits;
         this.fractionStep = fractionStep;
         this.zReading = builder.zReading;
+        this.zeroOffset = builder.zeroOffset;
         this.minUtc = min == null ? Long.MIN_VALUE : utcNanoOfDay(min);
         this.exclusiveMinUtc = exclusiveMin == null ? Long.MIN_VALUE : utcNanoOfDay(exclusiveMin);
         this.maxUtc = max == null ? Long.MAX_VALUE : utcNanoOfDay(max);
@@ -261,6 +263,25 @@ public final class TimeFormat {
     /** What {@code Z} says of a time read, and how a zero offset is written: {@link ZReading#RFC_9557} unless given. */
     public ZReading zReading() {
         return zReading;
+    }
+
+    /**
+     * What a write of a value at an offset of zero says of it, where the write is given no {@link ZeroOffset}:
+     * {@link ZeroOffset#UNKNOWN} unless given.
+     */
+    public ZeroOffset zeroOffset() {
+        return zeroOffset;
+    }
+
+    /**
+     * Appends {@code time} to {@code sink} as {@link #write(StringBuilder, OffsetTime, ZeroOffset)} does, an offset of zero
+     * being the format's {@link #zeroOffset()}.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as the write given a {@code ZeroOffset} does
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, OffsetTime time) {
+        write(sink, time, zeroOffset);
     }
 
     /**
@@ -529,6 +550,7 @@ public final class TimeFormat {
         private OffsetTime exclusiveMax;
         private Integer fractionDigits;
         private ZReading zReading = ZReading.RFC_9557;
+        private ZeroOffset zeroOffset = ZeroOffset.UNKNOWN;
         private ReadRefusal readRefusal = ReadRefusal.throwing();
         private WriteRefusal writeRefusal = WriteRefusal.throwing();
 
@@ -577,6 +599,18 @@ public final class TimeFormat {
          */
         public Builder zReading(ZReading zReading) {
             this.zReading = Objects.requireNonNull(zReading, "zReading");
+            return this;
+        }
+
+        /**
+         * What a write of a time at an offset of zero says of it, where the write is given no {@link ZeroOffset}:
+         * {@link ZeroOffset#UNKNOWN} until given, which claims nothing of the local offset, since the value cannot
+         * say. It is spelt as the format's {@link ZReading} spells it. It is no constraint, and changes no read.
+         *
+         * @throws NullPointerException if {@code zeroOffset} is null
+         */
+        public Builder zeroOffset(ZeroOffset zeroOffset) {
+            this.zeroOffset = Objects.requireNonNull(zeroOffset, "zeroOffset");
             return this;
         }
 

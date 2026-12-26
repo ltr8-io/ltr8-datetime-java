@@ -11,7 +11,9 @@ port; its patch is this port's own.
   `readRefusal` and `writeRefusal`, each answering the exception to throw. Each reads by `read` and the type's name
   (`readLocalDate`, `readLong`), `readString`, the text as given, and `readValue`, through a value function given at the
   read; each read has its `tryRead…` and `isValid` beside it. Each writes to a `StringBuilder` the value, its parts and
-  a `String`, appending what the same format reads back and refusing where it would refuse.
+  a `String`, appending what the same format reads back and refusing where it would refuse. A time's and a
+  date-time's builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset`
+  spells an offset of zero by.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

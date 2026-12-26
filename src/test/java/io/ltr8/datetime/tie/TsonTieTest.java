@@ -84,9 +84,12 @@ class TsonTieTest {
         return builder.build();
     }
 
-    /** TSON reads {@code Z} as RFC 3339 does, a known offset of zero. */
+    /**
+     * TSON reads {@code Z} as RFC 3339 does, a known offset of zero, and writes a zero offset {@code Z}, which under
+     * that reading is {@link ZeroOffset#KNOWN}: the builder says so once, and every write follows it.
+     */
     static TimeFormat configure(TimeType facets) {
-        TimeFormat.Builder builder = TimeFormat.builder().zReading(ZReading.RFC_3339);
+        TimeFormat.Builder builder = TimeFormat.builder().zReading(ZReading.RFC_3339).zeroOffset(ZeroOffset.KNOWN);
         facets.min().ifPresent(builder::min);
         facets.exclusiveMin().ifPresent(builder::exclusiveMin);
         facets.max().ifPresent(builder::max);
@@ -96,7 +99,8 @@ class TsonTieTest {
     }
 
     static DateTimeFormat configure(DateTimeType facets) {
-        DateTimeFormat.Builder builder = DateTimeFormat.builder().zReading(ZReading.RFC_3339);
+        DateTimeFormat.Builder builder = DateTimeFormat.builder().zReading(ZReading.RFC_3339)
+                .zeroOffset(ZeroOffset.KNOWN);
         facets.min().ifPresent(builder::min);
         facets.exclusiveMin().ifPresent(builder::exclusiveMin);
         facets.max().ifPresent(builder::max);
@@ -149,20 +153,15 @@ class TsonTieTest {
     }
 
     /**
-     * The read and the write of {@code type} on {@code format}, found by name and type alone; {@code zeroOffset} is the
-     * caller's word for a zero offset, which a {@code java.time} value cannot hold, inserted where the write takes
-     * one. A type the format does not read is refused here, at configuration, and not at a read.
+     * The read and the write of {@code type} on {@code format}, found by name and type alone, and nothing inserted: a
+     * time's and a date-time's zero offset is the format's. A type the format does not read is refused here, at
+     * configuration, and not at a read.
      */
-    static Tie tie(Object format, Class<?> type, ZeroOffset zeroOffset) throws ReflectiveOperationException {
+    static Tie tie(Object format, Class<?> type) throws ReflectiveOperationException {
         Class<?> of = format.getClass();
         MethodHandle read = PUBLIC.findVirtual(of, readOf(type), methodType(type, CharSequence.class)).bindTo(format);
-        MethodHandle write;
-        try {
-            write = PUBLIC.findVirtual(of, "write", methodType(void.class, StringBuilder.class, type)).bindTo(format);
-        } catch (NoSuchMethodException none) {
-            write = MethodHandles.insertArguments(PUBLIC.findVirtual(of, "write", methodType(void.class,
-                    StringBuilder.class, type, ZeroOffset.class)).bindTo(format), 2, zeroOffset);
-        }
+        MethodHandle write = PUBLIC.findVirtual(of, "write", methodType(void.class, StringBuilder.class, type))
+                .bindTo(format);
         return new Tie(read, write);
     }
 
@@ -223,20 +222,20 @@ class TsonTieTest {
             {String.class, configure(ANY_DATE)}, {String.class, EpochSecondsFormat.ANY}};
         for (Object[] each : ties) {
             Class<?> type = (Class<?>) each[0];
-            Tie tie = tie(each[1], type, ZeroOffset.KNOWN);
+            Tie tie = tie(each[1], type);
             assertEquals(methodType(type, CharSequence.class), tie.read().type());
             assertEquals(methodType(void.class, StringBuilder.class, type), tie.write().type());
         }
-        assertThrows(NoSuchMethodException.class, () -> tie(configure(ANY_DATE), OffsetTime.class, ZeroOffset.KNOWN),
+        assertThrows(NoSuchMethodException.class, () -> tie(configure(ANY_DATE), OffsetTime.class),
                 "a type the format does not read is refused at configuration");
-        assertThrows(NoSuchMethodException.class, () -> tie(EpochSecondsFormat.ANY, int.class, ZeroOffset.KNOWN));
+        assertThrows(NoSuchMethodException.class, () -> tie(EpochSecondsFormat.ANY, int.class));
     }
 
     @Test
     void aDateFieldReadsAndWritesALocalDate() throws Throwable {
         DateType facets = new DateType(Optional.of(LocalDate.of(2000, 1, 1)), Optional.empty(), Optional.empty(),
                 Optional.of(LocalDate.of(2100, 1, 1)));
-        Tie tie = tie(configure(facets), LocalDate.class, ZeroOffset.KNOWN);
+        Tie tie = tie(configure(facets), LocalDate.class);
         LocalDate read = (LocalDate) tie.read().invokeExact((CharSequence) "2026-01-31");
         assertEquals(LocalDate.of(2026, 1, 31), read);
         StringBuilder sink = new StringBuilder();
@@ -255,20 +254,22 @@ class TsonTieTest {
 
     /**
      * TSON reads {@code Z} as a known zero and writes a zero offset {@code Z}: under RFC 3339 that is
-     * {@link ZeroOffset#KNOWN}, inserted when the tie is made. {@link ZeroOffset#UNKNOWN} writes {@code -00:00}.
+     * {@link ZeroOffset#KNOWN}, the format's. A format of {@link ZeroOffset#UNKNOWN}, the default, writes
+     * {@code -00:00} under that reading.
      */
     @Test
-    void aTimeFieldReadsAndWritesAnOffsetTimeAndTheZeroOffsetIsTheTies() throws Throwable {
+    void aTimeFieldReadsAndWritesAnOffsetTimeAndTheZeroOffsetIsTheFormats() throws Throwable {
         TimeFormat format = configure(new TimeType(Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.of(3L)));
-        Tie tie = tie(format, OffsetTime.class, ZeroOffset.KNOWN);
+        Tie tie = tie(format, OffsetTime.class);
         OffsetTime read = (OffsetTime) tie.read().invokeExact((CharSequence) "10:15:30.250Z");
         assertEquals(OffsetTime.of(10, 15, 30, 250_000_000, ZoneOffset.UTC), read);
         StringBuilder sink = new StringBuilder();
         tie.write().invokeExact(sink, read);
         assertEquals("10:15:30.25Z", sink.toString());
         StringBuilder unknown = new StringBuilder();
-        tie(format, OffsetTime.class, ZeroOffset.UNKNOWN).write().invokeExact(unknown, read);
+        tie(TimeFormat.builder().zReading(ZReading.RFC_3339).build(), OffsetTime.class).write().invokeExact(unknown,
+                read);
         assertEquals("10:15:30.25-00:00", unknown.toString());
         assertThrows(io.ltr8.datetime.TimeConstraintException.class, () -> {
             OffsetTime unused = (OffsetTime) tie.read().invokeExact((CharSequence) "10:15:30.2501Z");
@@ -278,7 +279,7 @@ class TsonTieTest {
     @Test
     void theOtherFieldsReadAndWriteTheirTypes() throws Throwable {
         Tie dateTime = tie(configure(new DateTimeType(Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty())), OffsetDateTime.class, ZeroOffset.KNOWN);
+                Optional.empty(), Optional.empty())), OffsetDateTime.class);
         OffsetDateTime instant = (OffsetDateTime) dateTime.read()
                 .invokeExact((CharSequence) "2026-01-31T10:00:00+05:30");
         StringBuilder sink = new StringBuilder();
@@ -287,7 +288,7 @@ class TsonTieTest {
 
         DurationType quarters = new DurationType(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.of(Duration.ofMinutes(15)));
-        Tie duration = tie(configure(quarters), Duration.class, ZeroOffset.KNOWN);
+        Tie duration = tie(configure(quarters), Duration.class);
         Duration span = (Duration) duration.read().invokeExact((CharSequence) "P1DT45M");
         sink.setLength(0);
         duration.write().invokeExact(sink, span);
@@ -297,7 +298,7 @@ class TsonTieTest {
         });
 
         Tie period = tie(configure(new PeriodType(Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty())), Period.class, ZeroOffset.KNOWN);
+                Optional.empty(), Optional.empty())), Period.class);
         Period months = (Period) period.read().invokeExact((CharSequence) "P18M");
         assertEquals(Period.of(1, 6, 0), months, "a period is read normalized");
         sink.setLength(0);
@@ -312,7 +313,7 @@ class TsonTieTest {
     void aCountFieldReadsALongUnboxedAndAnInstant() throws Throwable {
         EpochSecondsFormat format = configure(new EpochSecondsType(Optional.of(0L), Optional.empty(), Optional.empty(),
                 Optional.empty()));
-        Tie count = tie(format, long.class, ZeroOffset.KNOWN);
+        Tie count = tie(format, long.class);
         long seconds = (long) count.read().invokeExact((CharSequence) "1659578233");
         assertEquals(1_659_578_233L, seconds);
         StringBuilder sink = new StringBuilder();
@@ -321,7 +322,7 @@ class TsonTieTest {
         assertThrows(EpochSecondsConstraintException.class, () -> {
             long unused = (long) count.read().invokeExact((CharSequence) "-1");
         });
-        Tie instant = tie(format, Instant.class, ZeroOffset.KNOWN);
+        Tie instant = tie(format, Instant.class);
         assertEquals(Instant.ofEpochSecond(7), (Instant) instant.read().invokeExact((CharSequence) "7"));
         assertThrows(DateTimeTextException.class, () -> {
             instant.write().invokeExact(new StringBuilder(), Instant.ofEpochSecond(7, 1));
@@ -332,7 +333,7 @@ class TsonTieTest {
     @Test
     void aStringFieldIsJudgedByEveryOptionAndKeptAsGiven() throws Throwable {
         Tie text = tie(configure(new TimeType(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.of(3L))), String.class, ZeroOffset.KNOWN);
+                Optional.of(3L))), String.class);
         String read = (String) text.read().invokeExact((CharSequence) "10:15:30.250z");
         assertEquals("10:15:30.250z", read);
         StringBuilder sink = new StringBuilder();

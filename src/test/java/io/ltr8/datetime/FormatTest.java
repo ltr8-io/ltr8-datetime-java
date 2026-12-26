@@ -93,6 +93,9 @@ class FormatTest {
                             t.unknownOffset());
                     ZeroOffset zero = t.unknownOffset() ? ZeroOffset.UNKNOWN : ZeroOffset.KNOWN;
                     assertEquals(text, written(s -> f.write(s, value, zero)));
+                    if (t.offsetSeconds() != 0 || zero == f.zeroOffset()) {
+                        assertEquals(text, written(s -> f.write(s, value)));
+                    }
                     assertEquals(value, f.readOffsetTime(text));
                     if (f.zReading() == ZReading.RFC_9557) {
                         assertEquals(Times.text(value, zero), text);
@@ -126,6 +129,9 @@ class FormatTest {
                             t.offsetSeconds(), t.unknownOffset());
                     ZeroOffset zero = t.unknownOffset() ? ZeroOffset.UNKNOWN : ZeroOffset.KNOWN;
                     assertEquals(text, written(s -> f.write(s, value, zero)));
+                    if (t.offsetSeconds() != 0 || zero == f.zeroOffset()) {
+                        assertEquals(text, written(s -> f.write(s, value)));
+                    }
                     assertEquals(value, f.readOffsetDateTime(text));
                     if (f.zReading() == ZReading.RFC_9557) {
                         assertEquals(DateTimes.text(value, zero), text);
@@ -133,6 +139,57 @@ class FormatTest {
                 }
             }
         }
+    }
+
+    /**
+     * A write given no {@link ZeroOffset} spells an offset of zero as the format's, the unknown offset unless the
+     * builder says otherwise, under the format's {@link ZReading}; a write given one uses it; no read changes.
+     */
+    @Test
+    void aZeroOffsetIsTheFormatsWhereAWriteIsGivenNone() {
+        OffsetTime utc = OffsetTime.of(10, 0, 0, 0, ZoneOffset.UTC);
+        OffsetTime east = OffsetTime.of(10, 0, 0, 0, ZoneOffset.ofHours(1));
+        OffsetDateTime at = OffsetDateTime.of(2026, 1, 31, 10, 0, 0, 0, ZoneOffset.UTC);
+        assertEquals(ZeroOffset.UNKNOWN, TimeFormat.ANY.zeroOffset());
+        assertEquals(ZeroOffset.UNKNOWN, DateTimeFormat.ANY.zeroOffset());
+        for (ZReading reading : ZReading.values()) {
+            for (ZeroOffset zero : ZeroOffset.values()) {
+                TimeFormat time = TimeFormat.builder().zReading(reading).zeroOffset(zero).build();
+                DateTimeFormat dateTime = DateTimeFormat.builder().zReading(reading).zeroOffset(zero).build();
+                String what = reading + " " + zero;
+                assertEquals(zero, time.zeroOffset(), what);
+                String text = written(s -> time.write(s, utc));
+                assertEquals(written(s -> time.write(s, utc, zero)), text, what);
+                assertEquals(zero == ZeroOffset.UNKNOWN, time.<Boolean>readValue(text, (h, m, sec, n, o, u) -> u),
+                        what);
+                assertEquals("10:00:00+01:00", written(s -> time.write(s, east)), what);
+                ZeroOffset other = zero == ZeroOffset.KNOWN ? ZeroOffset.UNKNOWN : ZeroOffset.KNOWN;
+                assertEquals(written(s -> TimeFormat.builder().zReading(reading).build().write(s, utc, other)),
+                        written(s -> time.write(s, utc, other)), what);
+                String dateTimeText = written(s -> dateTime.write(s, at));
+                assertEquals("2026-01-31T" + text, dateTimeText, what);
+                assertEquals(zero == ZeroOffset.UNKNOWN, dateTime.<Boolean>readValue(dateTimeText,
+                        (y, mo, d, h, mi, sec, n, o, u) -> u), what);
+                for (String read : List.of("10:00:00Z", "10:00:00+00:00", "10:00:00-00:00", "10:00:00z")) {
+                    TimeFormat plain = TimeFormat.builder().zReading(reading).build();
+                    assertEquals(plain.<Boolean>readValue(read, (h, m, sec, n, o, u) -> u),
+                            time.<Boolean>readValue(read, (h, m, sec, n, o, u) -> u), what + " " + read);
+                }
+            }
+        }
+        assertEquals("10:00:00Z", written(s -> TimeFormat.ANY.write(s, utc)));
+        assertEquals("10:00:00-00:00", written(s -> TimeFormat.builder().zReading(ZReading.RFC_3339).build()
+                .write(s, utc)));
+        assertEquals("10:00:00+00:00", written(s -> TimeFormat.builder().zeroOffset(ZeroOffset.KNOWN).build()
+                .write(s, utc)));
+        assertEquals("10:00:00Z", written(s -> TimeFormat.builder().zReading(ZReading.RFC_3339)
+                .zeroOffset(ZeroOffset.KNOWN).build().write(s, utc)));
+        assertEquals("zeroOffset", assertThrows(NullPointerException.class,
+                () -> TimeFormat.builder().zeroOffset(null)).getMessage());
+        assertEquals("zeroOffset", assertThrows(NullPointerException.class,
+                () -> DateTimeFormat.builder().zeroOffset(null)).getMessage());
+        assertEquals("time", assertThrows(NullPointerException.class,
+                () -> TimeFormat.ANY.write(new StringBuilder(), (OffsetTime) null)).getMessage());
     }
 
     @Test

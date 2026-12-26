@@ -208,8 +208,9 @@ Each is easy to break silently; the test that holds it is named.
   reading of `Z` (`CallerFunctionsTest`, `ReasonTest`, `ZReadingTest`). It is the one difference of
   `docs/differences.md` that changes an answer, and the suite's rule allows it and nothing wider.
 - The JDK's values hold no mark of the unknown offset, and the library decides no zero offset of one: `Times.text`
-  and `DateTimes.text` take the caller's `ZeroOffset`, with no default, and write under `RFC_9557`; the writers from
-  fields take the `ZReading` (`ZReadingTest`).
+  and `DateTimes.text` take the caller's `ZeroOffset`, with no default, and write under `RFC_9557`; a format's write
+  given none takes the format's, `UNKNOWN` until given (`FormatTest.aZeroOffsetIsTheFormatsWhereAWriteIsGivenNone`);
+  the writers from fields take the `ZReading` (`ZReadingTest`).
 - A span's text has its length judged before anything else of it, and the length is its code points, a pair one and
   a lone surrogate one; of octets, one a character of their UTF-8 and one a maximal subpart of an ill-formed sequence.
   The bounds are the library's own, so they count code points, as the hub rules. ltr8-unicode-units'

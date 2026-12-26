@@ -119,6 +119,10 @@ class FormatParseAllocationTest {
                 OUT.setLength(0);
                 f.write(OUT, TIME_VALUE, ZeroOffset.KNOWN);
             });
+            ledger.none("write at the format's zero offset", () -> {
+                OUT.setLength(0);
+                f.write(OUT, TIME_VALUE);
+            });
             ledger.none("write the fields", () -> {
                 OUT.setLength(0);
                 f.write(OUT, 10, 15, 30, 250_000_000, 19800, false);
@@ -144,6 +148,10 @@ class FormatParseAllocationTest {
             ledger.none("write", () -> {
                 OUT.setLength(0);
                 f.write(OUT, DATE_TIME_VALUE, ZeroOffset.KNOWN);
+            });
+            ledger.none("write at the format's zero offset", () -> {
+                OUT.setLength(0);
+                f.write(OUT, DATE_TIME_VALUE);
             });
             ledger.none("write the fields", () -> {
                 OUT.setLength(0);
