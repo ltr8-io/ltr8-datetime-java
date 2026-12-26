@@ -6,24 +6,33 @@ port; its patch is this port's own.
 ## Unreleased
 
 - **Formats, which read and write** (an experiment for ltr8-io/ltr8-io-standards#99). `DateFormat`, `TimeFormat`,
-  `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a type's text and write it
-  under one set of options. Each is made by a builder of the parser's options and two refusals, `readRefusal` and
-  `writeRefusal`, each answering the exception to throw. Each reads by `read` and the type's name (`readLocalDate`,
-  `readLong`), `readString`, the text as given, and `readValue`, through a value function given at the read; each read
-  has its `tryRead…` and `isValid` beside it. Each writes to a `StringBuilder` the value, its parts and a `String`,
-  appending what the same format reads back and refusing where it would refuse.
-- **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsParser.Builder.maxDigits(int)`, unset
+  `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a type's text and write it under
+  one set of options. Each is made by a builder of 1.0.0's parser's options, of the same names, and two refusals,
+  `readRefusal` and `writeRefusal`, each answering the exception to throw. Each reads by `read` and the type's name
+  (`readLocalDate`, `readLong`), `readString`, the text as given, and `readValue`, through a value function given at the
+  read; each read has its `tryRead…` and `isValid` beside it. Each writes to a `StringBuilder` the value, its parts and
+  a `String`, appending what the same format reads back and refusing where it would refuse.
+- **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
+  `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
+  refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller
+  builds a format, gives its value function to `readValue`, and its refusal to the builder's `readRefusal`, as
+  `XFormat.ReadRefusal`, whose methods answer the exception to throw and no value. A refusal that answered a value in
+  place of the exception has no replacement but a try read. The facades `Dates` to `EpochSeconds` keep their `parse`,
+  `tryParse`, `isValid`, `text`, `writeText` and `of`, reading through each format's `ANY`. The sealed bases keep
+  their names, `DateTimeParserException` and `SpanParserException`.
+- **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat.Builder.maxDigits(int)`, unset
   unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the
   sign not, as RFC 9651 counts an Integer's. A digit past it is refused for `DateTimeSyntaxException.Reason.DIGIT` at
-  its place, after the lengths and before the bounds on the count. `EpochSecondsParser.maxDigits()` answers it, an
-  `OptionalInt`. A parser of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds reads RFC 9651's Date
+  its place, after the lengths and before the bounds on the count. `EpochSecondsFormat.maxDigits()` answers it, an
+  `OptionalInt`. A format of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds reads RFC 9651's Date
   after its `@`. With it unset every read answers as before.
 - **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSeconds` and
-  `EpochSecondsParser` read `["-"] 1*DIGIT`, the seconds from 1970-01-01T00:00:00Z, leap seconds
-  not counted, and answer each count three ways: `parse` as an `Instant`, or what a parser's
-  `EpochSecondsValue` makes; `parseLong` as a `long`, which allocates nothing; and `parseText` as
-  the count's text, `-` and digits with no leading zero. Each has its `tryParse` and range forms,
-  and `isValid` stands beside them. A parser's options are `allowLeadingZeros`, off unless set;
+  `EpochSecondsFormat` read `["-"] 1*DIGIT`, the seconds from 1970-01-01T00:00:00Z, leap seconds
+  not counted. `EpochSeconds` answers each count three ways: `parse` as an `Instant`; `parseLong` as
+  a `long`, which allocates nothing; and `parseText` as the count's text, `-` and digits with no
+  leading zero. Each has its `tryParse` and range forms, and `isValid` stands beside them. The
+  format reads `readInstant`, `readLong`, `readString` and `readValue`, through an
+  `EpochSecondsValue`. A format's options are `allowLeadingZeros`, off unless set;
   `minLength` and `maxLength`, 64 unless set and 512 at most; and `min`, `exclusiveMin`, `max` and
   `exclusiveMax`, which are the years 0000 to 9999 where no bound of a side is set, and may be set
   to ±999,999,999,999,999 and no further. A text not of the form is refused for

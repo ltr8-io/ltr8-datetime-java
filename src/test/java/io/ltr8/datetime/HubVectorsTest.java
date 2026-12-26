@@ -45,12 +45,12 @@ import org.junit.jupiter.api.TestFactory;
 
 /**
  * The hub's conformance suite ({@code ltr8-datetime/conformance/cases/}). A case of a read format is judged through
- * each entry point of its parser and, where it sets no option, of its facade: the value function, which receives the
- * fields as written, bound to a parser with its refusal and answered by {@code parse} and {@code tryParse}, and the
- * {@code java.time} value; whole and over a range; as text and as UTF-8 octets. An accepted case's {@code written} is
- * {@code writeText} of the fields read, under the case's {@code z_reading}. A case of a {@code value} is a host value
- * written by {@code text}, given the value's {@code unknown_offset} as the caller's word for a zero offset, and its
- * fields by {@code writeText}; {@code text} writes under {@code rfc9557} alone.
+ * each entry point of its format and, where it sets no option, of its facade: the value function, which receives the
+ * fields as written, given to {@code readValue} and {@code tryReadValue}, and the {@code java.time} value; whole and
+ * over a range; as text and as UTF-8 octets. An accepted case's {@code written} is {@code writeText} of the fields
+ * read, under the case's {@code z_reading}. A case of a {@code value} is a host value written by {@code text}, given
+ * the value's {@code unknown_offset} as the caller's word for a zero offset, and its fields by {@code writeText};
+ * {@code text} writes under {@code rfc9557} alone.
  */
 class HubVectorsTest {
 
@@ -180,12 +180,10 @@ class HubVectorsTest {
         }
         List<Reads> readers = new ArrayList<>();
         List<String> built = new ArrayList<>();
-        for (Supplier<Reads> reads : List.<Supplier<Reads>>of(() -> parser(c), () -> format(c))) {
-            try {
-                readers.add(reads.get());
-            } catch (IllegalArgumentException e) {
-                built.add("building was refused: " + e.getMessage());
-            }
+        try {
+            readers.add(format(c));
+        } catch (IllegalArgumentException e) {
+            built.add("building was refused: " + e.getMessage());
         }
         if (c.refused() != null && c.refused().options()) {
             return readers.isEmpty() ? List.of() : List.of(readers.stream().map(Reads::name).toList()
@@ -219,13 +217,13 @@ class HubVectorsTest {
                     differences.add(HubSuite.differs("text of the value read", c.written(), text));
                 }
             }
-            for (Reads r : readers.subList(0, 2)) {
+            for (Reads r : readers.subList(0, 1)) {
                 r.violation().apply(host).ifPresent(broken -> differences.add(r.name() + ".violation answered "
                         + broken));
             }
         } else if (c.refused().constraint() != null && !c.refused().constraint().endsWith("_length")) {
             Object read = facade(c.format()).host().whole(c.input());
-            for (Reads r : readers.subList(0, 2)) {
+            for (Reads r : readers.subList(0, 1)) {
                 Optional<String> broken = r.violation().apply(read);
                 if (!broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
                     differences.add(HubSuite.differs(r.name() + ".violation", c.refused().constraint(), broken));
@@ -340,7 +338,7 @@ class HubVectorsTest {
         }
     }
 
-    // The entry points of one parser or facade, each answering fields, a value or a refusal.
+    // The entry points of one format or facade, each answering fields, a value or a refusal.
 
     private interface Ranged {
         Object ranged(CharSequence text, int from, int to);
@@ -356,7 +354,8 @@ class HubVectorsTest {
 
     /**
      * Each entry point, the whole-text forms called as themselves so that each is judged. The three of the fields are a
-     * parser's built {@code reading} the fields and a refusal, and a facade, which binds no function, has none.
+     * format's {@code readValue} of the fields with a caller's refusal, and a facade, which takes no function, has
+     * none.
      */
     private record Reads(String name, Both fields, Octets fieldsOctets, Both fieldsTryParse, Both host,
             Octets hostOctets, Both tryParse, BothTest isValid, OctetsTest isValidOctets,
@@ -395,96 +394,10 @@ class HubVectorsTest {
         }
     }
 
-    private static Reads parser(Case c) {
-        return switch (c.format()) {
-            case "date" -> {
-                DateParser.Builder<LocalDate> b = Dates.parser();
-                bounds(c, Dates::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
-                DateParser<LocalDate> p = b.build();
-                DateParser<Object> r = b.reading(DATE, DATE_REFUSAL).build();
-                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
-                        new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> p.parse(t, f, e)),
-                        new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((LocalDate) v).map(HubVectorsTest::name));
-            }
-            case "time" -> {
-                TimeParser.Builder<OffsetTime> b = Times.parser();
-                bounds(c, Times::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
-                if (c.option("fraction_digits") != null) {
-                    b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
-                }
-                if (c.option("z_reading") != null) {
-                    b.zReading(zReading(c));
-                }
-                TimeParser<OffsetTime> p = b.build();
-                TimeParser<Object> r = b.reading(TIME, TIME_REFUSAL).build();
-                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
-                        new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> p.parse(t, f, e)),
-                        new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((OffsetTime) v).map(HubVectorsTest::name));
-            }
-            case "date-time" -> {
-                DateTimeParser.Builder<OffsetDateTime> b = DateTimes.parser();
-                bounds(c, DateTimes::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
-                if (c.option("fraction_digits") != null) {
-                    b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
-                }
-                if (c.option("z_reading") != null) {
-                    b.zReading(zReading(c));
-                }
-                DateTimeParser<OffsetDateTime> p = b.build();
-                DateTimeParser<Object> r = b.reading(DATE_TIME, DATE_TIME_REFUSAL).build();
-                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
-                        new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> p.parse(t, f, e)),
-                        new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((OffsetDateTime) v).map(HubVectorsTest::name));
-            }
-            case "duration" -> {
-                DurationParser.Builder<Duration> b = Durations.parser();
-                bounds(c, Durations::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
-                length(c, "min_length", b::minLength);
-                length(c, "max_length", b::maxLength);
-                if (c.option("fraction_digits") != null) {
-                    b.fractionDigits(HubSuite.integer(c.option("fraction_digits")));
-                }
-                if (c.option("multiple_of") != null) {
-                    b.multipleOf(Durations.parse((String) c.option("multiple_of")));
-                }
-                DurationParser<Duration> p = b.build();
-                DurationParser<Object> r = b.reading(DURATION, DURATION_REFUSAL).build();
-                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
-                        new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> p.parse(t, f, e)),
-                        new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((Duration) v).map(HubVectorsTest::name));
-            }
-            case "period" -> {
-                PeriodParser.Builder<Period> b = Periods.parser();
-                bounds(c, Periods::parse, b::min, b::exclusiveMin, b::max, b::exclusiveMax);
-                length(c, "min_length", b::minLength);
-                length(c, "max_length", b::maxLength);
-                if (c.option("multiple_of") != null) {
-                    b.multipleOf(Periods.parse((String) c.option("multiple_of")));
-                }
-                PeriodParser<Period> p = b.build();
-                PeriodParser<Object> r = b.reading(PERIOD, PERIOD_REFUSAL).build();
-                yield new Reads("parser", new Both(r::parse, r::parse), r::parse, new Both(r::tryParse, r::tryParse),
-                        new Both(t -> raising(() -> p.parse(t)), (t, f, e) -> raising(() -> p.parse(t, f, e))),
-                        (t, f, e) -> raising(() -> p.parse(t, f, e)),
-                        new Both(p::tryParse, p::tryParse), new BothTest(p::isValid, p::isValid),
-                        p::isValid, v -> p.violation((Period) v).map(HubVectorsTest::name));
-            }
-            default -> throw new IllegalStateException(c.format());
-        };
-    }
-
     /**
      * The format the case's options build, with the library's refusals, and one built alike with a caller's read
      * refusal, which answers {@link AnsweredRefusal}, read through {@code readValue} with the value function: the
-     * entry points a parser has, each named for what it answers.
+     * entry points a format has, each named for what it answers.
      */
     private static Reads format(Case c) {
         return switch (c.format()) {
@@ -612,7 +525,7 @@ class HubVectorsTest {
         void write(StringBuilder sink, Object value, Map<String, Object> fields);
     }
 
-    /** What a format reads and writes beyond what a parser does: the text as given, and the three writes. */
+    /** What a format reads and writes beyond its value: the text as given, and the three writes. */
     private record Formatted(Both readString, Octets readStringOctets, Both tryReadString, Writes text, Writes fields,
             Writes host) {
     }
@@ -681,7 +594,7 @@ class HubVectorsTest {
     }
 
     /**
-     * A read case through what a format has beyond a parser: {@code readString} answers the text as given, or refuses
+     * A read case through what a format has beyond its value: {@code readString} answers the text as given, or refuses
      * as the read does; a write of the text appends it as given, or refuses as the read does and appends nothing; and
      * an accepted case's fields, and its value where it holds them, are written as {@code written}, under the case's
      * {@code z_reading}.
@@ -1070,101 +983,6 @@ class HubVectorsTest {
         return offsetSeconds % 60 == 0 ? offsetSeconds / 60 : offsetSeconds + " seconds";
     }
     private static final PeriodValue<Object> PERIOD = months -> map("months", months);
-
-    private static final DateRefusal<Object> DATE_REFUSAL = new DateRefusal<>() {
-        @Override
-        public Object syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason, int index) {
-            return HubVectorsTest.syntax(reason, index);
-        }
-
-        @Override
-        public Object constraint(CharSequence text, int from, int to, DateParser<?> parser,
-                DateConstraintException.Constraint constraint, int year, int month, int day) {
-            return HubVectorsTest.constraint(constraint);
-        }
-    };
-    private static final TimeRefusal<Object> TIME_REFUSAL = new TimeRefusal<>() {
-        @Override
-        public Object syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason, int index) {
-            return HubVectorsTest.syntax(reason, index);
-        }
-
-        @Override
-        public Object constraint(CharSequence text, int from, int to, TimeParser<?> parser,
-                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset) {
-            return HubVectorsTest.constraint(constraint);
-        }
-
-        @Override
-        public Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound, int index) {
-            return HubVectorsTest.limit(limit, bound, index);
-        }
-    };
-    private static final DateTimeRefusal<Object> DATE_TIME_REFUSAL = new DateTimeRefusal<>() {
-        @Override
-        public Object syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason, int index) {
-            return HubVectorsTest.syntax(reason, index);
-        }
-
-        @Override
-        public Object constraint(CharSequence text, int from, int to, DateTimeParser<?> parser,
-                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
-                int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
-            return HubVectorsTest.constraint(constraint);
-        }
-
-        @Override
-        public Object limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit, int bound, int index) {
-            return HubVectorsTest.limit(limit, bound, index);
-        }
-    };
-    private static final DurationRefusal<Object> DURATION_REFUSAL = new DurationRefusal<>() {
-        @Override
-        public Object syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason, int index) {
-            return HubVectorsTest.syntax(reason, index);
-        }
-
-        @Override
-        public Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
-                int bound) {
-            return HubVectorsTest.constraint(constraint);
-        }
-
-        @Override
-        public Object constraint(CharSequence text, int from, int to, DurationParser<?> parser,
-                DurationConstraintException.Constraint constraint, long seconds, int nano) {
-            return HubVectorsTest.constraint(constraint);
-        }
-
-        @Override
-        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound, int index) {
-            return HubVectorsTest.limit(limit, bound, index);
-        }
-    };
-    private static final PeriodRefusal<Object> PERIOD_REFUSAL = new PeriodRefusal<>() {
-        @Override
-        public Object syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason, int index) {
-            return HubVectorsTest.syntax(reason, index);
-        }
-
-        @Override
-        public Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
-                int bound) {
-            return HubVectorsTest.constraint(constraint);
-        }
-
-        @Override
-        public Object constraint(CharSequence text, int from, int to, PeriodParser<?> parser,
-                PeriodConstraintException.Constraint constraint, int months) {
-            return HubVectorsTest.constraint(constraint);
-        }
-
-        @Override
-        public Object limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound, int index) {
-            return HubVectorsTest.limit(limit, bound, index);
-        }
-    };
 
     /** The fields as the suite's JSON holds them: each integer a {@code BigInteger}. */
     private static Map<String, Object> map(Object... pairs) {

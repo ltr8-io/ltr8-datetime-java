@@ -34,48 +34,44 @@ class ZReadingTest {
 
     @Test
     void zAndMinusZeroAreTheUnknownOffsetAndPlusZeroAKnownZeroByDefault() {
-        TimeParser<String> times = Times.parser().reading(TIME, TimeRefusal.throwing()).build();
-        DateTimeParser<String> dateTimes = DateTimes.parser().reading(DATE_TIME, DateTimeRefusal.throwing()).build();
-        TimeParser<String> timesRfc9557 = Times.parser().zReading(ZReading.RFC_9557).reading(TIME,
-                TimeRefusal.throwing()).build();
+        TimeFormat times = TimeFormat.builder().build();
+        DateTimeFormat dateTimes = DateTimeFormat.builder().build();
+        TimeFormat timesRfc9557 = TimeFormat.builder().zReading(ZReading.RFC_9557).build();
         BY_DEFAULT.forEach((offset, read) -> {
-            assertEquals(read, times.parse("10:15:30" + offset), offset);
+            assertEquals(read, times.readValue("10:15:30" + offset, TIME), offset);
             byte[] octets = ("10:15:30" + offset).getBytes(StandardCharsets.US_ASCII);
-            assertEquals(read, times.parse(octets, 0, octets.length), offset);
-            assertEquals(read, timesRfc9557.parse("10:15:30" + offset), offset);
-            assertEquals(read, dateTimes.parse("2026-01-31T10:15:30" + offset), offset);
-            assertEquals(read, dateTimes.tryParse("2026-01-31T10:15:30" + offset).orElseThrow(), offset);
+            assertEquals(read, times.readValue(octets, 0, octets.length, TIME), offset);
+            assertEquals(read, timesRfc9557.readValue("10:15:30" + offset, TIME), offset);
+            assertEquals(read, dateTimes.readValue("2026-01-31T10:15:30" + offset, DATE_TIME), offset);
+            assertEquals(read, dateTimes.tryReadValue("2026-01-31T10:15:30" + offset, DATE_TIME).orElseThrow(), offset);
         });
     }
 
     @Test
     void underRfc3339ZAndPlusZeroAreAKnownZeroAndMinusZeroTheUnknownOffset() {
-        TimeParser<String> times = Times.parser().zReading(ZReading.RFC_3339).reading(TIME, TimeRefusal.throwing())
-                .build();
-        DateTimeParser<String> dateTimes = DateTimes.parser().zReading(ZReading.RFC_3339).reading(DATE_TIME,
-                DateTimeRefusal.throwing()).build();
+        TimeFormat times = TimeFormat.builder().zReading(ZReading.RFC_3339).build();
+        DateTimeFormat dateTimes = DateTimeFormat.builder().zReading(ZReading.RFC_3339).build();
         BY_RFC_3339.forEach((offset, read) -> {
-            assertEquals(read, times.parse("10:15:30" + offset), offset);
-            assertEquals(read, dateTimes.parse("2026-01-31T10:15:30" + offset), offset);
-            assertEquals(read, dateTimes.tryParse("2026-01-31T10:15:30" + offset).orElseThrow(), offset);
+            assertEquals(read, times.readValue("10:15:30" + offset, TIME), offset);
+            assertEquals(read, dateTimes.readValue("2026-01-31T10:15:30" + offset, DATE_TIME), offset);
+            assertEquals(read, dateTimes.tryReadValue("2026-01-31T10:15:30" + offset, DATE_TIME).orElseThrow(), offset);
         });
     }
 
     @Test
-    void theParserAnswersItsReading() {
+    void theFormatAnswersItsReading() {
         assertEquals(List.of(ZReading.RFC_9557, ZReading.RFC_3339, ZReading.RFC_9557, ZReading.RFC_3339), List.of(
-                TimeParser.ANY.zReading(), Times.parser().zReading(ZReading.RFC_3339).build().zReading(),
-                DateTimeParser.ANY.zReading(), DateTimes.parser().zReading(ZReading.RFC_3339).build().zReading()));
+                TimeFormat.ANY.zReading(), TimeFormat.builder().zReading(ZReading.RFC_3339).build().zReading(),
+                DateTimeFormat.ANY.zReading(), DateTimeFormat.builder().zReading(ZReading.RFC_3339).build().zReading()));
     }
 
     @Test
-    void theReadingIsKeptByReadingAndTheLastGivenIsTheOne() {
-        TimeParser<String> times = Times.parser().zReading(ZReading.RFC_3339).reading(TIME, TimeRefusal.throwing())
-                .build();
-        assertEquals("0 known", times.parse("10:15:30Z"));
-        DateTimeParser<String> dateTimes = DateTimes.parser().zReading(ZReading.RFC_3339)
-                .zReading(ZReading.RFC_9557).reading(DATE_TIME, DateTimeRefusal.throwing()).build();
-        assertEquals("0 unknown", dateTimes.parse("2026-01-31T10:15:30Z"));
+    void theLastReadingGivenIsTheOne() {
+        TimeFormat times = TimeFormat.builder().zReading(ZReading.RFC_3339).build();
+        assertEquals("0 known", times.readValue("10:15:30Z", TIME));
+        DateTimeFormat dateTimes = DateTimeFormat.builder().zReading(ZReading.RFC_3339)
+                .zReading(ZReading.RFC_9557).build();
+        assertEquals("0 unknown", dateTimes.readValue("2026-01-31T10:15:30Z", DATE_TIME));
     }
 
     @Test
@@ -83,24 +79,24 @@ class ZReadingTest {
         OffsetDateTime noon = OffsetDateTime.of(2026, 1, 31, 12, 0, 0, 0, ZoneOffset.UTC);
         OffsetTime twelve = OffsetTime.of(12, 0, 0, 0, ZoneOffset.UTC);
         for (ZReading reading : ZReading.values()) {
-            DateTimeParser<OffsetDateTime> from = DateTimes.parser().zReading(reading).min(noon).build();
-            DateTimeParser<OffsetDateTime> after = DateTimes.parser().zReading(reading).exclusiveMin(noon).build();
-            TimeParser<OffsetTime> times = Times.parser().zReading(reading).max(twelve).build();
+            DateTimeFormat from = DateTimeFormat.builder().zReading(reading).min(noon).build();
+            DateTimeFormat after = DateTimeFormat.builder().zReading(reading).exclusiveMin(noon).build();
+            TimeFormat times = TimeFormat.builder().zReading(reading).max(twelve).build();
             for (String offset : new String[] {"Z", "z", "+00:00", "-00:00"}) {
-                assertEquals(noon, from.parse("2026-01-31T12:00:00" + offset), offset);
+                assertEquals(noon, from.readOffsetDateTime("2026-01-31T12:00:00" + offset), offset);
                 assertEquals(DateTimeConstraintException.Constraint.EXCLUSIVE_MIN, assertThrows(
-                        DateTimeConstraintException.class, () -> after.parse("2026-01-31T12:00:00" + offset))
+                        DateTimeConstraintException.class, () -> after.readOffsetDateTime("2026-01-31T12:00:00" + offset))
                         .constraint(), offset);
-                assertEquals(twelve, times.parse("12:00:00" + offset), offset);
+                assertEquals(twelve, times.readOffsetTime("12:00:00" + offset), offset);
             }
         }
     }
 
     @Test
     void theReadingIsRequired() {
-        assertEquals("zReading", assertThrows(NullPointerException.class, () -> Times.parser().zReading(null))
+        assertEquals("zReading", assertThrows(NullPointerException.class, () -> TimeFormat.builder().zReading(null))
                 .getMessage());
-        assertEquals("zReading", assertThrows(NullPointerException.class, () -> DateTimes.parser().zReading(null))
+        assertEquals("zReading", assertThrows(NullPointerException.class, () -> DateTimeFormat.builder().zReading(null))
                 .getMessage());
         byte[] destination = new byte[40];
         assertEquals("zReading", assertThrows(NullPointerException.class,
@@ -152,10 +148,10 @@ class ZReadingTest {
                 ZReading.RFC_9557, Map.of("Z", "Z", "z", "Z", "+00:00", "+00:00", "-00:00", "Z"),
                 ZReading.RFC_3339, Map.of("Z", "Z", "z", "Z", "+00:00", "Z", "-00:00", "-00:00"));
         written.forEach((reading, texts) -> {
-            TimeParser<String> times = Times.parser().zReading(reading).reading((hour, minute, second, nano, offset,
-                    unknown) -> time(offset, unknown, reading), TimeRefusal.throwing()).build();
-            texts.forEach((read, writes) -> assertEquals("10:15:30" + writes, times.parse("10:15:30" + read),
-                    reading + " " + read));
+            TimeFormat times = TimeFormat.builder().zReading(reading).build();
+            TimeValue<String> rewritten = (hour, minute, second, nano, offset, unknown) -> time(offset, unknown, reading);
+            texts.forEach((read, writes) -> assertEquals("10:15:30" + writes, times.readValue("10:15:30" + read,
+                    rewritten), reading + " " + read));
         });
     }
 
@@ -164,8 +160,7 @@ class ZReadingTest {
         Instant instant = Instant.parse("2026-01-31T10:15:30.5Z");
         String text = DateTimes.text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN);
         assertEquals("2026-01-31T10:15:30.5Z", text);
-        assertEquals("0 unknown", DateTimes.parser().reading(DATE_TIME, DateTimeRefusal.throwing()).build()
-                .parse(text));
+        assertEquals("0 unknown", DateTimeFormat.ANY.readValue(text, DATE_TIME));
         assertEquals(instant, DateTimes.parse(text).toInstant());
     }
 

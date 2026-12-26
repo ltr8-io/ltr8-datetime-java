@@ -3,17 +3,17 @@ package io.ltr8.datetime;
 import java.time.Duration;
 
 /**
- * Thrown by {@link DurationParser#parse}, and by {@link DurationRefusal#throwing()}, when the parser's options refuse
- * a text for its length, or the duration it is: a different type from {@link SpanSyntaxException}, so that text not
- * of the form and what is outside the options are told apart. {@link #constraint()} names the option, and
- * {@link #bound()} the figure a length was held to. The message states the option and its value, the parser's own,
- * and nothing of the text or the duration refused, so that a refusal is safe to log; it is for reading, and may
- * change.
+ * Thrown by a read of {@link DurationFormat} when the format's options refuse a text for its length, or the duration it
+ * is, and by its write of a duration they refuse, or whose text is outside its lengths: a different type from {@link
+ * SpanSyntaxException}, so that text not of the form and what is outside the options are told apart. {@link
+ * #constraint()} names the option, and {@link #bound()} the figure a length was held to. The message states the option
+ * and its value, the format's own, and nothing of the text or the duration refused, so that a refusal is safe to log;
+ * it is for reading, and may change.
  */
 public final class DurationConstraintException extends SpanParserException {
 
     /**
-     * The option that refused the text or the duration, in the order a parser judges them. The bounds compare signed
+     * The option that refused the text or the duration, in the order a format judges them. The bounds compare signed
      * values. A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new
      * kind of refusal is a change a caller sees too (see {@link SpanParserException}).
      */
@@ -74,7 +74,7 @@ public final class DurationConstraintException extends SpanParserException {
     }
 
     /**
-     * The figure {@link #constraint()} held the text to, in code points: the parser's {@code minLength} for
+     * The figure {@link #constraint()} held the text to, in code points: the format's {@code minLength} for
      * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}; and -1 for any other
      * constraint, which judges the duration and not its text. A {@code maxLength} of 512, the most it may be set to, is
      * one no option moves further.

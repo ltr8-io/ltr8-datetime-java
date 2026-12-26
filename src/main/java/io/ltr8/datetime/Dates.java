@@ -30,7 +30,7 @@ public final class Dates {
      * @throws NullPointerException if {@code text} is null
      */
     public static LocalDate parse(CharSequence text) {
-        return DateParser.ANY.parse(text);
+        return DateFormat.ANY.readLocalDate(text);
     }
 
     /**
@@ -42,13 +42,13 @@ public final class Dates {
      * @throws NullPointerException if {@code text} is null
      */
     public static LocalDate parse(CharSequence text, int from, int to) {
-        return DateParser.ANY.parse(text, from, to);
+        return DateFormat.ANY.readLocalDate(text, from, to);
     }
 
 
     /** The date {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<LocalDate> tryParse(CharSequence text) {
-        return DateParser.ANY.tryParse(text);
+        return DateFormat.ANY.tryReadLocalDate(text);
     }
 
     /**
@@ -58,12 +58,12 @@ public final class Dates {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<LocalDate> tryParse(CharSequence text, int from, int to) {
-        return DateParser.ANY.tryParse(text, from, to);
+        return DateFormat.ANY.tryReadLocalDate(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a date. */
     public static boolean isValid(CharSequence text) {
-        return DateParser.ANY.isValid(text);
+        return DateFormat.ANY.isValid(text);
     }
 
     /**
@@ -72,24 +72,24 @@ public final class Dates {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return DateParser.ANY.isValid(text, from, to);
+        return DateFormat.ANY.isValid(text, from, to);
     }
 
     /**
      * Reads a date from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link DateParser#parse(byte[], int, int)} of {@link DateParser#ANY}.
+     * {@link DateFormat#readLocalDate(byte[], int, int)} of {@link DateFormat#ANY}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or names a day its month does not have
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} is null
      */
     public static LocalDate parse(byte[] text, int from, int to) {
-        return DateParser.ANY.parse(text, from, to);
+        return DateFormat.ANY.readLocalDate(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a date. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return DateParser.ANY.isValid(text, from, to);
+        return DateFormat.ANY.isValid(text, from, to);
     }
 
     /**
@@ -115,15 +115,5 @@ public final class Dates {
      */
     public static int writeText(int year, int month, int day, byte[] destination, int offset) {
         return DateTimeText.writeDate(year, month, day, destination, offset);
-    }
-
-    /**
-     * Makes a {@link DateParser} that admits only the dates within the bounds given. Each option is unset until given,
-     * and a parser with none set admits every date, as {@link DateParser#ANY} does. Its parser makes the value with
-     * {@code LocalDate::of} and refuses with {@link DateRefusal#throwing()}, unless {@link DateParser.Builder#reading}
-     * gives it other functions.
-     */
-    public static DateParser.Builder<LocalDate> parser() {
-        return new DateParser.Builder<>(LocalDate::of, DateRefusal.throwing());
     }
 }

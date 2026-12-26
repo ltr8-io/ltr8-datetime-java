@@ -16,7 +16,7 @@ import java.util.Optional;
  * outside {@code 0000} to {@code 9999}: {@code 0000-01-01T00:00:00+20:00} is {@code -0001-12-31T04:00:00Z}.
  *
  * <p><b>An {@link OffsetDateTime} holds no mark of the unknown offset</b>, as {@link Times} says of a time: the
- * parser's {@link ZReading} says which offset of zero is the unknown offset, a caller's {@link DateTimeValue} is told it
+ * format's {@link ZReading} says which offset of zero is the unknown offset, a caller's {@link DateTimeValue} is told it
  * as {@code unknownOffset}, and {@link #writeText} writes it back. {@link #text} asks the caller what a zero offset
  * means ({@link ZeroOffset}). An {@link java.time.Instant} names no offset, and is the unknown offset:
  * {@code text(instant.atOffset(ZoneOffset.UTC), ZeroOffset.UNKNOWN)}.
@@ -42,7 +42,7 @@ public final class DateTimes {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(CharSequence text) {
-        return DateTimeParser.ANY.parse(text);
+        return DateTimeFormat.ANY.readOffsetDateTime(text);
     }
 
     /**
@@ -56,13 +56,13 @@ public final class DateTimes {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(CharSequence text, int from, int to) {
-        return DateTimeParser.ANY.parse(text, from, to);
+        return DateTimeFormat.ANY.readOffsetDateTime(text, from, to);
     }
 
 
     /** The date-time {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<OffsetDateTime> tryParse(CharSequence text) {
-        return DateTimeParser.ANY.tryParse(text);
+        return DateTimeFormat.ANY.tryReadOffsetDateTime(text);
     }
 
     /**
@@ -72,12 +72,12 @@ public final class DateTimes {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<OffsetDateTime> tryParse(CharSequence text, int from, int to) {
-        return DateTimeParser.ANY.tryParse(text, from, to);
+        return DateTimeFormat.ANY.tryReadOffsetDateTime(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a date-time. */
     public static boolean isValid(CharSequence text) {
-        return DateTimeParser.ANY.isValid(text);
+        return DateTimeFormat.ANY.isValid(text);
     }
 
     /**
@@ -86,12 +86,12 @@ public final class DateTimes {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return DateTimeParser.ANY.isValid(text, from, to);
+        return DateTimeFormat.ANY.isValid(text, from, to);
     }
 
     /**
      * Reads a date-time from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link DateTimeParser#parse(byte[], int, int)} of {@link DateTimeParser#ANY}.
+     * {@link DateTimeFormat#readOffsetDateTime(byte[], int, int)} of {@link DateTimeFormat#ANY}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
      * @throws DateTimeLimitException if its fraction has more than nine digits
@@ -99,18 +99,18 @@ public final class DateTimes {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetDateTime parse(byte[] text, int from, int to) {
-        return DateTimeParser.ANY.parse(text, from, to);
+        return DateTimeFormat.ANY.readOffsetDateTime(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a date-time. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return DateTimeParser.ANY.isValid(text, from, to);
+        return DateTimeFormat.ANY.isValid(text, from, to);
     }
 
     /**
-     * The date-time the fields state, as {@link DateTimeValue#of} receives them: the {@link DateTimeValue} of a parser
-     * built without {@link DateTimeParser.Builder#reading}. An offset {@link ZoneOffset} holds is kept, and one beyond
-     * it gives the same instant at UTC.
+     * The date-time the fields state, as {@link DateTimeValue#of} receives them: the {@link DateTimeValue} of
+     * {@link DateTimeFormat#readOffsetDateTime}. An offset {@link ZoneOffset} holds is kept, and one beyond it gives the
+     * same instant at UTC.
      *
      * @throws java.time.DateTimeException if a field is outside its range
      */
@@ -150,15 +150,5 @@ public final class DateTimes {
             int offsetSeconds, boolean unknownOffset, ZReading zReading, byte[] destination, int offset) {
         return DateTimeText.writeDateTime(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset,
                 zReading, destination, offset);
-    }
-
-    /**
-     * Makes a {@link DateTimeParser} that admits only the date-times within the bounds and on the fraction grid given.
-     * Each option is unset until given, and a parser with none set admits every date-time, as
-     * {@link DateTimeParser#ANY} does. Its parser makes the value with {@link #of} and refuses with
-     * {@link DateTimeRefusal#throwing()}, unless {@link DateTimeParser.Builder#reading} gives it other functions.
-     */
-    public static DateTimeParser.Builder<OffsetDateTime> parser() {
-        return new DateTimeParser.Builder<>(DateTimes::of, DateTimeRefusal.throwing());
     }
 }

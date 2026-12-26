@@ -20,7 +20,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 /**
- * Each parser's options judge as {@link RegexDateTimeReads} judges, over its order, and its builder refuses exactly
+ * Each format's options judge as {@link RegexDateTimeReads} judges, over its order, and its builder refuses exactly
  * the incoherent options: both forms of one side, a lower bound above the upper or equal to it where either is
  * exclusive, and a {@code fractionDigits} outside 0 to 9.
  */
@@ -35,7 +35,7 @@ class ConstraintEquivalenceTest {
         List<LocalDate> pool = pool(random, ConstraintEquivalenceTest::randomDate, Dates::parse);
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<LocalDate> bounds = Bounds.random(random, pool);
-            DateParser.Builder<LocalDate> builder = Dates.parser();
+            DateFormat.Builder builder = DateFormat.builder();
             bounds.min.ifPresent(builder::min);
             bounds.exclusiveMin.ifPresent(builder::exclusiveMin);
             bounds.max.ifPresent(builder::max);
@@ -44,11 +44,11 @@ class ConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
-            DateParser<LocalDate> parser = builder.build();
+            DateFormat format = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 LocalDate value = pool.get(random.nextInt(pool.size()));
                 assertEquals(bounds.judge(value, LocalDate::compareTo).map(Enum::name),
-                        parser.violation(value).map(Enum::name), () -> bounds + " " + value);
+                        format.violation(value).map(Enum::name), () -> bounds + " " + value);
             }
         }
     }
@@ -60,7 +60,7 @@ class ConstraintEquivalenceTest {
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<OffsetTime> bounds = Bounds.random(random, pool);
             Optional<Long> fractionDigits = randomFractionDigits(random);
-            TimeParser.Builder<OffsetTime> builder = Times.parser();
+            TimeFormat.Builder builder = TimeFormat.builder();
             bounds.min.ifPresent(builder::min);
             bounds.exclusiveMin.ifPresent(builder::exclusiveMin);
             bounds.max.ifPresent(builder::max);
@@ -70,12 +70,12 @@ class ConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
-            TimeParser<OffsetTime> parser = builder.build();
+            TimeFormat format = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 OffsetTime value = pool.get(random.nextInt(pool.size()));
                 Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
                         value.getNano()).or(() -> bounds.judge(value, RegexDateTimeReads.TIME_ORDER));
-                assertEquals(expected.map(Enum::name), parser.violation(value).map(Enum::name),
+                assertEquals(expected.map(Enum::name), format.violation(value).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
         }
@@ -88,7 +88,7 @@ class ConstraintEquivalenceTest {
         for (int n = 0; n < CONFIGURATIONS; n++) {
             Bounds<OffsetDateTime> bounds = Bounds.random(random, pool);
             Optional<Long> fractionDigits = randomFractionDigits(random);
-            DateTimeParser.Builder<OffsetDateTime> builder = DateTimes.parser();
+            DateTimeFormat.Builder builder = DateTimeFormat.builder();
             bounds.min.ifPresent(builder::min);
             bounds.exclusiveMin.ifPresent(builder::exclusiveMin);
             bounds.max.ifPresent(builder::max);
@@ -98,12 +98,12 @@ class ConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, bounds::toString);
                 continue;
             }
-            DateTimeParser<OffsetDateTime> parser = builder.build();
+            DateTimeFormat format = builder.build();
             for (int v = 0; v < VALUES; v++) {
                 OffsetDateTime value = pool.get(random.nextInt(pool.size()));
                 Optional<RegexDateTimeReads.Broken> expected = RegexDateTimeReads.judgeFraction(fractionDigits,
                         value.getNano()).or(() -> bounds.judge(value, RegexDateTimeReads.DATE_TIME_ORDER));
-                assertEquals(expected.map(Enum::name), parser.violation(value).map(Enum::name),
+                assertEquals(expected.map(Enum::name), format.violation(value).map(Enum::name),
                         () -> bounds + " " + fractionDigits + " " + value);
             }
         }
@@ -111,7 +111,7 @@ class ConstraintEquivalenceTest {
 
     /**
      * A parse counts a text's seconds itself, where {@code violation} takes them from {@code java.time}. The two meet
-     * where a parser whose one instant is {@code java.time}'s admits the text: every day a text names, each at a time
+     * where a format whose one instant is {@code java.time}'s admits the text: every day a text names, each at a time
      * and an offset of its own.
      */
     @Test
@@ -126,7 +126,7 @@ class ConstraintEquivalenceTest {
                     time.getMinute(), time.getSecond(), 0, offsetMinutes * 60, false, ZReading.RFC_9557, text, 0);
             OffsetDateTime instant = OffsetDateTime.of(LocalDateTime.of(date, time).minusMinutes(offsetMinutes),
                     ZoneOffset.UTC);
-            assertTrue(DateTimes.parser().min(instant).max(instant).build().isValid(text, 0, end),
+            assertTrue(DateTimeFormat.builder().min(instant).max(instant).build().isValid(text, 0, end),
                     () -> new String(text, 0, end, StandardCharsets.US_ASCII) + " is not at " + instant);
         }
     }

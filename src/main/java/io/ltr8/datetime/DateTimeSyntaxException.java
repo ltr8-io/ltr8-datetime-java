@@ -14,7 +14,7 @@ package io.ltr8.datetime;
  * continuing after the form is complete, whatever its fields hold; then the length of the fraction, a limit
  * ({@link DateTimeLimitException}); then each field's range from the left, in the order the reasons are declared. A
  * count of seconds is refused for {@link Reason#DIGIT} alone, after its length and before its bounds
- * ({@link EpochSecondsParser}).
+ * ({@link EpochSecondsFormat}).
  *
  * <p>An index counts from the start of the sequence given, so where a range of it was read the index is into the
  * caller's own buffer. Every character of the text before it is ASCII, so its offset into the text is the same

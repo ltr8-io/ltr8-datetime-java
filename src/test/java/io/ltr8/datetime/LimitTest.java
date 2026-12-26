@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Every limit is refused as the limit kind of its family, with its figure and its index, through every entry point:
- * the facade and the parser, whole, over a range and over octets, the throwing refusal and a caller's own.
+ * the facade and the format, whole, over a range and over octets, the throwing refusal and a caller's own.
  */
 class LimitTest {
 
@@ -27,7 +27,114 @@ class LimitTest {
     private record Limited(Enum<?> limit, long bound, int index) {
     }
 
-    private static final String NOT_A_LIMIT = "a refusal of another kind";
+    /** What a caller's refusal answers for a limit: the exception carries what the refusal was handed. */
+    private static final class Answered extends RuntimeException {
+
+        private final Limited limited;
+
+        Answered(Enum<?> limit, long bound, int index) {
+            super(null, null, false, false);
+            this.limited = new Limited(limit, bound, index);
+        }
+    }
+
+    private static RuntimeException notALimit() {
+        return new IllegalStateException("a refusal of another kind");
+    }
+
+    private static final TimeFormat.ReadRefusal TIME_REFUSAL = new TimeFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
+                int index) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
+                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
+                int offsetSeconds, boolean unknownOffset) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
+                int bound, int index) {
+            return new Answered(limit, bound, index);
+        }
+    };
+
+    private static final DateTimeFormat.ReadRefusal DATE_TIME_REFUSAL = new DateTimeFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, DateTimeSyntaxException.Reason reason,
+                int index) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
+                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
+                int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, DateTimeLimitException.Limit limit,
+                int bound, int index) {
+            return new Answered(limit, bound, index);
+        }
+    };
+
+    private static final DurationFormat.ReadRefusal DURATION_REFUSAL = new DurationFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
+                int index) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException length(CharSequence text, int from, int to,
+                DurationConstraintException.Constraint constraint, int bound) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
+                DurationConstraintException.Constraint constraint, long seconds, int nano) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
+            return new Answered(limit, bound, index);
+        }
+    };
+
+    private static final PeriodFormat.ReadRefusal PERIOD_REFUSAL = new PeriodFormat.ReadRefusal() {
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, SpanSyntaxException.Reason reason,
+                int index) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException length(CharSequence text, int from, int to,
+                PeriodConstraintException.Constraint constraint, int bound) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, int months) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, SpanLimitException.Limit limit, long bound,
+                int index) {
+            return new Answered(limit, bound, index);
+        }
+    };
 
     enum Format {
         TIME, DATE_TIME, DURATION, PERIOD;
@@ -52,40 +159,29 @@ class LimitTest {
 
         Object any(CharSequence text, int from, int to) {
             return switch (this) {
-                case TIME -> TimeParser.ANY.parse(text, from, to);
-                case DATE_TIME -> DateTimeParser.ANY.parse(text, from, to);
-                case DURATION -> DurationParser.ANY.parse(text, from, to);
-                case PERIOD -> PeriodParser.ANY.parse(text, from, to);
+                case TIME -> TimeFormat.ANY.readOffsetTime(text, from, to);
+                case DATE_TIME -> DateTimeFormat.ANY.readOffsetDateTime(text, from, to);
+                case DURATION -> DurationFormat.ANY.readDuration(text, from, to);
+                case PERIOD -> PeriodFormat.ANY.readPeriod(text, from, to);
             };
         }
 
-        /** A parser bound to a caller's refusal that answers a limit with what it is handed, and fails any other. */
+        /** A format built with a caller's refusal that answers a limit with what it is handed, and fails any other. */
         Object reading(CharSequence text, int from, int to) {
-            return switch (this) {
-                case TIME -> Times.parser().reading((h, m, s, n, o, u) -> "a time", TimeRefusal.<Object>of(
-                        (t, f, e, reason, index) -> NOT_A_LIMIT,
-                        (t, f, e, p, constraint, h, m, s, n, o, u) -> NOT_A_LIMIT,
-                        (t, f, e, limit, bound, index) -> new Limited(limit, bound, index)))
-                        .build().parse(text, from, to);
-                case DATE_TIME -> DateTimes.parser().reading((y, mo, d, h, m, s, n, o, u) -> "a date-time",
-                        DateTimeRefusal.<Object>of(
-                                (t, f, e, reason, index) -> NOT_A_LIMIT,
-                                (t, f, e, p, constraint, y, mo, d, h, m, s, n, o, u) -> NOT_A_LIMIT,
-                                (t, f, e, limit, bound, index) -> new Limited(limit, bound, index)))
-                        .build().parse(text, from, to);
-                case DURATION -> Durations.parser().reading((seconds, nano) -> "a duration", DurationRefusal.<Object>of(
-                        (t, f, e, reason, index) -> NOT_A_LIMIT,
-                        (t, f, e, constraint, bound) -> NOT_A_LIMIT,
-                        (t, f, e, p, constraint, seconds, nano) -> NOT_A_LIMIT,
-                        (t, f, e, limit, bound, index) -> new Limited(limit, bound, index)))
-                        .build().parse(text, from, to);
-                case PERIOD -> Periods.parser().reading(months -> "a period", PeriodRefusal.<Object>of(
-                        (t, f, e, reason, index) -> NOT_A_LIMIT,
-                        (t, f, e, constraint, bound) -> NOT_A_LIMIT,
-                        (t, f, e, p, constraint, months) -> NOT_A_LIMIT,
-                        (t, f, e, limit, bound, index) -> new Limited(limit, bound, index)))
-                        .build().parse(text, from, to);
-            };
+            try {
+                return switch (this) {
+                    case TIME -> TimeFormat.builder().readRefusal(TIME_REFUSAL).build().readValue(text, from, to,
+                            (h, m, s, n, o, u) -> "a time");
+                    case DATE_TIME -> DateTimeFormat.builder().readRefusal(DATE_TIME_REFUSAL).build().readValue(text,
+                            from, to, (y, mo, d, h, m, s, n, o, u) -> "a date-time");
+                    case DURATION -> DurationFormat.builder().readRefusal(DURATION_REFUSAL).build().readValue(text,
+                            from, to, (seconds, nano) -> "a duration");
+                    case PERIOD -> PeriodFormat.builder().readRefusal(PERIOD_REFUSAL).build().readValue(text, from,
+                            to, months -> "a period");
+                };
+            } catch (Answered answered) {
+                return answered.limited;
+            }
         }
 
         boolean tryParses(CharSequence text) {
@@ -160,8 +256,8 @@ class LimitTest {
         assertEquals(expected, thrown(() -> format.facade(text, 0, text.length())), "the facade");
         assertEquals(shifted, thrown(() -> format.facade(buffer, 2, to)), "the facade over a range");
         assertEquals(shifted, thrown(() -> format.facade(octets, 2, to)), "the facade over octets");
-        assertEquals(expected, thrown(() -> format.any(text, 0, text.length())), "the parser");
-        assertEquals(shifted, thrown(() -> format.any(buffer, 2, to)), "the parser over a range");
+        assertEquals(expected, thrown(() -> format.any(text, 0, text.length())), "the format");
+        assertEquals(shifted, thrown(() -> format.any(buffer, 2, to)), "the format over a range");
         assertEquals(expected, format.reading(text, 0, text.length()), "a caller's refusal");
         assertEquals(shifted, format.reading(buffer, 2, to), "a caller's refusal over a range");
         assertFalse(format.tryParses(text));
@@ -184,7 +280,7 @@ class LimitTest {
                 () -> Times.parse("12:00:00.0000000000Z"))));
         assertEquals("syntax", kind(assertThrows(DateTimeParserException.class, () -> Dates.parse("2026-13-01"))));
         assertEquals("constraint", kind(assertThrows(DateTimeParserException.class,
-                () -> Times.parser().fractionDigits(0).build().parse("12:00:00.5Z"))));
+                () -> TimeFormat.builder().fractionDigits(0).build().readOffsetTime("12:00:00.5Z"))));
         assertEquals("constraint", kind(assertThrows(DateTimeParserException.class,
                 () -> EpochSeconds.parse("253402300800"))));
         assertEquals("syntax", kind(assertThrows(DateTimeParserException.class, () -> EpochSeconds.parse("007"))));

@@ -22,8 +22,8 @@ import java.util.Optional;
  * that limit, which no option moves ({@link SpanLimitException.Limit#MONTHS_RANGE}).
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
- * {@link PeriodConstraintException}: the bound is this library's, and {@link #parser()} makes a parser of another, 512
- * at most. A period is written whatever its length.
+ * {@link PeriodConstraintException}: the bound is this library's, and {@link PeriodFormat#builder()} makes a format of
+ * another, 512 at most. A period is written whatever its length.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
@@ -49,7 +49,7 @@ public final class Periods {
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(CharSequence text) {
-        return PeriodParser.ANY.parse(text);
+        return PeriodFormat.ANY.readPeriod(text);
     }
 
     /**
@@ -63,13 +63,13 @@ public final class Periods {
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(CharSequence text, int from, int to) {
-        return PeriodParser.ANY.parse(text, from, to);
+        return PeriodFormat.ANY.readPeriod(text, from, to);
     }
 
 
     /** The period {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Period> tryParse(CharSequence text) {
-        return PeriodParser.ANY.tryParse(text);
+        return PeriodFormat.ANY.tryReadPeriod(text);
     }
 
     /**
@@ -79,12 +79,12 @@ public final class Periods {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<Period> tryParse(CharSequence text, int from, int to) {
-        return PeriodParser.ANY.tryParse(text, from, to);
+        return PeriodFormat.ANY.tryReadPeriod(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a period. */
     public static boolean isValid(CharSequence text) {
-        return PeriodParser.ANY.isValid(text);
+        return PeriodFormat.ANY.isValid(text);
     }
 
     /**
@@ -93,12 +93,12 @@ public final class Periods {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return PeriodParser.ANY.isValid(text, from, to);
+        return PeriodFormat.ANY.isValid(text, from, to);
     }
 
     /**
      * Reads a period from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link PeriodParser#parse(byte[], int, int)} of {@link PeriodParser#ANY}.
+     * {@link PeriodFormat#readPeriod(byte[], int, int)} of {@link PeriodFormat#ANY}.
      *
      * @throws SpanSyntaxException if the text is not of the form
      * @throws SpanLimitException if the text names more months than an {@code int} holds
@@ -107,17 +107,17 @@ public final class Periods {
      * @throws NullPointerException if {@code text} is null
      */
     public static Period parse(byte[] text, int from, int to) {
-        return PeriodParser.ANY.parse(text, from, to);
+        return PeriodFormat.ANY.readPeriod(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a period. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return PeriodParser.ANY.isValid(text, from, to);
+        return PeriodFormat.ANY.isValid(text, from, to);
     }
 
     /**
-     * The period of {@code months} in years and months, each of the sign of the whole: the {@link PeriodValue} of a
-     * parser built without {@link PeriodParser.Builder#reading}. {@link Period#ofMonths} is another, which keeps the
+     * The period of {@code months} in years and months, each of the sign of the whole: the {@link PeriodValue} of
+     * {@link PeriodFormat#readPeriod}. {@link Period#ofMonths} is another, which keeps the
      * months as months, so {@code Period.ofMonths(18)} is {@code P18M} where this is {@code P1Y6M}, and the two are not
      * equal.
      */
@@ -148,16 +148,5 @@ public final class Periods {
      */
     public static int writeText(int months, byte[] destination, int offset) {
         return SpanText.writePeriod(months, destination, offset);
-    }
-
-    /**
-     * Makes a {@link PeriodParser} that admits only the texts of the lengths given, and the periods within the bounds
-     * and on the step given. Each option is unset until given but for {@code maxLength}, which is 64, and a parser with
-     * none set admits every period of such a text, as {@link PeriodParser#ANY} does. Its parser makes the value with
-     * {@link #of} and refuses with {@link PeriodRefusal#throwing()}, unless {@link PeriodParser.Builder#reading} gives
-     * it other functions.
-     */
-    public static PeriodParser.Builder<Period> parser() {
-        return new PeriodParser.Builder<>(Periods::of, PeriodRefusal.throwing());
     }
 }

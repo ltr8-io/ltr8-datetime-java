@@ -1,23 +1,25 @@
 package io.ltr8.datetime;
 
 /**
- * Makes the value of a count of seconds from the epoch a parse admits: given to a parser's builder in place of
- * {@link java.time.Instant#ofEpochSecond(long)}, the function a parser has unless it is built with another, so that
- * the caller decides what is built. {@link EpochSeconds#dateTime(long)} is another.
+ * Makes the value of a count of seconds from the epoch a read admits, from the count: given to a format's
+ * {@code readValue}, read by read, so that the caller decides what is built.
+ * {@link java.time.Instant#ofEpochSecond(long)} is the one {@link EpochSecondsFormat#readInstant} makes its value with,
+ * and {@link EpochSeconds#dateTime(long)} is another.
  *
- * <p>A parse calls it once for a text it admits, after the text is read and the parser's options are judged, and
- * never for a text it refuses. A function that captures nothing and builds nothing makes a parse that allocates
- * nothing.
+ * <p>A read calls it once for a text it admits, after the text is read and the format's options are judged, and never
+ * for a text it refuses, nor from {@code isValid}. A function that captures nothing and builds nothing makes a read
+ * that allocates nothing. {@link EpochSecondsFormat}'s write of the parts it receives appends a text that a read hands
+ * back to it.
  *
- * @param <T> the value the parse returns
+ * @param <T> the value the read returns
  */
 @FunctionalInterface
 public interface EpochSecondsValue<T> {
 
     /**
      * The value of the count of {@code seconds} from 1970-01-01T00:00:00Z, leap seconds not counted, within the
-     * parser's bounds. What it returns, null included, is the parse's result, and {@code tryParse} answers a null
-     * empty.
+     * format's bounds. What it returns, null included, is the read's result, and a {@code tryReadValue} answers a
+     * null empty.
      */
     T of(long seconds);
 }

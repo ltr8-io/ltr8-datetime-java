@@ -29,13 +29,13 @@ class PublicSurfaceTest {
 
     private static final Set<String> STATIC_ENTRY = Set.of("parse(CharSequence)", "parse(CharSequence,int,int)",
             "tryParse(CharSequence)", "tryParse(CharSequence,int,int)", "isValid(CharSequence)",
-            "isValid(CharSequence,int,int)", "parse(byte[],int,int)", "isValid(byte[],int,int)", "parser()");
+            "isValid(CharSequence,int,int)", "parse(byte[],int,int)", "isValid(byte[],int,int)");
     private static final String TIME_FIELDS = "int,int,int,int,int,boolean";
     private static final String DATE_TIME_FIELDS = "int,int,int," + TIME_FIELDS;
     private static final List<Class<?>> FORMATTED = List.of(Dates.class, Times.class, DateTimes.class,
             Durations.class, Periods.class);
 
-    /** The name each format's types share: {@code Date} of {@code DateValue}, {@code DateRefusal} and the rest. */
+    /** The name each format's types share: {@code Date} of {@code DateValue}, {@code DateFormat} and the rest. */
     private static String format(Class<?> type) {
         return type.getSimpleName().substring(0, type.getSimpleName().length() - 1);
     }
@@ -62,34 +62,24 @@ class PublicSurfaceTest {
                 }
             }
         }
-        assertEquals(new TreeSet<>(Set.of("Dates", "Times", "DateTimes", "DateParser", "DateParser$Builder",
-                "TimeParser", "TimeParser$Builder", "DateTimeParser", "DateTimeParser$Builder",
-                "DateTimeSyntaxException", "DateTimeSyntaxException$Reason", "DateConstraintException",
-                "DateConstraintException$Constraint", "TimeConstraintException", "TimeConstraintException$Constraint",
-                "DateTimeConstraintException", "DateTimeConstraintException$Constraint", "DateTimeTextException",
-                "DateTimeTextException$Reason", "Durations", "Periods", "DurationParser", "DurationParser$Builder",
-                "PeriodParser", "PeriodParser$Builder", "SpanSyntaxException", "SpanSyntaxException$Reason",
+        assertEquals(new TreeSet<>(Set.of("Dates", "Times", "DateTimes", "DateTimeSyntaxException",
+                "DateTimeSyntaxException$Reason", "DateConstraintException", "DateConstraintException$Constraint",
+                "TimeConstraintException", "TimeConstraintException$Constraint", "DateTimeConstraintException",
+                "DateTimeConstraintException$Constraint", "DateTimeTextException", "DateTimeTextException$Reason",
+                "Durations", "Periods", "SpanSyntaxException", "SpanSyntaxException$Reason",
                 "DurationConstraintException", "DurationConstraintException$Constraint", "PeriodConstraintException",
                 "PeriodConstraintException$Constraint", "SpanTextException", "SpanTextException$Reason", "DateValue",
-                "DateRefusal", "TimeValue", "TimeRefusal", "DateTimeValue", "DateTimeRefusal", "DurationValue",
-                "DurationRefusal", "PeriodValue", "PeriodRefusal", "DateRefusal$SyntaxFunction",
-                "DateRefusal$ConstraintFunction", "TimeRefusal$SyntaxFunction", "TimeRefusal$ConstraintFunction",
-                "DateTimeRefusal$SyntaxFunction", "DateTimeRefusal$ConstraintFunction", "DurationRefusal$SyntaxFunction",
-                "DurationRefusal$LengthFunction", "DurationRefusal$ConstraintFunction", "PeriodRefusal$SyntaxFunction",
-                "PeriodRefusal$LengthFunction", "PeriodRefusal$ConstraintFunction", "DateTimeParserException",
+                "TimeValue", "DateTimeValue", "DurationValue", "PeriodValue", "DateTimeParserException",
                 "DateTimeLimitException", "DateTimeLimitException$Limit", "SpanParserException", "SpanLimitException",
-                "SpanLimitException$Limit", "TimeRefusal$LimitFunction", "DateTimeRefusal$LimitFunction",
-                "DurationRefusal$LimitFunction", "PeriodRefusal$LimitFunction", "ZReading", "ZeroOffset", "EpochSeconds",
-                "EpochSecondsParser", "EpochSecondsParser$Builder", "EpochSecondsConstraintException",
-                "EpochSecondsConstraintException$Constraint", "EpochSecondsValue", "EpochSecondsRefusal",
-                "EpochSecondsRefusal$SyntaxFunction", "EpochSecondsRefusal$LengthFunction",
-                "EpochSecondsRefusal$ConstraintFunction", "DateFormat", "DateFormat$Builder", "DateFormat$ReadRefusal",
-                "DateFormat$WriteRefusal", "TimeFormat", "TimeFormat$Builder", "TimeFormat$ReadRefusal",
-                "TimeFormat$WriteRefusal", "DateTimeFormat", "DateTimeFormat$Builder", "DateTimeFormat$ReadRefusal",
-                "DateTimeFormat$WriteRefusal", "DurationFormat", "DurationFormat$Builder", "DurationFormat$ReadRefusal",
-                "DurationFormat$WriteRefusal", "PeriodFormat", "PeriodFormat$Builder", "PeriodFormat$ReadRefusal",
-                "PeriodFormat$WriteRefusal", "EpochSecondsFormat", "EpochSecondsFormat$Builder",
-                "EpochSecondsFormat$ReadRefusal", "EpochSecondsFormat$WriteRefusal")), exported);
+                "SpanLimitException$Limit", "ZReading", "ZeroOffset", "EpochSeconds", "EpochSecondsConstraintException",
+                "EpochSecondsConstraintException$Constraint", "EpochSecondsValue", "DateFormat", "DateFormat$Builder",
+                "DateFormat$ReadRefusal", "DateFormat$WriteRefusal", "TimeFormat", "TimeFormat$Builder",
+                "TimeFormat$ReadRefusal", "TimeFormat$WriteRefusal", "DateTimeFormat", "DateTimeFormat$Builder",
+                "DateTimeFormat$ReadRefusal", "DateTimeFormat$WriteRefusal", "DurationFormat", "DurationFormat$Builder",
+                "DurationFormat$ReadRefusal", "DurationFormat$WriteRefusal", "PeriodFormat", "PeriodFormat$Builder",
+                "PeriodFormat$ReadRefusal", "PeriodFormat$WriteRefusal", "EpochSecondsFormat",
+                "EpochSecondsFormat$Builder", "EpochSecondsFormat$ReadRefusal", "EpochSecondsFormat$WriteRefusal")),
+                exported);
     }
 
     @Test
@@ -123,7 +113,7 @@ class PublicSurfaceTest {
                     "tryParse" + answer + "(CharSequence,int,int)"));
         }
         reads.addAll(Set.of("isValid(CharSequence)", "isValid(CharSequence,int,int)", "isValid(byte[],int,int)"));
-        assertEquals(union(reads, "parser()", "text(long)", "text(Instant)", "writeText(long,byte[],int)",
+        assertEquals(union(reads, "text(long)", "text(Instant)", "writeText(long,byte[],int)",
                 "dateTime(long)"), publicMembers(EpochSeconds.class));
         for (Method method : EpochSeconds.class.getDeclaredMethods()) {
             assertTrue(Modifier.isStatic(method.getModifiers()), method::toString);
@@ -131,175 +121,55 @@ class PublicSurfaceTest {
         for (Constructor<?> constructor : EpochSeconds.class.getDeclaredConstructors()) {
             assertTrue(Modifier.isPrivate(constructor.getModifiers()), constructor::toString);
         }
-        assertEquals(union(reads, "field ANY", "violation(long)", "allowLeadingZeros()", "minLength()", "maxLength()",
-                "maxDigits()", "min()", "exclusiveMin()", "max()", "exclusiveMax()"),
-                publicMembers(EpochSecondsParser.class));
-        assertEquals(Set.of("allowLeadingZeros(boolean)", "minLength(int)", "maxLength(int)", "maxDigits(int)", "min(long)",
-                "exclusiveMin(long)", "max(long)", "exclusiveMax(long)",
-                "reading(EpochSecondsValue,EpochSecondsRefusal)", "build()"),
-                publicMembers(EpochSecondsParser.Builder.class));
         assertEquals(long.class, accessor(EpochSeconds.class, "parseLong", CharSequence.class).getReturnType());
         assertEquals(OptionalLong.class, accessor(EpochSeconds.class, "tryParseLong", CharSequence.class)
                 .getReturnType());
         assertEquals(String.class, accessor(EpochSeconds.class, "parseText", CharSequence.class).getReturnType());
         assertEquals(Instant.class, accessor(EpochSeconds.class, "parse", CharSequence.class).getReturnType());
-        for (String bound : List.of("min", "exclusiveMin", "max", "exclusiveMax")) {
-            assertEquals(OptionalLong.class, accessor(EpochSecondsParser.class, bound).getReturnType(), bound);
-        }
-        assertEquals(OptionalInt.class, accessor(EpochSecondsParser.class, "maxDigits").getReturnType());
-
         assertEquals(Set.of("of(long)"), publicMembers(EpochSecondsValue.class));
-        String syntax = "syntax(CharSequence,int,int,Reason,int)";
-        String length = "length(CharSequence,int,int,Constraint,int)";
-        String constraint = "constraint(CharSequence,int,int,EpochSecondsParser,Constraint,long)";
-        assertEquals(Set.of(syntax, length, constraint, "throwing()", "detail(CharSequence,int,int,Reason,int)",
-                "of(SyntaxFunction,LengthFunction,ConstraintFunction)"), publicMembers(EpochSecondsRefusal.class));
-        for (Class<?> function : EpochSecondsRefusal.class.getDeclaredClasses()) {
-            assertTrue(function.isInterface() && function.isAnnotationPresent(FunctionalInterface.class));
-            assertEquals(Set.of(switch (function.getSimpleName()) {
-                case "SyntaxFunction" -> syntax;
-                case "LengthFunction" -> length;
-                default -> constraint;
-            }), publicMembers(function), function::getName);
-        }
-        assertEquals(3, EpochSecondsRefusal.class.getDeclaredClasses().length);
         assertTrue(EpochSecondsValue.class.isInterface()
                 && EpochSecondsValue.class.isAnnotationPresent(FunctionalInterface.class));
-        assertTrue(EpochSecondsRefusal.class.isInterface()
-                && !EpochSecondsRefusal.class.isAnnotationPresent(FunctionalInterface.class));
-        for (Method method : EpochSecondsRefusal.class.getDeclaredMethods()) {
-            assertFalse(method.isDefault(), method::toString);
-        }
-        // The syntax refusal is the date-time family's, so the reason's type is that of every other.
-        assertEquals(DateTimeSyntaxException.Reason.class, EpochSecondsRefusal.SyntaxFunction.class
-                .getMethods()[0].getParameterTypes()[3]);
         for (Method method : EpochSeconds.class.getDeclaredMethods()) {
-            assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(type -> type == EpochSecondsValue.class
-                    || type == EpochSecondsRefusal.class), method::toString);
-        }
-        for (Method method : EpochSecondsParser.class.getDeclaredMethods()) {
-            if (Modifier.isPublic(method.getModifiers())) {
-                assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(type -> type == EpochSecondsValue.class
-                        || type == EpochSecondsRefusal.class), method::toString);
-            }
-        }
-    }
-
-    @Test
-    void theParsersHaveExactlyTheSettledMembers() {
-        Set<String> common = Set.of("field ANY", "parse(CharSequence)", "parse(CharSequence,int,int)",
-                "tryParse(CharSequence)", "tryParse(CharSequence,int,int)", "isValid(CharSequence)",
-                "isValid(CharSequence,int,int)", "parse(byte[],int,int)", "isValid(byte[],int,int)", "min()",
-                "exclusiveMin()", "max()", "exclusiveMax()");
-        assertEquals(union(common, "violation(LocalDate)"), publicMembers(DateParser.class));
-        assertEquals(union(common, "violation(OffsetTime)", "fractionDigits()", "zReading()"),
-                publicMembers(TimeParser.class));
-        assertEquals(union(common, "violation(OffsetDateTime)", "fractionDigits()", "zReading()"),
-                publicMembers(DateTimeParser.class));
-        assertEquals(union(common, "violation(Duration)", "fractionDigits()", "multipleOf()",
-                "minLength()", "maxLength()"),
-                publicMembers(DurationParser.class));
-        assertEquals(union(common, "violation(Period)", "multipleOf()", "minLength()",
-                "maxLength()"),
-                publicMembers(PeriodParser.class));
-        assertEquals(Set.of("min(LocalDate)", "exclusiveMin(LocalDate)", "max(LocalDate)", "exclusiveMax(LocalDate)",
-                "reading(DateValue,DateRefusal)", "build()"), publicMembers(DateParser.Builder.class));
-        assertEquals(Set.of("min(OffsetTime)", "exclusiveMin(OffsetTime)", "max(OffsetTime)",
-                "exclusiveMax(OffsetTime)", "fractionDigits(int)", "zReading(ZReading)", "reading(TimeValue,TimeRefusal)",
-                "build()"),
-                publicMembers(TimeParser.Builder.class));
-        assertEquals(Set.of("min(OffsetDateTime)", "exclusiveMin(OffsetDateTime)", "max(OffsetDateTime)",
-                "exclusiveMax(OffsetDateTime)", "fractionDigits(int)", "zReading(ZReading)",
-                "reading(DateTimeValue,DateTimeRefusal)",
-                "build()"), publicMembers(DateTimeParser.Builder.class));
-        assertEquals(Set.of("min(Duration)", "exclusiveMin(Duration)", "max(Duration)", "exclusiveMax(Duration)",
-                "fractionDigits(int)", "multipleOf(Duration)", "minLength(int)", "maxLength(int)",
-                "reading(DurationValue,DurationRefusal)", "build()"), publicMembers(DurationParser.Builder.class));
-        assertEquals(Set.of("min(Period)", "exclusiveMin(Period)", "max(Period)", "exclusiveMax(Period)",
-                "multipleOf(Period)", "minLength(int)", "maxLength(int)", "reading(PeriodValue,PeriodRefusal)",
-                "build()"), publicMembers(PeriodParser.Builder.class));
-    }
-
-    @Test
-    void theCallersFunctionsHaveExactlyTheSettledMembers() throws Exception {
-        for (Class<?> type : FORMATTED) {
-            String format = format(type);
-            String parser = format + "Parser";
-            Class<?> value = Class.forName(Dates.class.getPackageName() + "." + format + "Value");
-            Class<?> refusal = Class.forName(Dates.class.getPackageName() + "." + format + "Refusal");
-            assertEquals(Set.of("of(" + fields(type) + ")"), publicMembers(value), format);
-            String syntax = "syntax(CharSequence,int,int,Reason,int)";
-            String constraint = "constraint(CharSequence,int,int," + parser + ",Constraint," + fields(type) + ")";
-            String length = "length(CharSequence,int,int,Constraint,int)";
-            boolean span = type == Durations.class || type == Periods.class;
-            // A date meets no limit; a time's and a date-time's figure is an int, a span's a long.
-            boolean limited = type != Dates.class;
-            String limit = "limit(CharSequence,int,int,Limit," + (span ? "long" : "int") + ",int)";
-            Set<String> answers = union(Set.of(syntax, constraint, "throwing()",
-                    "detail(CharSequence,int,int,Reason,int)", span
-                            ? "of(SyntaxFunction,LengthFunction,ConstraintFunction,LimitFunction)"
-                            : limited ? "of(SyntaxFunction,ConstraintFunction,LimitFunction)"
-                            : "of(SyntaxFunction,ConstraintFunction)"));
-            if (span) {
-                answers.add(length);
-            }
-            if (limited) {
-                answers.add(limit);
-            }
-            assertEquals(answers, publicMembers(refusal), format);
-            for (Class<?> function : refusal.getDeclaredClasses()) {
-                assertTrue(function.isInterface() && function.isAnnotationPresent(FunctionalInterface.class), format);
-                assertEquals(Set.of(switch (function.getSimpleName()) {
-                    case "SyntaxFunction" -> syntax;
-                    case "LengthFunction" -> length;
-                    case "LimitFunction" -> limit;
-                    default -> constraint;
-                }), publicMembers(function), function::getName);
-            }
-            assertEquals(2 + (span ? 1 : 0) + (limited ? 1 : 0), refusal.getDeclaredClasses().length, format);
-            assertTrue(value.isInterface() && value.isAnnotationPresent(FunctionalInterface.class), format);
-            assertTrue(refusal.isInterface() && !refusal.isAnnotationPresent(FunctionalInterface.class), format);
-            for (Method method : refusal.getDeclaredMethods()) {
-                assertFalse(method.isDefault(), method::toString);
-            }
+            assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(type -> type == EpochSecondsValue.class),
+                    method::toString);
         }
     }
 
     /**
-     * A caller's two functions are bound by a builder's {@code reading} alone: no read takes them, and no reader binds
-     * them.
+     * A caller's value function is a functional interface of one method, given to a format's {@code readValue}; no
+     * facade takes one, and there is no parser, refusal interface of the old kind or reader.
      */
     @Test
-    void noReadTakesAFunctionAndNoReaderBindsThem() throws Exception {
+    void theValueFunctionsHaveExactlyTheSettledMembersAndNoParserIsLeft() throws Exception {
         for (Class<?> type : FORMATTED) {
             String format = format(type);
-            Class<?> parser = Class.forName(Dates.class.getPackageName() + "." + format + "Parser");
-            Set<Class<?>> functions = Set.of(
-                    Class.forName(Dates.class.getPackageName() + "." + format + "Value"),
-                    Class.forName(Dates.class.getPackageName() + "." + format + "Refusal"));
-            for (Class<?> reads : List.of(type, parser)) {
-                for (Method method : reads.getDeclaredMethods()) {
-                    if (Modifier.isPublic(method.getModifiers())) {
-                        assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(functions::contains),
-                                method::toString);
-                    }
+            Class<?> value = Class.forName(Dates.class.getPackageName() + "." + format + "Value");
+            assertEquals(Set.of("of(" + fields(type) + ")"), publicMembers(value), format);
+            assertTrue(value.isInterface() && value.isAnnotationPresent(FunctionalInterface.class), format);
+            for (Method method : type.getDeclaredMethods()) {
+                if (Modifier.isPublic(method.getModifiers())) {
+                    assertTrue(Arrays.stream(method.getParameterTypes()).noneMatch(value::equals), method::toString);
                 }
             }
-            assertThrows(ClassNotFoundException.class,
-                    () -> Class.forName(Dates.class.getPackageName() + "." + format + "Reader"));
+        }
+        for (String format : List.of("Date", "Time", "DateTime", "Duration", "Period", "EpochSeconds")) {
+            for (String gone : List.of("Parser", "Refusal", "Reader")) {
+                assertThrows(ClassNotFoundException.class,
+                        () -> Class.forName(Dates.class.getPackageName() + "." + format + gone), format + gone);
+            }
         }
     }
 
     @Test
-    void nothingButTheStaticEntriesMakesAParserOrAnException() {
-        for (Class<?> type : List.of(DateParser.class, DateParser.Builder.class, TimeParser.class,
-                TimeParser.Builder.class, DateTimeParser.class, DateTimeParser.Builder.class,
+    void nothingButTheStaticEntriesMakesAFormatOrAnException() {
+        for (Class<?> type : List.of(DateFormat.class, DateFormat.Builder.class, TimeFormat.class,
+                TimeFormat.Builder.class, DateTimeFormat.class, DateTimeFormat.Builder.class,
                 DateTimeSyntaxException.class, DateConstraintException.class, TimeConstraintException.class,
-                DateTimeConstraintException.class, DateTimeTextException.class, DurationParser.class,
-                DurationParser.Builder.class, PeriodParser.class, PeriodParser.Builder.class, SpanSyntaxException.class,
+                DateTimeConstraintException.class, DateTimeTextException.class, DurationFormat.class,
+                DurationFormat.Builder.class, PeriodFormat.class, PeriodFormat.Builder.class, SpanSyntaxException.class,
                 DurationConstraintException.class, PeriodConstraintException.class, SpanTextException.class,
                 DateTimeParserException.class, DateTimeLimitException.class, SpanParserException.class,
-                SpanLimitException.class, EpochSeconds.class, EpochSecondsParser.class, EpochSecondsParser.Builder.class,
+                SpanLimitException.class, EpochSeconds.class, EpochSecondsFormat.class, EpochSecondsFormat.Builder.class,
                 EpochSecondsConstraintException.class)) {
             for (Constructor<?> constructor : type.getDeclaredConstructors()) {
                 assertFalse(Modifier.isPublic(constructor.getModifiers())
@@ -409,14 +279,14 @@ class PublicSurfaceTest {
 
     @Test
     void thePublicClassesAreFinal() {
-        for (Class<?> type : List.of(Dates.class, Times.class, DateTimes.class, DateParser.class,
-                DateParser.Builder.class, TimeParser.class, TimeParser.Builder.class, DateTimeParser.class,
-                DateTimeParser.Builder.class, DateTimeSyntaxException.class, DateConstraintException.class,
+        for (Class<?> type : List.of(Dates.class, Times.class, DateTimes.class, DateFormat.class,
+                DateFormat.Builder.class, TimeFormat.class, TimeFormat.Builder.class, DateTimeFormat.class,
+                DateTimeFormat.Builder.class, DateTimeSyntaxException.class, DateConstraintException.class,
                 TimeConstraintException.class, DateTimeConstraintException.class, DateTimeTextException.class,
-                Durations.class, Periods.class, DurationParser.class, DurationParser.Builder.class, PeriodParser.class,
-                PeriodParser.Builder.class, SpanSyntaxException.class, DurationConstraintException.class,
+                Durations.class, Periods.class, DurationFormat.class, DurationFormat.Builder.class, PeriodFormat.class,
+                PeriodFormat.Builder.class, SpanSyntaxException.class, DurationConstraintException.class,
                 PeriodConstraintException.class, SpanTextException.class, DateTimeLimitException.class,
-                SpanLimitException.class, EpochSeconds.class, EpochSecondsParser.class, EpochSecondsParser.Builder.class,
+                SpanLimitException.class, EpochSeconds.class, EpochSecondsFormat.class, EpochSecondsFormat.Builder.class,
                 EpochSecondsConstraintException.class)) {
             assertTrue(Modifier.isFinal(type.getModifiers()), type::toString);
         }

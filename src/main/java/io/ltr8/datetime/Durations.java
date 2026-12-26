@@ -31,8 +31,8 @@ import java.util.Optional;
  * rounded. No option moves either limit.
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by a
- * {@link DurationConstraintException}: the bound is this library's, and {@link #parser()} makes a parser of another,
- * 512 at most. A duration is written whatever its length.
+ * {@link DurationConstraintException}: the bound is this library's, and {@link DurationFormat#builder()} makes a format
+ * of another, 512 at most. A duration is written whatever its length.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it. Text is any
  * {@link CharSequence}, read in place by index: a parse copies none of it, a {@code String} included, unless it
@@ -61,7 +61,7 @@ public final class Durations {
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(CharSequence text) {
-        return DurationParser.ANY.parse(text);
+        return DurationFormat.ANY.readDuration(text);
     }
 
     /**
@@ -76,13 +76,13 @@ public final class Durations {
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(CharSequence text, int from, int to) {
-        return DurationParser.ANY.parse(text, from, to);
+        return DurationFormat.ANY.readDuration(text, from, to);
     }
 
 
     /** The duration {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<Duration> tryParse(CharSequence text) {
-        return DurationParser.ANY.tryParse(text);
+        return DurationFormat.ANY.tryReadDuration(text);
     }
 
     /**
@@ -92,12 +92,12 @@ public final class Durations {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<Duration> tryParse(CharSequence text, int from, int to) {
-        return DurationParser.ANY.tryParse(text, from, to);
+        return DurationFormat.ANY.tryReadDuration(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a duration. */
     public static boolean isValid(CharSequence text) {
-        return DurationParser.ANY.isValid(text);
+        return DurationFormat.ANY.isValid(text);
     }
 
     /**
@@ -106,12 +106,12 @@ public final class Durations {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return DurationParser.ANY.isValid(text, from, to);
+        return DurationFormat.ANY.isValid(text, from, to);
     }
 
     /**
      * Reads a duration from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link DurationParser#parse(byte[], int, int)} of {@link DurationParser#ANY}.
+     * {@link DurationFormat#readDuration(byte[], int, int)} of {@link DurationFormat#ANY}.
      *
      * @throws SpanSyntaxException if the text is not of the form
      * @throws SpanLimitException if the text names a duration past the magnitude, or a fraction finer than a
@@ -121,12 +121,12 @@ public final class Durations {
      * @throws NullPointerException if {@code text} is null
      */
     public static Duration parse(byte[] text, int from, int to) {
-        return DurationParser.ANY.parse(text, from, to);
+        return DurationFormat.ANY.readDuration(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a duration. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return DurationParser.ANY.isValid(text, from, to);
+        return DurationFormat.ANY.isValid(text, from, to);
     }
 
     /**
@@ -155,16 +155,5 @@ public final class Durations {
      */
     public static int writeText(long seconds, int nano, byte[] destination, int offset) {
         return SpanText.writeDuration(seconds, nano, destination, offset);
-    }
-
-    /**
-     * Makes a {@link DurationParser} that admits only the texts of the lengths given, and the durations within the
-     * bounds, on the fraction grid and on the step given. Each option is unset until given but for {@code maxLength},
-     * which is 64, and a parser with none set admits every duration of such a text, as {@link DurationParser#ANY} does.
-     * Its parser makes the value with {@code Duration::ofSeconds} and refuses with {@link DurationRefusal#throwing()},
-     * unless {@link DurationParser.Builder#reading} gives it other functions.
-     */
-    public static DurationParser.Builder<Duration> parser() {
-        return new DurationParser.Builder<>(Duration::ofSeconds, DurationRefusal.throwing());
     }
 }

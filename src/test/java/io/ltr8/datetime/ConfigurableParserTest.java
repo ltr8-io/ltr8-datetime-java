@@ -30,30 +30,31 @@ class ConfigurableParserTest {
     @Test
     void theReadyMadeParsersSetNoOptionAndAdmitEveryValue() {
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
-                List.of(DateParser.ANY.min(), DateParser.ANY.exclusiveMin(), DateParser.ANY.max(),
-                        DateParser.ANY.exclusiveMax()));
+                List.of(DateFormat.ANY.min(), DateFormat.ANY.exclusiveMin(), DateFormat.ANY.max(),
+                        DateFormat.ANY.exclusiveMax()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty()), List.of(TimeParser.ANY.min(), TimeParser.ANY.exclusiveMin(),
-                TimeParser.ANY.max(), TimeParser.ANY.exclusiveMax(), TimeParser.ANY.fractionDigits()));
+                OptionalInt.empty()), List.of(TimeFormat.ANY.min(), TimeFormat.ANY.exclusiveMin(),
+                TimeFormat.ANY.max(), TimeFormat.ANY.exclusiveMax(), TimeFormat.ANY.fractionDigits()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty()), List.of(DateTimeParser.ANY.min(), DateTimeParser.ANY.exclusiveMin(),
-                DateTimeParser.ANY.max(), DateTimeParser.ANY.exclusiveMax(), DateTimeParser.ANY.fractionDigits()));
-        assertEquals(date("0000-01-01"), DateParser.ANY.parse("0000-01-01"));
-        assertEquals(time("23:59:59.999999999-18:00"), TimeParser.ANY.parse("23:59:59.999999999-18:00"));
-        assertEquals(dateTime("9999-12-31T23:59:59+18:00"), DateTimeParser.ANY.parse("9999-12-31T23:59:59+18:00"));
+                OptionalInt.empty()), List.of(DateTimeFormat.ANY.min(), DateTimeFormat.ANY.exclusiveMin(),
+                DateTimeFormat.ANY.max(), DateTimeFormat.ANY.exclusiveMax(), DateTimeFormat.ANY.fractionDigits()));
+        assertEquals(date("0000-01-01"), DateFormat.ANY.readLocalDate("0000-01-01"));
+        assertEquals(time("23:59:59.999999999-18:00"), TimeFormat.ANY.readOffsetTime("23:59:59.999999999-18:00"));
+        assertEquals(dateTime("9999-12-31T23:59:59+18:00"),
+                DateTimeFormat.ANY.readOffsetDateTime("9999-12-31T23:59:59+18:00"));
     }
 
     @Test
     void theAccessorsAnswerTheOptionsGiven() {
-        DateParser<LocalDate> dates = Dates.parser().exclusiveMin(date("2000-01-01")).max(date("2000-12-31")).build();
+        DateFormat dates = DateFormat.builder().exclusiveMin(date("2000-01-01")).max(date("2000-12-31")).build();
         assertEquals(List.of(Optional.empty(), Optional.of(date("2000-01-01")), Optional.of(date("2000-12-31")),
                 Optional.empty()), List.of(dates.min(), dates.exclusiveMin(), dates.max(), dates.exclusiveMax()));
-        TimeParser<OffsetTime> times = Times.parser().min(time("09:00:00+01:00")).exclusiveMax(time("17:00:00Z"))
+        TimeFormat times = TimeFormat.builder().min(time("09:00:00+01:00")).exclusiveMax(time("17:00:00Z"))
                 .fractionDigits(3).build();
         assertEquals(List.of(Optional.of(time("09:00:00+01:00")), Optional.empty(), Optional.empty(),
                 Optional.of(time("17:00:00Z")), OptionalInt.of(3)), List.of(times.min(), times.exclusiveMin(),
                 times.max(), times.exclusiveMax(), times.fractionDigits()));
-        DateTimeParser<OffsetDateTime> dateTimes = DateTimes.parser().min(dateTime("2026-01-01T00:00:00Z")).min(
+        DateTimeFormat dateTimes = DateTimeFormat.builder().min(dateTime("2026-01-01T00:00:00Z")).min(
                 dateTime("2026-06-01T00:00:00+10:00")).fractionDigits(0).build();
         assertEquals(Optional.of(dateTime("2026-06-01T00:00:00+10:00")), dateTimes.min());
         assertEquals(OptionalInt.of(0), dateTimes.fractionDigits());
@@ -62,115 +63,117 @@ class ConfigurableParserTest {
     @Test
     void eachDateBoundRefusesAtItsEdge() {
         LocalDate limit = date("2026-01-01");
-        DateParser<LocalDate> min = Dates.parser().min(limit).build();
-        DateParser<LocalDate> exclusiveMin = Dates.parser().exclusiveMin(limit).build();
-        DateParser<LocalDate> max = Dates.parser().max(limit).build();
-        DateParser<LocalDate> exclusiveMax = Dates.parser().exclusiveMax(limit).build();
-        assertEquals(limit, min.parse("2026-01-01"));
+        DateFormat min = DateFormat.builder().min(limit).build();
+        DateFormat exclusiveMin = DateFormat.builder().exclusiveMin(limit).build();
+        DateFormat max = DateFormat.builder().max(limit).build();
+        DateFormat exclusiveMax = DateFormat.builder().exclusiveMax(limit).build();
+        assertEquals(limit, min.readLocalDate("2026-01-01"));
         assertDate(min, "2025-12-31", DateConstraintException.Constraint.MIN);
-        assertEquals(date("2026-01-02"), exclusiveMin.parse("2026-01-02"));
+        assertEquals(date("2026-01-02"), exclusiveMin.readLocalDate("2026-01-02"));
         assertDate(exclusiveMin, "2026-01-01", DateConstraintException.Constraint.EXCLUSIVE_MIN);
-        assertEquals(limit, max.parse("2026-01-01"));
+        assertEquals(limit, max.readLocalDate("2026-01-01"));
         assertDate(max, "2026-01-02", DateConstraintException.Constraint.MAX);
-        assertEquals(date("2025-12-31"), exclusiveMax.parse("2025-12-31"));
+        assertEquals(date("2025-12-31"), exclusiveMax.readLocalDate("2025-12-31"));
         assertDate(exclusiveMax, "2026-01-01", DateConstraintException.Constraint.EXCLUSIVE_MAX);
     }
 
-    private static void assertDate(DateParser<?> parser, String text, DateConstraintException.Constraint constraint) {
-        DateConstraintException thrown = assertThrows(DateConstraintException.class, () -> parser.parse(text));
+    private static void assertDate(DateFormat parser, String text, DateConstraintException.Constraint constraint) {
+        DateConstraintException thrown = assertThrows(DateConstraintException.class, () -> parser.readLocalDate(text));
         assertEquals(constraint, thrown.constraint());
         assertEquals(Optional.of(constraint), parser.violation(date(text)));
         assertFalse(parser.isValid(text));
-        assertTrue(parser.tryParse(text).isEmpty());
+        assertTrue(parser.tryReadLocalDate(text).isEmpty());
     }
 
     @Test
     void eachTimeBoundRefusesAtItsEdgeInAnyOffset() {
         OffsetTime limit = time("10:00:00+01:00");
-        TimeParser<OffsetTime> min = Times.parser().min(limit).build();
-        TimeParser<OffsetTime> exclusiveMin = Times.parser().exclusiveMin(limit).build();
-        TimeParser<OffsetTime> max = Times.parser().max(limit).build();
-        TimeParser<OffsetTime> exclusiveMax = Times.parser().exclusiveMax(limit).build();
-        assertEquals(time("09:00:00Z"), min.parse("09:00:00Z"));
+        TimeFormat min = TimeFormat.builder().min(limit).build();
+        TimeFormat exclusiveMin = TimeFormat.builder().exclusiveMin(limit).build();
+        TimeFormat max = TimeFormat.builder().max(limit).build();
+        TimeFormat exclusiveMax = TimeFormat.builder().exclusiveMax(limit).build();
+        assertEquals(time("09:00:00Z"), min.readOffsetTime("09:00:00Z"));
         assertTime(min, "08:59:59.999999999Z", TimeConstraintException.Constraint.MIN);
-        assertEquals(time("09:00:00.000000001Z"), exclusiveMin.parse("09:00:00.000000001Z"));
+        assertEquals(time("09:00:00.000000001Z"), exclusiveMin.readOffsetTime("09:00:00.000000001Z"));
         assertTime(exclusiveMin, "07:00:00-02:00", TimeConstraintException.Constraint.EXCLUSIVE_MIN);
-        assertEquals(time("11:00:00+02:00"), max.parse("11:00:00+02:00"));
+        assertEquals(time("11:00:00+02:00"), max.readOffsetTime("11:00:00+02:00"));
         assertTime(max, "09:00:01Z", TimeConstraintException.Constraint.MAX);
-        assertEquals(time("08:59:59Z"), exclusiveMax.parse("08:59:59Z"));
+        assertEquals(time("08:59:59Z"), exclusiveMax.readOffsetTime("08:59:59Z"));
         assertTime(exclusiveMax, "09:00:00z", TimeConstraintException.Constraint.EXCLUSIVE_MAX);
     }
 
     /** A time is its time of day in UTC, so an offset can carry it past midnight either way. */
     @Test
     void aTimeIsJudgedAsItsTimeOfDayInUtcWhichWrapsAtMidnight() {
-        TimeParser<OffsetTime> beforeTwo = Times.parser().max(time("02:00:00Z")).build();
-        assertEquals(time("23:30:00-02:00"), beforeTwo.parse("23:30:00-02:00"));
+        TimeFormat beforeTwo = TimeFormat.builder().max(time("02:00:00Z")).build();
+        assertEquals(time("23:30:00-02:00"), beforeTwo.readOffsetTime("23:30:00-02:00"));
         assertTime(beforeTwo, "00:30:00-02:00", TimeConstraintException.Constraint.MAX);
-        TimeParser<OffsetTime> afterTen = Times.parser().min(time("22:00:00Z")).build();
-        assertEquals(time("01:00:00+02:00"), afterTen.parse("01:00:00+02:00"));
+        TimeFormat afterTen = TimeFormat.builder().min(time("22:00:00Z")).build();
+        assertEquals(time("01:00:00+02:00"), afterTen.readOffsetTime("01:00:00+02:00"));
         assertTime(afterTen, "23:00:00+02:00", TimeConstraintException.Constraint.MIN);
-        TimeParser<OffsetTime> fromMidnight = Times.parser().min(time("00:00:00+18:00")).max(time("05:59:59-18:00")).build();
-        assertEquals(time("06:00:00Z"), fromMidnight.parse("06:00:00Z"));
+        TimeFormat fromMidnight = TimeFormat.builder().min(time("00:00:00+18:00")).max(time("05:59:59-18:00")).build();
+        assertEquals(time("06:00:00Z"), fromMidnight.readOffsetTime("06:00:00Z"));
         assertTime(fromMidnight, "05:59:59Z", TimeConstraintException.Constraint.MIN);
         assertTime(fromMidnight, "00:00:00+00:00", TimeConstraintException.Constraint.MIN);
-        assertEquals(time("23:59:59Z"), fromMidnight.parse("23:59:59Z"));
+        assertEquals(time("23:59:59Z"), fromMidnight.readOffsetTime("23:59:59Z"));
     }
 
-    private static void assertTime(TimeParser<?> parser, String text, TimeConstraintException.Constraint constraint) {
-        TimeConstraintException thrown = assertThrows(TimeConstraintException.class, () -> parser.parse(text));
+    private static void assertTime(TimeFormat parser, String text, TimeConstraintException.Constraint constraint) {
+        TimeConstraintException thrown = assertThrows(TimeConstraintException.class, () -> parser.readOffsetTime(text));
         assertEquals(constraint, thrown.constraint());
         assertEquals(Optional.of(constraint), parser.violation(time(text)));
         assertFalse(parser.isValid(text));
-        assertTrue(parser.tryParse(text).isEmpty());
+        assertTrue(parser.tryReadOffsetTime(text).isEmpty());
     }
 
     @Test
     void eachDateTimeBoundRefusesAtItsEdgeInAnyOffset() {
         OffsetDateTime limit = dateTime("2026-01-01T01:00:00+01:00");
-        DateTimeParser<OffsetDateTime> min = DateTimes.parser().min(limit).build();
-        DateTimeParser<OffsetDateTime> exclusiveMin = DateTimes.parser().exclusiveMin(limit).build();
-        DateTimeParser<OffsetDateTime> max = DateTimes.parser().max(limit).build();
-        DateTimeParser<OffsetDateTime> exclusiveMax = DateTimes.parser().exclusiveMax(limit).build();
-        assertEquals(dateTime("2026-01-01T00:00:00Z"), min.parse("2026-01-01T00:00:00Z"));
+        DateTimeFormat min = DateTimeFormat.builder().min(limit).build();
+        DateTimeFormat exclusiveMin = DateTimeFormat.builder().exclusiveMin(limit).build();
+        DateTimeFormat max = DateTimeFormat.builder().max(limit).build();
+        DateTimeFormat exclusiveMax = DateTimeFormat.builder().exclusiveMax(limit).build();
+        assertEquals(dateTime("2026-01-01T00:00:00Z"), min.readOffsetDateTime("2026-01-01T00:00:00Z"));
         assertDateTime(min, "2025-12-31T23:59:59Z", DateTimeConstraintException.Constraint.MIN);
-        assertEquals(dateTime("2025-12-31T14:00:00.1-10:00"), exclusiveMin.parse("2025-12-31T14:00:00.1-10:00"));
+        assertEquals(dateTime("2025-12-31T14:00:00.1-10:00"),
+                exclusiveMin.readOffsetDateTime("2025-12-31T14:00:00.1-10:00"));
         assertDateTime(exclusiveMin, "2025-12-31T14:00:00-10:00", DateTimeConstraintException.Constraint.EXCLUSIVE_MIN);
-        assertEquals(limit, max.parse("2026-01-01T01:00:00+01:00"));
+        assertEquals(limit, max.readOffsetDateTime("2026-01-01T01:00:00+01:00"));
         assertDateTime(max, "2026-01-01T00:00:01Z", DateTimeConstraintException.Constraint.MAX);
-        assertEquals(dateTime("2025-12-31T23:59:59Z"), exclusiveMax.parse("2025-12-31T23:59:59Z"));
+        assertEquals(dateTime("2025-12-31T23:59:59Z"), exclusiveMax.readOffsetDateTime("2025-12-31T23:59:59Z"));
         assertDateTime(exclusiveMax, "2026-01-01T00:00:00Z", DateTimeConstraintException.Constraint.EXCLUSIVE_MAX);
     }
 
-    private static void assertDateTime(DateTimeParser<?> parser, String text,
+    private static void assertDateTime(DateTimeFormat parser, String text,
             DateTimeConstraintException.Constraint constraint) {
-        DateTimeConstraintException thrown = assertThrows(DateTimeConstraintException.class, () -> parser.parse(text));
+        DateTimeConstraintException thrown = assertThrows(DateTimeConstraintException.class,
+                () -> parser.readOffsetDateTime(text));
         assertEquals(constraint, thrown.constraint());
         assertEquals(Optional.of(constraint), parser.violation(dateTime(text)));
         assertFalse(parser.isValid(text));
-        assertTrue(parser.tryParse(text).isEmpty());
+        assertTrue(parser.tryReadOffsetDateTime(text).isEmpty());
     }
 
     /** A value read at UTC, its offset beyond what the host holds, is judged as its UTC time of day or instant. */
     @Test
     void aValueReadAtUtcIsJudgedLikeAnyOther() {
-        TimeParser<OffsetTime> beforeTwo = Times.parser().max(time("02:00:00Z")).build();
-        assertEquals(time("01:30:00Z"), beforeTwo.parse("21:30:00+20:00"));
+        TimeFormat beforeTwo = TimeFormat.builder().max(time("02:00:00Z")).build();
+        assertEquals(time("01:30:00Z"), beforeTwo.readOffsetTime("21:30:00+20:00"));
         assertTime(beforeTwo, "22:30:00+20:00", TimeConstraintException.Constraint.MAX);
-        TimeParser<OffsetTime> afterOne = Times.parser().exclusiveMin(time("01:29:00Z")).build();
+        TimeFormat afterOne = TimeFormat.builder().exclusiveMin(time("01:29:00Z")).build();
         assertTime(afterOne, "01:30:00-23:59", TimeConstraintException.Constraint.EXCLUSIVE_MIN);
-        assertEquals(time("01:29:01Z"), afterOne.parse("01:30:01-23:59"));
-        TimeParser<OffsetTime> tenths = Times.parser().fractionDigits(1).build();
-        assertEquals(time("23:59:00.5Z"), tenths.parse("18:00:00.500+18:01"));
+        assertEquals(time("01:29:01Z"), afterOne.readOffsetTime("01:30:01-23:59"));
+        TimeFormat tenths = TimeFormat.builder().fractionDigits(1).build();
+        assertEquals(time("23:59:00.5Z"), tenths.readOffsetTime("18:00:00.500+18:01"));
         assertTime(tenths, "18:00:00.55+18:01", TimeConstraintException.Constraint.FRACTION_DIGITS);
-        DateTimeParser<OffsetDateTime> newYear =
-                DateTimes.parser().min(dateTime("2026-01-01T00:00:00Z")).fractionDigits(0).build();
-        assertEquals(dateTime("2026-01-01T00:00:00Z"), newYear.parse("2026-01-01T20:00:00+20:00"));
+        DateTimeFormat newYear =
+                DateTimeFormat.builder().min(dateTime("2026-01-01T00:00:00Z")).fractionDigits(0).build();
+        assertEquals(dateTime("2026-01-01T00:00:00Z"), newYear.readOffsetDateTime("2026-01-01T20:00:00+20:00"));
         assertDateTime(newYear, "2026-01-01T19:59:59+20:00", DateTimeConstraintException.Constraint.MIN);
         assertDateTime(newYear, "2026-01-01T20:00:00.5+20:00", DateTimeConstraintException.Constraint.FRACTION_DIGITS);
-        DateTimeParser<OffsetDateTime> beforeYearZero =
-                DateTimes.parser().exclusiveMax(dateTime("0000-01-01T00:00:00Z")).build();
-        assertEquals(dateTime("0000-01-01T00:00:00+20:00"), beforeYearZero.parse("0000-01-01T00:00:00+20:00"));
+        DateTimeFormat beforeYearZero =
+                DateTimeFormat.builder().exclusiveMax(dateTime("0000-01-01T00:00:00Z")).build();
+        assertEquals(dateTime("0000-01-01T00:00:00+20:00"), beforeYearZero.readOffsetDateTime("0000-01-01T00:00:00+20:00"));
         assertDateTime(beforeYearZero, "9999-12-31T23:00:00-20:00",
                 DateTimeConstraintException.Constraint.EXCLUSIVE_MAX);
     }
@@ -178,117 +181,119 @@ class ConfigurableParserTest {
     /** {@code fractionDigits} judges the value and not the digits written. */
     @Test
     void fractionDigitsJudgesTheValueNotTheSpelling() {
-        TimeParser<OffsetTime> tenths = Times.parser().fractionDigits(1).build();
-        assertEquals(time("12:00:00.5Z"), tenths.parse("12:00:00.500Z"));
-        assertEquals(time("12:00:00Z"), tenths.parse("12:00:00.000000000Z"));
+        TimeFormat tenths = TimeFormat.builder().fractionDigits(1).build();
+        assertEquals(time("12:00:00.5Z"), tenths.readOffsetTime("12:00:00.500Z"));
+        assertEquals(time("12:00:00Z"), tenths.readOffsetTime("12:00:00.000000000Z"));
         assertTime(tenths, "12:00:00.51Z", TimeConstraintException.Constraint.FRACTION_DIGITS);
-        TimeParser<OffsetTime> whole = Times.parser().fractionDigits(0).build();
-        assertEquals(time("12:00:00Z"), whole.parse("12:00:00.0Z"));
+        TimeFormat whole = TimeFormat.builder().fractionDigits(0).build();
+        assertEquals(time("12:00:00Z"), whole.readOffsetTime("12:00:00.0Z"));
         assertTime(whole, "12:00:00.000000001Z", TimeConstraintException.Constraint.FRACTION_DIGITS);
-        TimeParser<OffsetTime> nanos = Times.parser().fractionDigits(9).build();
-        assertEquals(time("12:00:00.123456789Z"), nanos.parse("12:00:00.123456789Z"));
-        DateTimeParser<OffsetDateTime> millis = DateTimes.parser().fractionDigits(3).build();
-        assertEquals(dateTime("2026-01-01T00:00:00.1Z"), millis.parse("2026-01-01T00:00:00.100000Z"));
+        TimeFormat nanos = TimeFormat.builder().fractionDigits(9).build();
+        assertEquals(time("12:00:00.123456789Z"), nanos.readOffsetTime("12:00:00.123456789Z"));
+        DateTimeFormat millis = DateTimeFormat.builder().fractionDigits(3).build();
+        assertEquals(dateTime("2026-01-01T00:00:00.1Z"), millis.readOffsetDateTime("2026-01-01T00:00:00.100000Z"));
         assertDateTime(millis, "2026-01-01T00:00:00.1234Z", DateTimeConstraintException.Constraint.FRACTION_DIGITS);
     }
 
     @Test
     void theFractionIsJudgedBeforeTheBounds() {
-        TimeParser<OffsetTime> times = Times.parser().min(time("12:00:00Z")).fractionDigits(1).build();
+        TimeFormat times = TimeFormat.builder().min(time("12:00:00Z")).fractionDigits(1).build();
         assertTime(times, "10:00:00.25Z", TimeConstraintException.Constraint.FRACTION_DIGITS);
         assertTime(times, "10:00:00.2Z", TimeConstraintException.Constraint.MIN);
-        DateTimeParser<OffsetDateTime> dateTimes =
-                DateTimes.parser().max(dateTime("2000-01-01T00:00:00Z")).fractionDigits(0).build();
+        DateTimeFormat dateTimes =
+                DateTimeFormat.builder().max(dateTime("2000-01-01T00:00:00Z")).fractionDigits(0).build();
         assertDateTime(dateTimes, "2026-01-01T00:00:00.5Z", DateTimeConstraintException.Constraint.FRACTION_DIGITS);
     }
 
     @Test
     void aTextNotOfTheFormOrPastALimitIsRefusedSoWhateverTheOptions() {
-        assertThrows(DateTimeSyntaxException.class, () -> Dates.parser().max(date("2000-01-01")).build()
-                .parse("2026-02-30"));
-        assertThrows(DateTimeLimitException.class, () -> Times.parser().fractionDigits(0).build()
-                .parse("12:00:00.1234567890Z"));
-        assertThrows(DateTimeSyntaxException.class, () -> DateTimes.parser().build().parse("2026-01-01T23:59:60Z"));
+        assertThrows(DateTimeSyntaxException.class, () -> DateFormat.builder().max(date("2000-01-01")).build()
+                .readLocalDate("2026-02-30"));
+        assertThrows(DateTimeLimitException.class, () -> TimeFormat.builder().fractionDigits(0).build()
+                .readOffsetTime("12:00:00.1234567890Z"));
+        assertThrows(DateTimeSyntaxException.class,
+                () -> DateTimeFormat.builder().build().readOffsetDateTime("2026-01-01T23:59:60Z"));
     }
 
     @Test
     void theConstraintMessageNamesTheOptionAndItsBoundAndNotTheValue() {
         assertEquals("the date is before min 2026-01-01", assertThrows(DateConstraintException.class,
-                () -> Dates.parser().min(date("2026-01-01")).build().parse("2025-12-31")).getMessage());
+                () -> DateFormat.builder().min(date("2026-01-01")).build().readLocalDate("2025-12-31")).getMessage());
         assertEquals("the time is not a whole number of 10^-1 seconds, as fractionDigits 1 requires",
-                assertThrows(TimeConstraintException.class, () -> Times.parser().fractionDigits(1).build()
-                        .parse("12:00:00.51Z")).getMessage());
+                assertThrows(TimeConstraintException.class, () -> TimeFormat.builder().fractionDigits(1).build()
+                        .readOffsetTime("12:00:00.51Z")).getMessage());
         assertEquals("the date-time is not before exclusiveMax 2026-01-01T01:00+01:00", assertThrows(
-                DateTimeConstraintException.class, () -> DateTimes.parser().exclusiveMax(
-                        dateTime("2026-01-01T01:00:00+01:00")).build().parse("2026-01-01T00:00:00Z")).getMessage());
+                DateTimeConstraintException.class, () -> DateTimeFormat.builder().exclusiveMax(
+                        dateTime("2026-01-01T01:00:00+01:00")).build().readOffsetDateTime("2026-01-01T00:00:00Z"))
+                        .getMessage());
     }
 
     @Test
     void theBuilderRefusesBothFormsOfOneSide() {
         assertRefused("min 2026-01-01 and exclusiveMin 2025-01-01 are both set, and a lower bound is one or the "
-                + "other", () -> Dates.parser().min(date("2026-01-01")).exclusiveMin(date("2025-01-01")).build());
+                + "other", () -> DateFormat.builder().min(date("2026-01-01")).exclusiveMin(date("2025-01-01")).build());
         assertRefused("max 12:00Z and exclusiveMax 13:00Z are both set, and an upper bound is one or the other",
-                () -> Times.parser().max(time("12:00:00Z")).exclusiveMax(time("13:00:00Z")).build());
+                () -> TimeFormat.builder().max(time("12:00:00Z")).exclusiveMax(time("13:00:00Z")).build());
         assertRefused("max 2026-01-01T00:00Z and exclusiveMax 2026-01-01T00:00Z are both set, and an upper bound is "
-                + "one or the other", () -> DateTimes.parser().max(dateTime("2026-01-01T00:00:00Z"))
+                + "one or the other", () -> DateTimeFormat.builder().max(dateTime("2026-01-01T00:00:00Z"))
                 .exclusiveMax(dateTime("2026-01-01T00:00:00Z")).build());
     }
 
     @Test
     void theBuilderRefusesBoundsThatAdmitNothingInTheFormatsOrder() {
         assertRefused("min 2026-01-02 and max 2026-01-01 leave nothing between them: the lower is after the upper",
-                () -> Dates.parser().min(date("2026-01-02")).max(date("2026-01-01")).build());
+                () -> DateFormat.builder().min(date("2026-01-02")).max(date("2026-01-01")).build());
         assertRefused("exclusiveMin 2026-01-01 and max 2026-01-01 leave nothing between them: they are one value, "
                 + "which an exclusive bound excludes",
-                () -> Dates.parser().exclusiveMin(date("2026-01-01")).max(date("2026-01-01")).build());
+                () -> DateFormat.builder().exclusiveMin(date("2026-01-01")).max(date("2026-01-01")).build());
         assertRefused("min 10:00+01:00 and exclusiveMax 09:00Z leave nothing between them: they are one value, "
                 + "which an exclusive bound excludes",
-                () -> Times.parser().min(time("10:00:00+01:00")).exclusiveMax(time("09:00:00Z")).build());
+                () -> TimeFormat.builder().min(time("10:00:00+01:00")).exclusiveMax(time("09:00:00Z")).build());
         assertRefused("min 22:00Z and max 02:00Z leave nothing between them: the lower is after the upper",
-                () -> Times.parser().min(time("22:00:00Z")).max(time("02:00:00Z")).build());
+                () -> TimeFormat.builder().min(time("22:00:00Z")).max(time("02:00:00Z")).build());
         assertRefused("exclusiveMin 2026-01-01T01:00+01:00 and exclusiveMax 2026-01-01T00:00Z leave nothing between "
-                + "them: they are one value, which an exclusive bound excludes", () -> DateTimes.parser()
+                + "them: they are one value, which an exclusive bound excludes", () -> DateTimeFormat.builder()
                 .exclusiveMin(dateTime("2026-01-01T01:00:00+01:00")).exclusiveMax(dateTime("2026-01-01T00:00:00Z"))
                 .build());
     }
 
     @Test
     void boundsAtOneValueBothInclusiveAdmitThatValueInAnySpelling() {
-        TimeParser<OffsetTime> noon = Times.parser().min(time("12:00:00Z")).max(time("13:00:00+01:00")).build();
-        assertEquals(time("14:00:00+02:00"), noon.parse("14:00:00+02:00"));
+        TimeFormat noon = TimeFormat.builder().min(time("12:00:00Z")).max(time("13:00:00+01:00")).build();
+        assertEquals(time("14:00:00+02:00"), noon.readOffsetTime("14:00:00+02:00"));
         assertTime(noon, "12:00:00.000000001Z", TimeConstraintException.Constraint.MAX);
-        DateParser<LocalDate> one = Dates.parser().min(date("2026-01-01")).max(date("2026-01-01")).build();
+        DateFormat one = DateFormat.builder().min(date("2026-01-01")).max(date("2026-01-01")).build();
         assertTrue(one.isValid("2026-01-01"));
-        assertTrue(DateTimes.parser().min(dateTime("2026-01-01T00:00:00Z")).max(dateTime("2026-01-01T00:00:00Z"))
+        assertTrue(DateTimeFormat.builder().min(dateTime("2026-01-01T00:00:00Z")).max(dateTime("2026-01-01T00:00:00Z"))
                 .build().isValid("2026-01-01T02:00:00+02:00"));
     }
 
     @Test
     void theBuilderRefusesFractionDigitsOutsideZeroToNine() {
         assertRefused("fractionDigits is 10, outside 0 to 9, the fractional-second digits of a nanosecond",
-                () -> Times.parser().fractionDigits(10).build());
+                () -> TimeFormat.builder().fractionDigits(10).build());
         assertRefused("fractionDigits is -1, outside 0 to 9, the fractional-second digits of a nanosecond",
-                () -> DateTimes.parser().fractionDigits(-1).build());
-        assertEquals(OptionalInt.of(9), Times.parser().fractionDigits(9).build().fractionDigits());
-        assertEquals(OptionalInt.of(0), DateTimes.parser().fractionDigits(0).build().fractionDigits());
+                () -> DateTimeFormat.builder().fractionDigits(-1).build());
+        assertEquals(OptionalInt.of(9), TimeFormat.builder().fractionDigits(9).build().fractionDigits());
+        assertEquals(OptionalInt.of(0), DateTimeFormat.builder().fractionDigits(0).build().fractionDigits());
     }
 
     @Test
     void theBuilderRefusesANullBound() {
-        assertEquals("min", assertThrows(NullPointerException.class, () -> Dates.parser().min(null)).getMessage());
+        assertEquals("min", assertThrows(NullPointerException.class, () -> DateFormat.builder().min(null)).getMessage());
         assertEquals("exclusiveMax", assertThrows(NullPointerException.class,
-                () -> Times.parser().exclusiveMax(null)).getMessage());
+                () -> TimeFormat.builder().exclusiveMax(null)).getMessage());
         assertEquals("exclusiveMin", assertThrows(NullPointerException.class,
-                () -> DateTimes.parser().exclusiveMin(null)).getMessage());
-        assertEquals("date", assertThrows(NullPointerException.class, () -> DateParser.ANY.violation(null))
+                () -> DateTimeFormat.builder().exclusiveMin(null)).getMessage());
+        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.ANY.violation(null))
                 .getMessage());
     }
 
     @Test
     void theReadyMadeParsersFindNoViolation() {
-        assertEquals(Optional.empty(), DateParser.ANY.violation(date("0000-01-01")));
-        assertEquals(Optional.empty(), TimeParser.ANY.violation(time("23:59:59Z")));
-        assertEquals(Optional.empty(), DateTimeParser.ANY.violation(dateTime("0000-01-01T00:00:00+18:00")));
+        assertEquals(Optional.empty(), DateFormat.ANY.violation(date("0000-01-01")));
+        assertEquals(Optional.empty(), TimeFormat.ANY.violation(time("23:59:59Z")));
+        assertEquals(Optional.empty(), DateTimeFormat.ANY.violation(dateTime("0000-01-01T00:00:00+18:00")));
     }
 
     private static void assertRefused(String message, Runnable build) {

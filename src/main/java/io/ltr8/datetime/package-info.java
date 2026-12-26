@@ -4,16 +4,14 @@
  * {@link java.time.OffsetTime}, {@link java.time.OffsetDateTime}, {@link java.time.Duration} and
  * {@link java.time.Period}. {@link io.ltr8.datetime.Dates}, {@link io.ltr8.datetime.Times},
  * {@link io.ltr8.datetime.DateTimes}, {@link io.ltr8.datetime.Durations} and {@link io.ltr8.datetime.Periods} read
- * the text and write it; {@link io.ltr8.datetime.DateParser}, {@link io.ltr8.datetime.TimeParser},
- * {@link io.ltr8.datetime.DateTimeParser}, {@link io.ltr8.datetime.DurationParser} and
- * {@link io.ltr8.datetime.PeriodParser} also judge the value against bounds, a grid of fractional seconds and a step,
- * and are built with the caller's functions for what a parse makes and how it answers a refusal.
- * {@link io.ltr8.datetime.EpochSeconds} and {@link io.ltr8.datetime.EpochSecondsParser} read a count of seconds from
- * the epoch to an {@link java.time.Instant}, a {@code long} or the count's text, and write it.
- * {@link io.ltr8.datetime.DateFormat}, {@link io.ltr8.datetime.TimeFormat}, {@link io.ltr8.datetime.DateTimeFormat},
- * {@link io.ltr8.datetime.DurationFormat}, {@link io.ltr8.datetime.PeriodFormat} and
- * {@link io.ltr8.datetime.EpochSecondsFormat} each read a type and write it under one set of options: a write appends
- * to a {@link java.lang.StringBuilder} what the same format's read gives back as the same value.
+ * the text and write it. {@link io.ltr8.datetime.DateFormat}, {@link io.ltr8.datetime.TimeFormat},
+ * {@link io.ltr8.datetime.DateTimeFormat}, {@link io.ltr8.datetime.DurationFormat} and
+ * {@link io.ltr8.datetime.PeriodFormat} also judge the value against bounds, a grid of fractional seconds and a step,
+ * each under one set of options for its reads and its writes, and are built with the caller's refusals; a caller's
+ * value function is given at the read. {@link io.ltr8.datetime.EpochSeconds} and
+ * {@link io.ltr8.datetime.EpochSecondsFormat} read a count of seconds from the epoch to an {@link java.time.Instant},
+ * a {@code long} or the count's text, and write it. A format's write appends to a {@link java.lang.StringBuilder}
+ * what the same format's read gives back as the same value.
  *
  * <h2>Conformance to RFC 3339</h2>
  *
@@ -32,8 +30,8 @@
  * offset is not, as {@code -00:00} says, where {@code +00:00} says that UTC is the preferred reference. RFC 3339's
  * reading as first written, {@code Z} the same as {@code +00:00}, is an option ({@link io.ltr8.datetime.ZReading}).
  * {@link java.time.OffsetTime} and {@link java.time.OffsetDateTime} hold no mark of the unknown offset: a caller's
- * {@link io.ltr8.datetime.TimeValue} and {@link io.ltr8.datetime.DateTimeValue} are told it, and the writers from
- * fields write it, and the writers of a value take the caller's word for a zero offset
+ * {@link io.ltr8.datetime.TimeValue} and {@link io.ltr8.datetime.DateTimeValue} are told it, and the writes of
+ * fields write it, and the writes of a value take the caller's word for a zero offset
  * ({@link io.ltr8.datetime.ZeroOffset}).
  *
  * <p><b>The two spans are the two cuts XML Schema 1.1 makes of ISO 8601's duration</b>: a duration is a number of

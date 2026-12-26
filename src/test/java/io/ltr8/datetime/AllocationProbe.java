@@ -32,6 +32,27 @@ final class AllocationProbe {
     /** What a {@code tryParse} makes besides its value. */
     static final Runnable OPTIONAL = () -> sink = Optional.of(Boolean.TRUE);
 
+    /**
+     * What a caller's refusal answers when it makes nothing: one exception, made once, without a stack trace, which a
+     * read throws and {@link #answered} catches, so that a refusal that allocates nothing is measured as one.
+     */
+    static final RuntimeException MADE = new RuntimeException(null, null, false, false) {
+    };
+
+    /** {@code read}, its throw of {@link #MADE} caught and kept, as a caller's refusal that makes nothing is. */
+    static Runnable answered(Runnable read) {
+        return () -> {
+            try {
+                read.run();
+            } catch (RuntimeException e) {
+                if (e != MADE) {
+                    throw e;
+                }
+                sink = e;
+            }
+        };
+    }
+
     private static final int ITERATIONS = 1_000;
 
     private AllocationProbe() {

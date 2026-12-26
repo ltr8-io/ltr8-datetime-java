@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * The one scanner and the one writer behind every form of {@link EpochSeconds}, over a {@link CharSequence} or octets
  * ({@link Input}). The form is {@code ["-"] 1*DIGIT}, a digit {@code 0} to {@code 9} and nothing else, with no
- * leading {@code 0} unless the parser allows one, and no more digits than the parser's {@code maxDigits}, where it
+ * leading {@code 0} unless the format allows one, and no more digits than the format's {@code maxDigits}, where it
  * is set. A scan answers a {@code long}: the count where the text is of the form, or a refusal at an index, below every
  * count, so that it builds nothing.
  *

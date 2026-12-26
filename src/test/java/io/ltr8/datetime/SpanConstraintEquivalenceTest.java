@@ -14,7 +14,7 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 
 /**
- * Each span parser's options judge as {@link RegexSpanReads} judges, and its builder refuses exactly the incoherent
+ * Each span format's options judge as {@link RegexSpanReads} judges, and its builder refuses exactly the incoherent
  * options: both forms of one side, a lower bound above the upper or equal to it where either
  * is exclusive, a step not above zero, a {@code fractionDigits} outside 0 to 9, for a duration a bound or step whose
  * magnitude is past 2^63 - 1 nanoseconds, and for a period a bound or step with days.
@@ -53,7 +53,7 @@ class SpanConstraintEquivalenceTest {
             Optional<Long> fractionDigits = random.nextInt(3) == 0 ? Optional.empty()
                     : Optional.of((long) random.nextInt(12) - 1);
             Optional<Duration> multipleOf = draw(random, DURATIONS, BEYOND);
-            DurationParser.Builder<Duration> builder = Durations.parser();
+            DurationFormat.Builder builder = DurationFormat.builder();
             min.ifPresent(builder::min);
             exclusiveMin.ifPresent(builder::exclusiveMin);
             max.ifPresent(builder::max);
@@ -70,12 +70,12 @@ class SpanConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, options);
                 continue;
             }
-            DurationParser<Duration> parser = builder.build();
+            DurationFormat format = builder.build();
             built++;
             for (int v = 0; v < VALUES; v++) {
                 Duration value = DURATIONS.get(random.nextInt(DURATIONS.size()));
                 assertEquals(RegexSpanReads.judge(value, fractionDigits, min, exclusiveMin, max, exclusiveMax,
-                        multipleOf).map(Enum::name), parser.violation(value).map(Enum::name), () -> options + " "
+                        multipleOf).map(Enum::name), format.violation(value).map(Enum::name), () -> options + " "
                         + value);
             }
         }
@@ -92,7 +92,7 @@ class SpanConstraintEquivalenceTest {
             Optional<Period> max = draw(random, PERIODS, UNREAD);
             Optional<Period> exclusiveMax = draw(random, PERIODS, UNREAD);
             Optional<Period> multipleOf = draw(random, PERIODS, UNREAD);
-            PeriodParser.Builder<Period> builder = Periods.parser();
+            PeriodFormat.Builder builder = PeriodFormat.builder();
             min.ifPresent(builder::min);
             exclusiveMin.ifPresent(builder::exclusiveMin);
             max.ifPresent(builder::max);
@@ -108,17 +108,17 @@ class SpanConstraintEquivalenceTest {
                 assertThrows(IllegalArgumentException.class, builder::build, options);
                 continue;
             }
-            PeriodParser<Period> parser = builder.build();
+            PeriodFormat format = builder.build();
             built++;
             for (int v = 0; v < VALUES; v++) {
                 Period value = random.nextInt(4) == 0 ? UNREAD.get(random.nextInt(UNREAD.size()))
                         : PERIODS.get(random.nextInt(PERIODS.size()));
                 if (value.getDays() != 0) {
-                    assertThrows(IllegalArgumentException.class, () -> parser.violation(value), value::toString);
+                    assertThrows(IllegalArgumentException.class, () -> format.violation(value), value::toString);
                     continue;
                 }
                 assertEquals(RegexSpanReads.judge(value, min, exclusiveMin, max, exclusiveMax, multipleOf)
-                        .map(Enum::name), parser.violation(value).map(Enum::name), () -> options + " " + value);
+                        .map(Enum::name), format.violation(value).map(Enum::name), () -> options + " " + value);
             }
         }
         assertTrue(built > CONFIGURATIONS / 10, "built: " + built);
@@ -127,14 +127,14 @@ class SpanConstraintEquivalenceTest {
     @Test
     void aDurationPastTheMagnitudeHasNoVerdict() {
         for (Duration beyond : BEYOND) {
-            assertThrows(IllegalArgumentException.class, () -> DurationParser.ANY.violation(beyond), beyond::toString);
+            assertThrows(IllegalArgumentException.class, () -> DurationFormat.ANY.violation(beyond), beyond::toString);
         }
     }
 
     @Test
     void aPeriodWithDaysHasNoVerdict() {
         for (Period days : List.of(Period.ofDays(3), Period.of(0, 1, 3), Period.ofDays(-1))) {
-            assertThrows(IllegalArgumentException.class, () -> PeriodParser.ANY.violation(days), days::toString);
+            assertThrows(IllegalArgumentException.class, () -> PeriodFormat.ANY.violation(days), days::toString);
         }
     }
 

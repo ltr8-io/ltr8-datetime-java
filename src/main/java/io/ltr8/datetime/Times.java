@@ -13,7 +13,7 @@ import java.util.Optional;
  * <p><b>The offset is kept as written where {@link java.time.ZoneOffset} holds it, to {@code -18:00} and
  * {@code +18:00}; beyond that the value is returned at {@link java.time.ZoneOffset#UTC}</b>, its local time the time
  * of day the text names in UTC: {@code 21:30:00+20:00} is {@code 01:30:00Z}. The time of day in UTC is the same
- * either way, and it is what {@link TimeParser}'s bounds compare.
+ * either way, and it is what {@link TimeFormat}'s bounds compare.
  *
  * <p>Two of the times RFC 3339 admits are refused, being outside this library's range, each so that the refusal is
  * never mistaken for one of the form:
@@ -28,7 +28,7 @@ import java.util.Optional;
  *
  * <p><b>An {@link OffsetTime} holds no mark of the unknown offset</b>, a time known in UTC whose local offset is
  * not: {@code Z}, {@code z}, {@code +00:00} and {@code -00:00} are each read as {@link java.time.ZoneOffset#UTC}.
- * Which of them is the unknown offset is the parser's {@link ZReading}, and a caller's {@link TimeValue} is told it
+ * Which of them is the unknown offset is the format's {@link ZReading}, and a caller's {@link TimeValue} is told it
  * as {@code unknownOffset}; {@link #writeText} writes it back. {@link #text} asks the caller what a zero offset
  * means ({@link ZeroOffset}).
  *
@@ -86,7 +86,7 @@ public final class Times {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(CharSequence text) {
-        return TimeParser.ANY.parse(text);
+        return TimeFormat.ANY.readOffsetTime(text);
     }
 
     /**
@@ -99,13 +99,13 @@ public final class Times {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(CharSequence text, int from, int to) {
-        return TimeParser.ANY.parse(text, from, to);
+        return TimeFormat.ANY.readOffsetTime(text, from, to);
     }
 
 
     /** The time {@code text} names, or empty where {@link #parse(CharSequence)} would refuse it. */
     public static Optional<OffsetTime> tryParse(CharSequence text) {
-        return TimeParser.ANY.tryParse(text);
+        return TimeFormat.ANY.tryReadOffsetTime(text);
     }
 
     /**
@@ -115,12 +115,12 @@ public final class Times {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static Optional<OffsetTime> tryParse(CharSequence text, int from, int to) {
-        return TimeParser.ANY.tryParse(text, from, to);
+        return TimeFormat.ANY.tryReadOffsetTime(text, from, to);
     }
 
     /** Whether {@link #parse(CharSequence)} would return a time. */
     public static boolean isValid(CharSequence text) {
-        return TimeParser.ANY.isValid(text);
+        return TimeFormat.ANY.isValid(text);
     }
 
     /**
@@ -129,12 +129,12 @@ public final class Times {
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      */
     public static boolean isValid(CharSequence text, int from, int to) {
-        return TimeParser.ANY.isValid(text, from, to);
+        return TimeFormat.ANY.isValid(text, from, to);
     }
 
     /**
      * Reads a time from the octets of {@code text} over {@code [from, to)}, as ASCII or UTF-8:
-     * {@link TimeParser#parse(byte[], int, int)} of {@link TimeParser#ANY}.
+     * {@link TimeFormat#readOffsetTime(byte[], int, int)} of {@link TimeFormat#ANY}.
      *
      * @throws DateTimeSyntaxException if the text is not of the form, or a field is out of its range
      * @throws DateTimeLimitException if its fraction has more than nine digits
@@ -142,17 +142,17 @@ public final class Times {
      * @throws NullPointerException if {@code text} is null
      */
     public static OffsetTime parse(byte[] text, int from, int to) {
-        return TimeParser.ANY.parse(text, from, to);
+        return TimeFormat.ANY.readOffsetTime(text, from, to);
     }
 
     /** Whether {@link #parse(byte[], int, int)} would return a time. */
     public static boolean isValid(byte[] text, int from, int to) {
-        return TimeParser.ANY.isValid(text, from, to);
+        return TimeFormat.ANY.isValid(text, from, to);
     }
 
     /**
-     * The time the fields state, as {@link TimeValue#of} receives them: the {@link TimeValue} of a parser built without
-     * {@link TimeParser.Builder#reading}. An offset {@link ZoneOffset} holds is kept, and one beyond it gives the same
+     * The time the fields state, as {@link TimeValue#of} receives them: the {@link TimeValue} of
+     * {@link TimeFormat#readOffsetTime}. An offset {@link ZoneOffset} holds is kept, and one beyond it gives the same
      * time of day at UTC.
      *
      * @throws java.time.DateTimeException if a field is outside its range
@@ -182,7 +182,7 @@ public final class Times {
      * from {@code offset}: ASCII octets, written as {@link #text} writes a time, but for an offset of zero, which is
      * written under {@code zReading}. The unknown offset, {@code unknownOffset} set, is {@code Z} under
      * {@link ZReading#RFC_9557} and {@code -00:00} under {@link ZReading#RFC_3339}; a known 0 is {@code +00:00} under
-     * the first and {@code Z} under the second. The reading a parser was built with writes back what its text said.
+     * the first and {@code Z} under the second. The reading a format was built with writes back what its text said.
      *
      * @return the index after the last octet written
      * @throws IllegalArgumentException if a field is outside the range a read gives it
@@ -194,15 +194,5 @@ public final class Times {
             ZReading zReading, byte[] destination, int offset) {
         return DateTimeText.writeTime(hour, minute, second, nano, offsetSeconds, unknownOffset, zReading, destination,
                 offset);
-    }
-
-    /**
-     * Makes a {@link TimeParser} that admits only the times within the bounds and on the fraction grid given. Each
-     * option is unset until given, and a parser with none set admits every time, as {@link TimeParser#ANY} does. Its
-     * parser makes the value with {@link #of} and refuses with {@link TimeRefusal#throwing()}, unless
-     * {@link TimeParser.Builder#reading} gives it other functions.
-     */
-    public static TimeParser.Builder<OffsetTime> parser() {
-        return new TimeParser.Builder<>(Times::of, TimeRefusal.throwing());
     }
 }

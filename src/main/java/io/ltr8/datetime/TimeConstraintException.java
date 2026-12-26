@@ -3,16 +3,17 @@ package io.ltr8.datetime;
 import java.time.OffsetTime;
 
 /**
- * Thrown by {@link TimeParser#parse} when the text is a time and the parser's options refuse it: a different type
- * from {@link DateTimeSyntaxException} so that text not of the form and a time outside the options are told apart.
- * {@link #constraint()} names the option. The message states the option and its value, the parser's own, and nothing
- * of the time refused, so that a refusal is safe to log; it is for reading, and may change.
+ * Thrown by a read of {@link TimeFormat} when the text is a time and the format's options refuse it, and by its write
+ * of a time they refuse: a different type from {@link DateTimeSyntaxException} so that text not of the form and a time
+ * outside the options are told apart. {@link #constraint()} names the option. The message states the option and its
+ * value, the format's own, and nothing of the time refused, so that a refusal is safe to log; it is for reading, and
+ * may change.
  */
 public final class TimeConstraintException extends DateTimeParserException {
 
     /**
-     * The option that refused the time, in the order a parser judges them. The bounds compare the time of day in
-     * UTC, as {@link TimeParser} states. A minor version may add a constraint; a caller that matches every constraint
+     * The option that refused the time, in the order a format judges them. The bounds compare the time of day in
+     * UTC, as {@link TimeFormat} states. A minor version may add a constraint; a caller that matches every constraint
      * keeps a default arm. A new kind of refusal is a change a caller sees too (see {@link DateTimeParserException}).
      */
     public enum Constraint {

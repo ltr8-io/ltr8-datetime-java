@@ -9,11 +9,12 @@ questions alike and faster, ltr8-unicode-units takes the JDK's answer itself; th
 
 It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the two spans, to and from `java.time`'s
 `LocalDate`, `OffsetTime`, `OffsetDateTime`, `Duration` and `Period`, through `Dates`, `Times`, `DateTimes`,
-`Durations` and `Periods`, and a configured parser of each that judges bounds, a grid of fractional seconds and a
-span's step. `EpochSeconds` and its parser read a count of seconds from the epoch, `["-"] 1*DIGIT`, to an `Instant`, a
-`long` and the count's text, and write it. A parser's builder binds the caller's functions, a value function that
-makes the result from the fields and a refusal that answers a refusal (`reading`), and the parser is generic in the
-value they make: a read takes them nowhere else. What the library answers is settled at the hub.
+`Durations` and `Periods`, and a format of each, `DateFormat` to `PeriodFormat`, that reads and writes the type under
+one set of options and judges bounds, a grid of fractional seconds and a span's step. `EpochSeconds` and
+`EpochSecondsFormat` read a count of seconds from the epoch, `["-"] 1*DIGIT`, to an `Instant`, a `long` and the
+count's text, and write it. A format's builder takes the options and the caller's refusals, `readRefusal` and
+`writeRefusal`, each answering the exception to throw; a read takes the caller's value function (`readValue`), and
+the format is not generic. What the library answers is settled at the hub.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
 of its own.
@@ -30,10 +31,10 @@ This repository is the Java port of the ltr8-datetime project, one library in se
   library parses strictly itself, answers with the JDK's type, and adds what the type lacks as functions over it.
   Where the JDK has no such type, or its type cannot hold the standard's value exactly, the library defines its own.
   The ports agree in their answers, not in their types.
-- **A parser refuses with a typed exception of its kind**, syntax, constraint or limit, under its family's sealed base, that
+- **A read refuses with a typed exception of its kind**, syntax, constraint or limit, under its family's sealed base, that
   carries a stable reason, constraint or limit code and an index or figure, and nothing returns null. The reason and the
   index are the contract between ports; the message is this port's own. A check that answers a boolean, with no exception,
-  may stand beside a parser.
+  stands beside it, `isValid`.
 - **A change starts from an issue at the hub**, which commits and pull requests reference as `Refs ltr8-io/ltr8-datetime#N`
   and never close: an issue that names ports is closed at the hub, when its fix is released in every port it names. No issue
   is opened in this repository, and no pull request is taken from outside the project: a change is made across every port at
@@ -181,8 +182,9 @@ Each is easy to break silently; the test that holds it is named.
 
 - The port passes the project's conformance suite at the hub commit `SUITE_PIN` names, every case, skipping none: the
   port declares no capability it lacks (`HubVectorsTest`). Each case is asked of every entry point that answers it: the
-  parser and, with no option, the facade; the value function, bound by `reading` and answered by `parse` and `tryParse`,
-  and the `java.time` value; whole and over a range; as text and as UTF-8 octets. A count of seconds is asked for each of
+  format and, with no option, the facade; the value function, given to `readValue` and `tryReadValue`, the
+  `java.time` value and the text as given, `readString`; whole and over a range; as text and as UTF-8 octets; and the
+  write of what was read, which must give the read back. A count of seconds is asked for each of
   its three answers, the `Instant`, the `long` and the text, and a case that leaves a kind of question unasked fails
   (`HubEpochSeconds`). A failing case is a defect of the port
   or of the case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a
@@ -202,7 +204,7 @@ Each is easy to break silently; the test that holds it is named.
   bound and index by every entry point (`LimitTest`). The hub's cases README lists the limits, and the port's limit
   kinds are that list (`HubVectorsTest.theReadmesLimitsAreThisPortsLimitKinds`).
 - An offset beyond `ZoneOffset`'s `±18:00`, which RFC 3339 admits to `±23:59`, is read as the same instant at UTC; a
-  caller's value function is given the offset as written, and whether it is the unknown offset under the parser's
+  caller's value function is given the offset as written, and whether it is the unknown offset under the format's
   reading of `Z` (`CallerFunctionsTest`, `ReasonTest`, `ZReadingTest`). It is the one difference of
   `docs/differences.md` that changes an answer, and the suite's rule allows it and nothing wider.
 - The JDK's values hold no mark of the unknown offset, and the library decides no zero offset of one: `Times.text`
@@ -232,8 +234,8 @@ Each is easy to break silently; the test that holds it is named.
   the exception to throw and is handed what the library's own is; `isValid` and a try read call neither refusal
   (`FormatTest.isValidAndATryReadCallNeitherRefusal`). A format's members follow one rule, `read` and the type's simple
   name, `readString`, `readValue`, their `tryRead…`, `isValid` and `write` (`FormatSurfaceTest`), and a field's type is
-  tied to its read and its write by that rule alone (`tie.TsonTieTest`). A format's read allocates what a parser's
-  does, and its write into a sink with room nothing (`FormatParseAllocationTest`).
+  tied to its read and its write by that rule alone (`tie.TsonTieTest`). A format's write into a sink with room
+  allocates nothing (`FormatParseAllocationTest`).
 - A time's bounds judge its time of day in UTC, which wraps at midnight; a date-time's the instant; a period's the
   months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds. A parse
   counts a date-time's seconds itself, as `java.time` counts them for every day of the years 0000 to 9999
@@ -249,22 +251,20 @@ Each is easy to break silently; the test that holds it is named.
   the text, a field read from it, the value it is or a writer's value, and there is no cause and no suppressed
   exception. A message states the reason and the index, or the option and its value, the caller's own
   (`RefusalHoldsNothingOfTheTextTest`).
-- No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do;
-  `of` makes one of a function for each method (`PublicSurfaceTest`, `CallerFunctionsTest`).
-- The caller's two functions are bound by a builder's `reading` alone: no read takes them, and there is no reader
-  (`PublicSurfaceTest.noReadTakesAFunctionAndNoReaderBindsThem`). Every input hands them one type, a `CharSequence`,
-  octets as a view whose every character is an octet, so that a range and an index stay in the caller's own units
-  (`CallerFunctionsTest.theBoundFunctionsReceiveWhatEachInputHandsThem`).
+- No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do, and
+  every method answers an exception, never a value (`FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
+- The caller's value function is given at the read, `readValue` and `tryReadValue`, and its refusals to the builder;
+  there is no parser and no reader (`PublicSurfaceTest.theValueFunctionsHaveExactlyTheSettledMembersAndNoParserIsLeft`).
+  Every input hands a refusal one type, a `CharSequence`, octets as a view whose every character is an octet, so that
+  a range and an index stay in the caller's own units
+  (`CallerFunctionsTest.theFunctionsReceiveWhatEachInputHandsThem`).
 - Nothing is built for a refused value: the text and the options are judged before the value function is called.
-  `tryParse` calls the bound value function and never the bound refusal, which may throw, and answers a value
-  function's null empty; `isValid` and `violation` call neither
-  (`CallerFunctionsTest.tryParseMakesItsValueWithTheBoundFunctionAndNeverCallsTheBoundRefusal`,
-  `isValidAndViolationCallNeitherFunction`, `aValueReturningNullIsNullToParseAndEmptyToTryParse`).
-- `reading` copies the builder, every option given before it, and leaves the one it is called on as it was: a builder
-  changed in place to `Builder<U>` would leave a `Builder<T>` reference that builds a parser of `U`, unchecked
-  (`CallerFunctionsTest.readingLeavesTheBuilderItIsCalledOnAsItWas`, `readingKeepsTheOptionsGivenBeforeIt`). The
-  defaults, the `java.time` value and `throwing()`, are given by each facade's `parser()`, not held in a static field
-  of the parser: `ANY` is the parser's first static, built while the class initialises.
+  A try read calls the value function and never the refusal, and answers a value function's null empty; `isValid` and
+  `violation` call neither (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
+  `isValidAndViolationCallNeitherFunction`, `aValueReturningNullIsNullToReadValueAndEmptyToTryReadValue`).
+- A builder changed after it builds leaves the format as it was, and every field of a format is final
+  (`CallerFunctionsTest.aBuilderChangedAfterItBuildsLeavesTheFormatAsItWas`, `aFormatIsImmutableByConstruction`).
+  `ANY` is each format's first static, built while the class initialises, and the facades read through it.
 - The public types and members are exactly the settled ones, and a change to them is a change to the hub's
   `docs/surface.md` (`PublicSurfaceTest`).
 - A count of seconds is `["-"] 1*DIGIT` read by the library's own scanner, with no leading `0` unless
@@ -273,10 +273,10 @@ Each is easy to break silently; the test that holds it is named.
   the `Instant`, the `long` and the text, agree for every text, and the text is the writer's, `0` for `-0` and no
   leading zero; a side of the bounds left unset is the years 0000 to 9999, and no bound passes ±999,999,999,999,999;
   a text of any number of digits is refused for its bound and never wraps (`EpochSecondsTest`, held to an oracle of
-  its own from the grammar). `parseLong` allocates nothing (`EpochSecondsParseAllocationTest`).
-- A parse allocates nothing beyond its value, but the `Optional` a `tryParse` returns, save two costs, both an
+  its own from the grammar). `parseLong` and a format's `readLong` allocate nothing (`EpochSecondsParseAllocationTest`).
+- A read allocates nothing beyond its value, but the `Optional` a try read returns, save two costs, both an
   offset's: what the JDK allocates to make the value's `ZoneOffset`, which an offset of whole quarter hours costs
   once, and, for an offset beyond `±18:00`, one value more, at UTC, which is dropped. A refusal that does not throw
-  allocates nothing, but for the view a refusal of octets is handed; and a parser bound to a caller's functions that
-  capture nothing makes a parse that allocates nothing, whatever the offset: it captures nothing per call, its
-  `tryParse` function made once when it is built (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).
+  allocates nothing, but for the view a refusal of octets is handed; and a `readValue` of a function that captures
+  nothing allocates nothing, whatever the offset, and so does a caller's refusal answering an exception made once
+  (`DateTimeParseAllocationTest`, `SpanParseAllocationTest`).
