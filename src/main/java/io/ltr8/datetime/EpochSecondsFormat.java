@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 /**
@@ -94,9 +93,10 @@ public final class EpochSecondsFormat {
 
     private EpochSecondsFormat(Builder builder) {
         this.allowLeadingZeros = builder.allowLeadingZeros;
-        this.minLength = builder.minLength;
-        this.maxLength = builder.maxLength;
-        this.maxDigits = builder.maxDigits == null ? Integer.MAX_VALUE : builder.maxDigits;
+        this.minLength = Options.minLength(builder.minLength);
+        this.maxLength = Options.maxLength(builder.maxLength);
+        this.maxDigits = builder.maxDigits == null ? Integer.MAX_VALUE : (int) (long) builder.maxDigits;
+
         this.exclusiveMin = builder.exclusiveMin == null ? NONE : builder.exclusiveMin;
         this.exclusiveMax = builder.exclusiveMax == null ? NONE : builder.exclusiveMax;
         this.least = builder.least();
@@ -329,22 +329,25 @@ public final class EpochSecondsFormat {
         return allowLeadingZeros;
     }
 
-    /** The least length of a text, in code points; 0 unless it is set. */
-    public int minLength() {
+    /** The least length of a text, in code points, in force: the one given, or 0 unless it is set. */
+    public long minLength() {
         return minLength;
     }
 
-    /** The greatest length of a text, in code points; 64 unless it is set. */
-    public int maxLength() {
+    /** The greatest length of a text, in code points, in force: the one given, or 64 unless it is set. */
+    public long maxLength() {
         return maxLength;
     }
 
     /** The most digits a count's text may have, or empty where it is unset. */
-    public OptionalInt maxDigits() {
-        return maxDigits == Integer.MAX_VALUE ? OptionalInt.empty() : OptionalInt.of(maxDigits);
+    public OptionalLong maxDigits() {
+        return maxDigits == Integer.MAX_VALUE ? OptionalLong.empty() : OptionalLong.of(maxDigits);
     }
 
-    /** The least count admitted, the year 0000's where no lower bound is set, or empty where {@code exclusiveMin} is. */
+    /**
+     * The least count admitted, in force: the one given, or the year 0000's, -62,167,219,200, where no lower bound is
+     * set; empty where {@code exclusiveMin} is, which then holds.
+     */
     public OptionalLong min() {
         return lower == Constraint.MIN ? OptionalLong.of(least) : OptionalLong.empty();
     }
@@ -353,7 +356,10 @@ public final class EpochSecondsFormat {
         return exclusiveMin == NONE ? OptionalLong.empty() : OptionalLong.of(exclusiveMin);
     }
 
-    /** The greatest count admitted, the year 9999's where no upper bound is set, or empty where {@code exclusiveMax} is. */
+    /**
+     * The greatest count admitted, in force: the one given, or the year 9999's last second, 253,402,300,799, where no
+     * upper bound is set; empty where {@code exclusiveMax} is, which then holds.
+     */
     public OptionalLong max() {
         return upper == Constraint.MAX ? OptionalLong.of(greatest) : OptionalLong.empty();
     }
@@ -648,9 +654,9 @@ public final class EpochSecondsFormat {
     public static final class Builder {
 
         private boolean allowLeadingZeros;
-        private int minLength;
-        private int maxLength = Options.DEFAULT_MAX_LENGTH;
-        private Integer maxDigits;
+        private Long minLength;
+        private Long maxLength;
+        private Long maxDigits;
         private Long min;
         private Long exclusiveMin;
         private Long max;
@@ -673,7 +679,7 @@ public final class EpochSecondsFormat {
         }
 
         /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
-        public Builder maxLength(int maxLength) {
+        public Builder maxLength(long maxLength) {
             this.maxLength = maxLength;
             return this;
         }
@@ -686,13 +692,13 @@ public final class EpochSecondsFormat {
          * judged: under 15, {@code 1000000000000000} is refused at index 15 and {@code -1000000000000000} at 16. A
          * figure above {@code maxLength} is one no text reaches.
          */
-        public Builder maxDigits(int maxDigits) {
+        public Builder maxDigits(long maxDigits) {
             this.maxDigits = maxDigits;
             return this;
         }
 
         /** The least length of a text, in code points: 0 unless it is given, which is none. */
-        public Builder minLength(int minLength) {
+        public Builder minLength(long minLength) {
             this.minLength = minLength;
             return this;
         }
@@ -745,7 +751,8 @@ public final class EpochSecondsFormat {
          *         and either exclusive
          */
         public EpochSecondsFormat build() {
-            Options.checkLengths(minLength, maxLength);
+            Options.checkLengths(minLength == null ? 0 : minLength,
+                    maxLength == null ? Options.DEFAULT_MAX_LENGTH : maxLength);
             if (maxDigits != null && (maxDigits < 1 || maxDigits > Options.GREATEST_MAX_LENGTH)) {
                 throw new IllegalArgumentException("maxDigits " + maxDigits + " is not 1 to "
                         + Options.GREATEST_MAX_LENGTH);

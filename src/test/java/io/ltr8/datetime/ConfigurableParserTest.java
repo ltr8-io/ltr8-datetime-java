@@ -10,7 +10,7 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 class ConfigurableParserTest {
@@ -33,10 +33,10 @@ class ConfigurableParserTest {
                 List.of(DateFormat.STANDARD.min(), DateFormat.STANDARD.exclusiveMin(), DateFormat.STANDARD.max(),
                         DateFormat.STANDARD.exclusiveMax()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty()), List.of(TimeFormat.STANDARD.min(), TimeFormat.STANDARD.exclusiveMin(),
+                OptionalLong.empty()), List.of(TimeFormat.STANDARD.min(), TimeFormat.STANDARD.exclusiveMin(),
                 TimeFormat.STANDARD.max(), TimeFormat.STANDARD.exclusiveMax(), TimeFormat.STANDARD.fractionDigits()));
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty()), List.of(DateTimeFormat.STANDARD.min(), DateTimeFormat.STANDARD.exclusiveMin(),
+                OptionalLong.empty()), List.of(DateTimeFormat.STANDARD.min(), DateTimeFormat.STANDARD.exclusiveMin(),
                 DateTimeFormat.STANDARD.max(), DateTimeFormat.STANDARD.exclusiveMax(),
                 DateTimeFormat.STANDARD.fractionDigits()));
         assertEquals(date("0000-01-01"), DateFormat.STANDARD.readLocalDate("0000-01-01"));
@@ -53,12 +53,12 @@ class ConfigurableParserTest {
         TimeFormat times = TimeFormat.builder().min(time("09:00:00+01:00")).exclusiveMax(time("17:00:00Z"))
                 .fractionDigits(3).build();
         assertEquals(List.of(Optional.of(time("09:00:00+01:00")), Optional.empty(), Optional.empty(),
-                Optional.of(time("17:00:00Z")), OptionalInt.of(3)), List.of(times.min(), times.exclusiveMin(),
+                Optional.of(time("17:00:00Z")), OptionalLong.of(3)), List.of(times.min(), times.exclusiveMin(),
                 times.max(), times.exclusiveMax(), times.fractionDigits()));
         DateTimeFormat dateTimes = DateTimeFormat.builder().min(dateTime("2026-01-01T00:00:00Z")).min(
                 dateTime("2026-06-01T00:00:00+10:00")).fractionDigits(0).build();
         assertEquals(Optional.of(dateTime("2026-06-01T00:00:00+10:00")), dateTimes.min());
-        assertEquals(OptionalInt.of(0), dateTimes.fractionDigits());
+        assertEquals(OptionalLong.of(0), dateTimes.fractionDigits());
     }
 
     @Test
@@ -279,8 +279,8 @@ class ConfigurableParserTest {
                 () -> TimeFormat.builder().fractionDigits(10).build());
         assertRefused("fractionDigits is -1, outside 0 to 9, the fractional-second digits of a nanosecond",
                 () -> DateTimeFormat.builder().fractionDigits(-1).build());
-        assertEquals(OptionalInt.of(9), TimeFormat.builder().fractionDigits(9).build().fractionDigits());
-        assertEquals(OptionalInt.of(0), DateTimeFormat.builder().fractionDigits(0).build().fractionDigits());
+        assertEquals(OptionalLong.of(9), TimeFormat.builder().fractionDigits(9).build().fractionDigits());
+        assertEquals(OptionalLong.of(0), DateTimeFormat.builder().fractionDigits(0).build().fractionDigits());
     }
 
     @Test

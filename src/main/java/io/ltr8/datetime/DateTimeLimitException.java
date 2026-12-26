@@ -26,10 +26,10 @@ public final class DateTimeLimitException extends DateTimeParserException {
     }
 
     private final Limit limit;
-    private final int bound;
+    private final long bound;
     private final int index;
 
-    DateTimeLimitException(Limit limit, int bound, int index) {
+    DateTimeLimitException(Limit limit, long bound, int index) {
         super(switch (limit) {
             case FRACTION_LENGTH -> "the fraction has more than " + bound + " digits, the next at index " + index
                     + ", finer than a nanosecond, the finest resolution java.time holds";
@@ -45,7 +45,7 @@ public final class DateTimeLimitException extends DateTimeParserException {
     }
 
     /** The figure the text passed, as {@link Limit} gives each: 9 digits for {@link Limit#FRACTION_LENGTH}. */
-    public int bound() {
+    public long bound() {
         return bound;
     }
 

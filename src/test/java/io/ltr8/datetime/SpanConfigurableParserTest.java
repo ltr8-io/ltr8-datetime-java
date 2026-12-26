@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.time.Period;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 class SpanConfigurableParserTest {
@@ -17,7 +17,7 @@ class SpanConfigurableParserTest {
     @Test
     void theReadyMadeParsersSetNoOptionAndAdmitEveryValue() {
         assertEquals(List.of(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                OptionalInt.empty(), Optional.empty()), List.of(DurationFormat.STANDARD.min(),
+                OptionalLong.empty(), Optional.empty()), List.of(DurationFormat.STANDARD.min(),
                 DurationFormat.STANDARD.exclusiveMin(), DurationFormat.STANDARD.max(),
                 DurationFormat.STANDARD.exclusiveMax(),
                 DurationFormat.STANDARD.fractionDigits(), DurationFormat.STANDARD.multipleOf()));
@@ -33,7 +33,7 @@ class SpanConfigurableParserTest {
         DurationFormat durations = DurationFormat.builder().exclusiveMin(Duration.ZERO).max(Duration.ofHours(1))
                 .fractionDigits(3).multipleOf(Duration.ofMinutes(1)).multipleOf(Duration.ofMinutes(15)).build();
         assertEquals(List.of(Optional.empty(), Optional.of(Duration.ZERO), Optional.of(Duration.ofHours(1)),
-                Optional.empty(), OptionalInt.of(3), Optional.of(Duration.ofMinutes(15))), List.of(durations.min(),
+                Optional.empty(), OptionalLong.of(3), Optional.of(Duration.ofMinutes(15))), List.of(durations.min(),
                 durations.exclusiveMin(), durations.max(), durations.exclusiveMax(), durations.fractionDigits(),
                 durations.multipleOf()));
         PeriodFormat periods = PeriodFormat.builder().min(Period.ofMonths(1)).exclusiveMax(Period.ofYears(2))

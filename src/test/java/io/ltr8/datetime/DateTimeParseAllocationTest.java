@@ -245,7 +245,7 @@ class DateTimeParseAllocationTest {
         ledger.none("TimeFormat.STANDARD.isValid refused", () -> sink = TimeFormat.STANDARD.isValid(TIME_REFUSED));
         ledger.throwsAtMost("TimeFormat.STANDARD.read refused for a limit \"" + TIME_PAST + "\"",
                 DateTimeLimitException.class,
-                () -> sink = TimeFormat.STANDARD.readOffsetTime(TIME_PAST), 2968);
+                () -> sink = TimeFormat.STANDARD.readOffsetTime(TIME_PAST), 2976);
         ledger.none("TimeFormat.STANDARD.tryRead refused for a limit", () ->
                 sink = TimeFormat.STANDARD.tryReadOffsetTime(TIME_PAST));
         ledger.none("TimeFormat.STANDARD.isValid refused for a limit", () -> sink = TimeFormat.STANDARD.isValid(
@@ -274,7 +274,7 @@ class DateTimeParseAllocationTest {
                 OPTIONAL);
         ledger.none("a bounded format .isValid", () -> sink = TIME_CONFIGURED.isValid(TIME));
         ledger.throwsAtMost("a bounded format .read refused \"" + TIME_OUTSIDE + "\"", TimeConstraintException.class,
-                () -> sink = TIME_CONFIGURED.readOffsetTime(TIME_OUTSIDE), 2800);
+                () -> sink = TIME_CONFIGURED.readOffsetTime(TIME_OUTSIDE), 2808);
         ledger.none("a bounded format .tryRead refused", () -> sink = TIME_CONFIGURED.tryReadOffsetTime(TIME_OUTSIDE));
         ledger.none("a bounded format .isValid refused", () -> sink = TIME_CONFIGURED.isValid(TIME_OUTSIDE));
         ledger.none("a bounded format reading the caller's functions, refused",
@@ -319,7 +319,7 @@ class DateTimeParseAllocationTest {
                 DATE_TIME_REFUSED));
         ledger.throwsAtMost("DateTimeFormat.STANDARD.read refused for a limit \"" + DATE_TIME_PAST + "\"",
                 DateTimeLimitException.class, () -> sink = DateTimeFormat.STANDARD.readOffsetDateTime(DATE_TIME_PAST),
-                2968);
+                2976);
         ledger.none("DateTimeFormat.STANDARD.tryRead refused for a limit", () ->
                 sink = DateTimeFormat.STANDARD.tryReadOffsetDateTime(DATE_TIME_PAST));
         ledger.none("DateTimeFormat.STANDARD.isValid refused for a limit", () -> sink = DateTimeFormat.STANDARD.isValid(
@@ -353,7 +353,7 @@ class DateTimeParseAllocationTest {
         ledger.none("a bounded format .isValid", () -> sink = DATE_TIME_CONFIGURED.isValid(DATE_TIME));
         ledger.throwsAtMost("a bounded format .read refused \"" + DATE_TIME_OUTSIDE + "\"",
                 DateTimeConstraintException.class, () -> sink = DATE_TIME_CONFIGURED.readOffsetDateTime(
-                DATE_TIME_OUTSIDE), 2800);
+                DATE_TIME_OUTSIDE), 2808);
         ledger.none("a bounded format .tryRead refused", () -> sink = DATE_TIME_CONFIGURED.tryReadOffsetDateTime(
                 DATE_TIME_OUTSIDE));
         ledger.none("a bounded format .isValid refused", () -> sink = DATE_TIME_CONFIGURED.isValid(DATE_TIME_OUTSIDE));

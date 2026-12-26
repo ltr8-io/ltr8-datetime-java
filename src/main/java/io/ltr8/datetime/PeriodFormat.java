@@ -7,6 +7,7 @@ import java.time.Period;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * Reads a period and writes it, under one set of options: from {@link #builder()}. Immutable, and as safe to share
@@ -93,8 +94,8 @@ public final class PeriodFormat {
     private final WriteRefusal writeRefusal;
 
     private PeriodFormat(Builder builder) {
-        this.minLength = builder.minLength;
-        this.maxLength = builder.maxLength;
+        this.minLength = Options.minLength(builder.minLength);
+        this.maxLength = Options.maxLength(builder.maxLength);
         this.min = builder.min;
         this.exclusiveMin = builder.exclusiveMin;
         this.max = builder.max;
@@ -285,13 +286,13 @@ public final class PeriodFormat {
         return Optional.ofNullable(broken(months));
     }
 
-    /** The least length of a text, in code points; 0 unless it is set. */
-    public int minLength() {
+    /** The least length of a text, in code points, in force: the one given, or 0 unless it is set. */
+    public long minLength() {
         return minLength;
     }
 
-    /** The greatest length of a text, in code points; 64 unless it is set. */
-    public int maxLength() {
+    /** The greatest length of a text, in code points, in force: the one given, or 64 unless it is set. */
+    public long maxLength() {
         return maxLength;
     }
 
@@ -469,7 +470,7 @@ public final class PeriodFormat {
     }
 
     /** The figure of {@code constraint} a {@link PeriodConstraintException} states: a length. */
-    int figure(Constraint constraint) {
+    long figure(Constraint constraint) {
         return constraint == Constraint.MIN_LENGTH ? minLength : maxLength;
     }
 
@@ -607,8 +608,8 @@ public final class PeriodFormat {
      */
     public static final class Builder {
 
-        private int minLength;
-        private int maxLength = Options.DEFAULT_MAX_LENGTH;
+        private Long minLength;
+        private Long maxLength;
         private Period min;
         private Period exclusiveMin;
         private Period max;
@@ -621,13 +622,13 @@ public final class PeriodFormat {
         }
 
         /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
-        public Builder maxLength(int maxLength) {
+        public Builder maxLength(long maxLength) {
             this.maxLength = maxLength;
             return this;
         }
 
         /** The least length of a text, in code points: 0 unless it is given, which is none. */
-        public Builder minLength(int minLength) {
+        public Builder minLength(long minLength) {
             this.minLength = minLength;
             return this;
         }
@@ -685,7 +686,8 @@ public final class PeriodFormat {
          *         where {@code multipleOf} is not more than zero months
          */
         public PeriodFormat build() {
-            Options.checkLengths(minLength, maxLength);
+            Options.checkLengths(minLength == null ? 0 : minLength,
+                    maxLength == null ? Options.DEFAULT_MAX_LENGTH : maxLength);
             Options.checkNoDays("min", min);
             Options.checkNoDays("exclusiveMin", exclusiveMin);
             Options.checkNoDays("max", max);

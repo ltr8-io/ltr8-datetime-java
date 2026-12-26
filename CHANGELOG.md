@@ -28,6 +28,12 @@ port; its patch is this port's own.
 - **A value function's null is a `NullPointerException`** (the same experiment). `readValue` and `tryReadValue`
   throw it, "the value function returned null", where 1.0.0's parser answered the null and its try parse answered
   empty, so that no read answers null and a try read's empty is a refusal alone.
+- **A figure is a `long`** (the same experiment). The builders' `minLength`, `maxLength`, `fractionDigits` and
+  `maxDigits` take a `long`, and `build` refuses one out of range without narrowing it. `minLength()` and
+  `maxLength()` answer a `long`, the length in force, where 1.0.0's parser answered an `int`; `fractionDigits()` and
+  `maxDigits()` answer an `OptionalLong`, where it answered an `OptionalInt`. Every exception's `bound()` is a `long`:
+  `DateTimeLimitException`'s and each constraint exception's was an `int`. A time's, a date-time's, a duration's and
+  a period's constraint refusal, and a time's and a date-time's limit refusal, allocate 8 bytes more for it.
 - **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
   `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
   refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller

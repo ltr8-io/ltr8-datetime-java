@@ -170,7 +170,7 @@ class SpanParseAllocationTest {
                 answered(() -> sink = DURATION_READING.readValue(DURATION_PAST, DURATION_FIELDS)));
 
         ledger.throwsAtMost("DurationFormat.STANDARD.read refused for its length", DurationConstraintException.class,
-                () -> sink = DurationFormat.STANDARD.readDuration(LONG), 2800);
+                () -> sink = DurationFormat.STANDARD.readDuration(LONG), 2808);
         ledger.none("DurationFormat.STANDARD.tryRead refused for its length", () ->
                 sink = DurationFormat.STANDARD.tryReadDuration(LONG));
         ledger.none("DurationFormat.STANDARD.isValid refused for its length", () ->
@@ -207,7 +207,7 @@ class SpanParseAllocationTest {
         ledger.none("a configured format .isValid", () -> sink = DURATION_CONFIGURED.isValid(DURATION));
         ledger.throwsAtMost("a configured format .parse refused \"" + DURATION_OUTSIDE + "\"",
                 DurationConstraintException.class, () -> sink = DURATION_CONFIGURED.readDuration(DURATION_OUTSIDE),
-                2800);
+                2808);
         ledger.none("a configured format .tryParse refused", () -> sink = DURATION_CONFIGURED.tryReadDuration(
                 DURATION_OUTSIDE));
         ledger.none("a configured format .isValid refused", () -> sink = DURATION_CONFIGURED.isValid(DURATION_OUTSIDE));
@@ -259,7 +259,7 @@ class SpanParseAllocationTest {
                 answered(() -> sink = PERIOD_READING.readValue(PERIOD_PAST, PERIOD_FIELDS)));
 
         ledger.throwsAtMost("PeriodFormat.STANDARD.read refused for its length", PeriodConstraintException.class,
-                () -> sink = PeriodFormat.STANDARD.readPeriod(LONG), 2800);
+                () -> sink = PeriodFormat.STANDARD.readPeriod(LONG), 2808);
         ledger.none("PeriodFormat.STANDARD.tryRead refused for its length", () ->
                 sink = PeriodFormat.STANDARD.tryReadPeriod(LONG));
         ledger.none("PeriodFormat.STANDARD.isValid refused for its length", () -> sink = PeriodFormat.STANDARD.isValid(
@@ -294,7 +294,7 @@ class SpanParseAllocationTest {
                 value, OPTIONAL);
         ledger.none("a configured format .isValid", () -> sink = PERIOD_CONFIGURED.isValid(PERIOD));
         ledger.throwsAtMost("a configured format .parse refused \"" + PERIOD_OUTSIDE + "\"",
-                PeriodConstraintException.class, () -> sink = PERIOD_CONFIGURED.readPeriod(PERIOD_OUTSIDE), 2800);
+                PeriodConstraintException.class, () -> sink = PERIOD_CONFIGURED.readPeriod(PERIOD_OUTSIDE), 2808);
         ledger.none("a configured format .tryParse refused", () -> sink = PERIOD_CONFIGURED.tryReadPeriod(
                 PERIOD_OUTSIDE));
         ledger.none("a configured format .isValid refused", () -> sink = PERIOD_CONFIGURED.isValid(PERIOD_OUTSIDE));

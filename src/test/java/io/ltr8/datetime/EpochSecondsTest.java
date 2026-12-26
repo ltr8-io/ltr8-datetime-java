@@ -22,7 +22,6 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Random;
 import java.util.Set;
@@ -664,20 +663,20 @@ class EpochSecondsTest {
         EpochSecondsFormat any = EpochSecondsFormat.STANDARD;
         assertEquals(List.of(OptionalLong.of(LEAST), OptionalLong.empty(), OptionalLong.of(GREATEST),
                 OptionalLong.empty()), List.of(any.min(), any.exclusiveMin(), any.max(), any.exclusiveMax()));
-        assertEquals(List.of(false, 0, 64), List.of(any.allowLeadingZeros(), any.minLength(), any.maxLength()));
+        assertEquals(List.of(false, 0L, 64L), List.of(any.allowLeadingZeros(), any.minLength(), any.maxLength()));
         EpochSecondsFormat set = EpochSecondsFormat.builder().exclusiveMin(-3).max(5).max(9).allowLeadingZeros(true)
                 .minLength(2).maxLength(100).build();
         assertEquals(List.of(OptionalLong.empty(), OptionalLong.of(-3), OptionalLong.of(9), OptionalLong.empty()),
                 List.of(set.min(), set.exclusiveMin(), set.max(), set.exclusiveMax()));
-        assertEquals(List.of(true, 2, 100), List.of(set.allowLeadingZeros(), set.minLength(), set.maxLength()));
+        assertEquals(List.of(true, 2L, 100L), List.of(set.allowLeadingZeros(), set.minLength(), set.maxLength()));
         EpochSecondsFormat upper = EpochSecondsFormat.builder().exclusiveMax(0).build();
         assertEquals(List.of(OptionalLong.of(LEAST), OptionalLong.empty(), OptionalLong.empty(), OptionalLong.of(0)),
                 List.of(upper.min(), upper.exclusiveMin(), upper.max(), upper.exclusiveMax()));
         assertFalse(EpochSecondsFormat.builder().allowLeadingZeros(true).allowLeadingZeros(false).build()
                 .allowLeadingZeros());
-        assertEquals(OptionalInt.empty(), any.maxDigits());
-        assertEquals(OptionalInt.of(15), EpochSecondsFormat.builder().maxDigits(9).maxDigits(15).build().maxDigits());
-        assertEquals(OptionalInt.of(512), EpochSecondsFormat.builder().maxDigits(512).build().maxDigits());
+        assertEquals(OptionalLong.empty(), any.maxDigits());
+        assertEquals(OptionalLong.of(15), EpochSecondsFormat.builder().maxDigits(9).maxDigits(15).build().maxDigits());
+        assertEquals(OptionalLong.of(512), EpochSecondsFormat.builder().maxDigits(512).build().maxDigits());
         assertDigit(2, () -> EpochSecondsFormat.builder().maxDigits(2).build().readValue("123", t -> t));
     }
 

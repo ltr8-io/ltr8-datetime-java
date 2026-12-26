@@ -68,7 +68,7 @@ public final class EpochSecondsConstraintException extends DateTimeParserExcepti
      * constraint, which judges the count and not its text. A {@code maxLength} of 512, the most it may be set to, is
      * one no option moves further.
      */
-    public int bound() {
+    public long bound() {
         return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? (int) figure : -1;
     }
 }

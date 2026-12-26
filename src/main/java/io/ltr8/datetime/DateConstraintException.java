@@ -54,7 +54,7 @@ public final class DateConstraintException extends DateTimeParserException {
      * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a date judges the
      * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
      */
-    public int bound() {
+    public long bound() {
         return -1;
     }
 }

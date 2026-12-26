@@ -409,8 +409,8 @@ class CallerFunctionsTest {
         DurationFormat.Builder durations = DurationFormat.builder().maxLength(8);
         DurationFormat durationsBuilt = durations.build();
         durations.maxLength(16);
-        assertEquals(8, durationsBuilt.maxLength());
-        assertEquals(16, durations.build().maxLength());
+        assertEquals(8L, durationsBuilt.maxLength());
+        assertEquals(16L, durations.build().maxLength());
         assertThrows(DurationConstraintException.class, () -> durationsBuilt.readDuration("PT0000001H"));
     }
 

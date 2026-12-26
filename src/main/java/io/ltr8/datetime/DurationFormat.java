@@ -6,7 +6,7 @@ import io.ltr8.datetime.SpanSyntaxException.Reason;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalInt;
+import java.util.OptionalLong;
 
 /**
  * Reads a duration and writes it, under one set of options: from {@link #builder()}. Immutable, and as safe to share
@@ -89,7 +89,7 @@ public final class DurationFormat {
     private final Duration exclusiveMin;
     private final Duration max;
     private final Duration exclusiveMax;
-    private final Integer fractionDigits;
+    private final Long fractionDigits;
     private final Duration multipleOf;
     private final int fractionStep;
     /** Each bound in nanoseconds, which every one fits, so that a duration read is judged on its sum. */
@@ -103,8 +103,8 @@ public final class DurationFormat {
     private final WriteRefusal writeRefusal;
 
     private DurationFormat(Builder builder, int fractionStep) {
-        this.minLength = builder.minLength;
-        this.maxLength = builder.maxLength;
+        this.minLength = Options.minLength(builder.minLength);
+        this.maxLength = Options.maxLength(builder.maxLength);
         this.min = builder.min;
         this.exclusiveMin = builder.exclusiveMin;
         this.max = builder.max;
@@ -297,13 +297,13 @@ public final class DurationFormat {
         return Optional.ofNullable(broken(seconds, nano, true, WriteRefusal.throwing(), null));
     }
 
-    /** The least length of a text, in code points; 0 unless it is set. */
-    public int minLength() {
+    /** The least length of a text, in code points, in force: the one given, or 0 unless it is set. */
+    public long minLength() {
         return minLength;
     }
 
-    /** The greatest length of a text, in code points; 64 unless it is set. */
-    public int maxLength() {
+    /** The greatest length of a text, in code points, in force: the one given, or 64 unless it is set. */
+    public long maxLength() {
         return maxLength;
     }
 
@@ -323,8 +323,9 @@ public final class DurationFormat {
         return Optional.ofNullable(exclusiveMax);
     }
 
-    public OptionalInt fractionDigits() {
-        return fractionDigits == null ? OptionalInt.empty() : OptionalInt.of(fractionDigits);
+    /** The digits of a second a value is held to a whole number of, as given, or empty where it is unset. */
+    public OptionalLong fractionDigits() {
+        return Options.given(fractionDigits);
     }
 
     public Optional<Duration> multipleOf() {
@@ -505,7 +506,7 @@ public final class DurationFormat {
     }
 
     /** The figure of {@code constraint} a {@link DurationConstraintException} states, a length or the digits. */
-    int figure(Constraint constraint) {
+    long figure(Constraint constraint) {
         return switch (constraint) {
             case MIN_LENGTH -> minLength;
             case MAX_LENGTH -> maxLength;
@@ -648,13 +649,13 @@ public final class DurationFormat {
      */
     public static final class Builder {
 
-        private int minLength;
-        private int maxLength = Options.DEFAULT_MAX_LENGTH;
+        private Long minLength;
+        private Long maxLength;
         private Duration min;
         private Duration exclusiveMin;
         private Duration max;
         private Duration exclusiveMax;
-        private Integer fractionDigits;
+        private Long fractionDigits;
         private Duration multipleOf;
         private ReadRefusal readRefusal = ReadRefusal.throwing();
         private WriteRefusal writeRefusal = WriteRefusal.throwing();
@@ -663,13 +664,13 @@ public final class DurationFormat {
         }
 
         /** The greatest length of a text, in code points: 64 unless it is given, and 1 to 512. */
-        public Builder maxLength(int maxLength) {
+        public Builder maxLength(long maxLength) {
             this.maxLength = maxLength;
             return this;
         }
 
         /** The least length of a text, in code points: 0 unless it is given, which is none. */
-        public Builder minLength(int minLength) {
+        public Builder minLength(long minLength) {
             this.minLength = minLength;
             return this;
         }
@@ -702,7 +703,7 @@ public final class DurationFormat {
          * Admits only a duration that is a whole number of 10<sup>-N</sup> seconds, {@code N} at most 9. It
          * constrains the value and not a spelling: {@code PT0.50S} is admitted under 1, being half a second.
          */
-        public Builder fractionDigits(int fractionDigits) {
+        public Builder fractionDigits(long fractionDigits) {
             this.fractionDigits = fractionDigits;
             return this;
         }
@@ -737,7 +738,8 @@ public final class DurationFormat {
          *         2<sup>63</sup> - 1 nanoseconds, which no text reads to
          */
         public DurationFormat build() {
-            Options.checkLengths(minLength, maxLength);
+            Options.checkLengths(minLength == null ? 0 : minLength,
+                    maxLength == null ? Options.DEFAULT_MAX_LENGTH : maxLength);
             Options.checkBounds(min, exclusiveMin, max, exclusiveMax, Duration::compareTo);
             int fractionStep = fractionDigits == null ? 1 : Options.fractionStep(fractionDigits);
             if (multipleOf != null && (multipleOf.isZero() || multipleOf.isNegative())) {

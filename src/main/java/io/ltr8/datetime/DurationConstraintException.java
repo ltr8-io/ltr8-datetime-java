@@ -46,10 +46,10 @@ public final class DurationConstraintException extends SpanParserException {
 
     private final Constraint constraint;
     /** The option's figure, a length or {@code fractionDigits}; or 0, where the option is a {@code Duration}. */
-    private final int figure;
+    private final long figure;
     private final Duration value;
 
-    DurationConstraintException(Constraint constraint, int figure) {
+    DurationConstraintException(Constraint constraint, long figure) {
         super(null);
         this.constraint = constraint;
         this.figure = figure;
@@ -65,7 +65,7 @@ public final class DurationConstraintException extends SpanParserException {
 
     @Override
     public String getMessage() {
-        return Options.refusal("duration", constraint.name(), value == null ? Integer.toString(figure) : value.toString());
+        return Options.refusal("duration", constraint.name(), value == null ? Long.toString(figure) : value.toString());
     }
 
     /** The option that refused the text or the duration. */
@@ -79,7 +79,7 @@ public final class DurationConstraintException extends SpanParserException {
      * constraint, which judges the duration and not its text. A {@code maxLength} of 512, the most it may be set to, is
      * one no option moves further.
      */
-    public int bound() {
+    public long bound() {
         return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;
     }
 }

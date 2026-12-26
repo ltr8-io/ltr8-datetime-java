@@ -43,10 +43,10 @@ public final class PeriodConstraintException extends SpanParserException {
 
     private final Constraint constraint;
     /** The option's figure, a length; or 0, where the option is a {@code Period}. */
-    private final int figure;
+    private final long figure;
     private final Period value;
 
-    PeriodConstraintException(Constraint constraint, int figure) {
+    PeriodConstraintException(Constraint constraint, long figure) {
         super(null);
         this.constraint = constraint;
         this.figure = figure;
@@ -62,7 +62,7 @@ public final class PeriodConstraintException extends SpanParserException {
 
     @Override
     public String getMessage() {
-        return Options.refusal("period", constraint.name(), value == null ? Integer.toString(figure) : value.toString());
+        return Options.refusal("period", constraint.name(), value == null ? Long.toString(figure) : value.toString());
     }
 
     /** The option that refused the text or the period. */
@@ -76,7 +76,7 @@ public final class PeriodConstraintException extends SpanParserException {
      * constraint, which judges the period and not its text. A {@code maxLength} of 512, the most it may be set to, is
      * one no option moves further.
      */
-    public int bound() {
+    public long bound() {
         return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;
     }
 }

@@ -127,6 +127,26 @@ class LengthBoundTest {
 
     /** Two units are at least one code point, so a text of more than twice the bound is past it, read or not. */
     @Test
+    void aFigureOptionIsALongAndBuildRefusesOneOutOfRangeWithoutNarrowingIt() {
+        long wide = (1L << 32) + 64;
+        List<Runnable> builds = List.of(
+                () -> DurationFormat.builder().maxLength(wide).build(),
+                () -> DurationFormat.builder().minLength(Long.MIN_VALUE).build(),
+                () -> PeriodFormat.builder().maxLength(Long.MAX_VALUE).build(),
+                () -> EpochSecondsFormat.builder().maxLength(wide).build(),
+                () -> EpochSecondsFormat.builder().maxDigits(wide).build(),
+                () -> TimeFormat.builder().fractionDigits((1L << 32) + 3).build(),
+                () -> DateTimeFormat.builder().fractionDigits(Long.MIN_VALUE).build(),
+                () -> DurationFormat.builder().fractionDigits(wide).build());
+        for (Runnable build : builds) {
+            String message = assertThrows(IllegalArgumentException.class, build::run).getMessage();
+            assertTrue(message.contains(Long.toString(wide)) || message.contains("9223372036854775807")
+                    || message.contains("-9223372036854775808") || message.contains("4294967299"), message);
+        }
+        assertEquals(512L, EpochSecondsFormat.builder().maxLength(512L).build().maxLength());
+    }
+
+    @Test
     void noCharacterIsReadOfATextOfMoreThanTwiceTheBoundInUnits() {
         for (int length : new int[] {129, 1 << 20, Integer.MAX_VALUE}) {
             for (String repeated : new String[] {"0", " ", "\uD800", "\uD83D\uDE00"}) {
@@ -276,14 +296,14 @@ class LengthBoundTest {
         assertEquals(message, assertThrows(IllegalArgumentException.class, PeriodFormat.builder().minLength(65)::build)
                 .getMessage());
         DurationFormat durations = DurationFormat.builder().minLength(4).maxLength(4).build();
-        assertEquals(List.of(4, 4), List.of(durations.minLength(), durations.maxLength()));
+        assertEquals(List.of(4L, 4L), List.of(durations.minLength(), durations.maxLength()));
         assertEquals(List.of(false, true, false), List.of(durations.isValid("P1D"), durations.isValid("P10D"),
                 durations.isValid("P100D")));
         PeriodFormat periods = PeriodFormat.builder().minLength(4).maxLength(4).build();
-        assertEquals(List.of(4, 4), List.of(periods.minLength(), periods.maxLength()));
+        assertEquals(List.of(4L, 4L), List.of(periods.minLength(), periods.maxLength()));
         assertEquals(List.of(false, true, false), List.of(periods.isValid("P1Y"), periods.isValid("P10Y"),
                 periods.isValid("P100Y")));
-        assertEquals(List.of(0, 64, 0, 64), List.of(
+        assertEquals(List.of(0L, 64L, 0L, 64L), List.of(
                 DurationFormat.STANDARD.minLength(), DurationFormat.STANDARD.maxLength(),
                 PeriodFormat.STANDARD.minLength(), PeriodFormat.STANDARD.maxLength()));
     }

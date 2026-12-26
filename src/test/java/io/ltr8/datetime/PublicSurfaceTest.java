@@ -158,12 +158,12 @@ class PublicSurfaceTest {
         assertEquals(Set.of("reason()"), publicMembers(SpanTextException.class));
         assertEquals(Set.of("limit()", "bound()", "index()"), publicMembers(DateTimeLimitException.class));
         assertEquals(Set.of("limit()", "bound()", "index()"), publicMembers(SpanLimitException.class));
-        assertEquals(int.class, accessor(DateTimeLimitException.class, "bound").getReturnType());
+        assertEquals(long.class, accessor(DateTimeLimitException.class, "bound").getReturnType());
         assertEquals(long.class, accessor(SpanLimitException.class, "bound").getReturnType());
         for (Class<?> type : List.of(DateConstraintException.class, TimeConstraintException.class,
                 DateTimeConstraintException.class, DurationConstraintException.class, PeriodConstraintException.class,
                 EpochSecondsConstraintException.class)) {
-            assertEquals(int.class, accessor(type, "bound").getReturnType(), type.getSimpleName());
+            assertEquals(long.class, accessor(type, "bound").getReturnType(), type.getSimpleName());
         }
         assertEquals(Set.of(), publicMembers(DateTimeParserException.class));
         assertEquals(Set.of(), publicMembers(SpanParserException.class));

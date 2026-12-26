@@ -720,7 +720,8 @@ final class HubEpochSeconds {
         } catch (EpochSecondsConstraintException e) {
             boolean length = e.constraint() == EpochSecondsConstraintException.Constraint.MIN_LENGTH
                     || e.constraint() == EpochSecondsConstraintException.Constraint.MAX_LENGTH;
-            return new Refusal(null, length || e.bound() != -1 ? e.bound() : null, e.constraint().name(), false);
+            return new Refusal(null, length || e.bound() != -1 ? Integer.valueOf(Math.toIntExact(e.bound())) : null,
+                    e.constraint().name(), false);
         }
     }
 }

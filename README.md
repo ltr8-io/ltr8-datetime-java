@@ -248,7 +248,7 @@ as `bound()` and its `index()`:
 | `MAGNITUDE` | a duration | its magnitude in nanoseconds, a signed 64-bit count | 9223372036854775807, 2<sup>63</sup> - 1 | the first digit of the component that takes it past |
 | `MONTHS_RANGE` | a period | its months, a signed 32-bit count | 2147483647, or -2147483648 for a negative period | the first digit of the component that takes it past |
 
-`DateTimeLimitException.bound()` is an `int`, and `SpanLimitException.bound()` a `long`, to hold the magnitude.
+Every `bound()` is a `long`, a limit's and a constraint's alike, so a figure is read the same in each.
 
 ## The bound on a span's length
 
@@ -470,6 +470,15 @@ written `Z`, as `Instant.toString()` writes it. Under `RFC_3339` the unknown off
 reads `Z` as a known 0 and writes it back as `Z` sets `zeroOffset(ZeroOffset.KNOWN)`. A write given a `ZeroOffset`
 uses that one. The option is no constraint and changes no read.
 
+**An accessor answers what holds in the format.** An option with a default answers the value in force, the default
+included: `minLength()` and `maxLength()` answer a `long`, 0 and 64 unless set; `zReading()` and `zeroOffset()` the
+named value, `RFC_9557` and `UNKNOWN` unless set; `allowLeadingZeros()` a `boolean`, `false` unless set. A count's
+`min()` and `max()` answer the year 0000's and the year 9999's counts where no bound of that side is set, and are empty
+where `exclusiveMin` or `exclusiveMax` holds. An option whose absence is no restriction answers an `OptionalLong` or an
+`Optional`, empty where unset: `fractionDigits()`, `maxDigits()`, a date's, a time's, a date-time's and a span's
+bounds, and `multipleOf()`. A builder's figure, `minLength`, `maxLength`, `fractionDigits` and `maxDigits`, takes a
+`long`, and `build` refuses one out of range, `maxLength(1L << 32)` among them, without narrowing it to an `int`.
+
 **A write appends what the same format's read gives back as the same value, and refuses where that read would refuse.**
 It writes the value's type, the parts its value function is handed, and a `String`, which it appends as given where
 `readString` reads it. The parts are also written into a `byte[]`, the destination and the offset first,
@@ -544,7 +553,8 @@ the value** is what a successful call allocates and drops: its bytes less those 
 everything it allocates. A thrown refusal is the exception, its message and its stack trace, most of it the stack
 trace, which grows with the caller's stack: these were measured with the parse called from a frame 104 deep, as the
 trace counts frames. A constraint exception's message is made when it is asked for, so its refusal is the exception
-and its stack trace, the same 2,800 bytes for every format.
+and its stack trace: 2,800 bytes for a date and a count, and 2,808 for a time, a date-time, a duration and a period,
+whose exception holds its figure as a `long`.
 
 The text is read by index and never copied short of a refusal, so a whole text, a range `[from, to)`, a
 `CharSequence` that is not a `String` and a range of a `byte[]` cost the same; each is measured, and each gives the
@@ -560,22 +570,22 @@ figure in its row.
 | `TimeFormat.STANDARD.readOffsetTime` | `OffsetTime` (48) | 0 | 2,888 | |
 | `TimeFormat.STANDARD.tryReadOffsetTime` | `Optional<OffsetTime>` | 16 | | 0 |
 | `TimeFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a bounded `TimeFormat`, `.readOffsetTime` | `OffsetTime` (48) | 0 | 2,800 | |
+| a bounded `TimeFormat`, `.readOffsetTime` | `OffsetTime` (48) | 0 | 2,808 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `DateTimeFormat.STANDARD.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,872 | |
 | `DateTimeFormat.STANDARD.tryReadOffsetDateTime` | `Optional<OffsetDateTime>` | 16 | | 0 |
 | `DateTimeFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a bounded `DateTimeFormat`, `.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,800 | |
+| a bounded `DateTimeFormat`, `.readOffsetDateTime` | `OffsetDateTime` (96) | 0 | 2,808 | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `DurationFormat.STANDARD.readDuration` | `Duration` (24) | 0 | 2,864 | |
 | `DurationFormat.STANDARD.tryReadDuration` | `Optional<Duration>` | 16 | | 0 |
 | `DurationFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a configured `DurationFormat`, `.readDuration` | `Duration` (24) | 0 | 2,800, off its step | |
+| a configured `DurationFormat`, `.readDuration` | `Duration` (24) | 0 | 2,808, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `PeriodFormat.STANDARD.readPeriod` | `Period` (24) | 0 | 2,952 | |
 | `PeriodFormat.STANDARD.tryReadPeriod` | `Optional<Period>` | 16 | | 0 |
 | `PeriodFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a configured `PeriodFormat`, `.readPeriod` | `Period` (24) | 0 | 2,800, off its step | |
+| a configured `PeriodFormat`, `.readPeriod` | `Period` (24) | 0 | 2,808, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `EpochSecondsFormat.STANDARD.readLong` | `long` | 0 | 2,872 | |
 | `EpochSecondsFormat.STANDARD.tryReadLong` | `OptionalLong` | 24: the `OptionalLong` | | 0 |
@@ -589,8 +599,8 @@ figure in its row.
 | any format, `.readValue` of a caller's function, built with a caller's refusal answering an exception made once | what the function returns | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
 | the same format, `.tryReadValue` | `Optional` of what the value function returns | 16: the `Optional` | | 0 |
-| a duration, a period or a count of seconds past the bound on its length, by any of these | | | 2,800 | 0, and 16 for a caller's refusal of a `byte[]` |
-| a time or a date-time past a limit, by a read: a fraction of ten digits | | | 2,968 | 0 |
+| a duration, a period or a count of seconds past the bound on its length, by any of these | | | 2,808, and 2,800 for a count | 0, and 16 for a caller's refusal of a `byte[]` |
+| a time or a date-time past a limit, by a read: a fraction of ten digits | | | 2,976 | 0 |
 | a duration past its magnitude, `P106752D`, by a read | | | 2,944 | 0 |
 | a period past its months, `P2147483648M`, by a read | | | 2,952 | 0 |
 | a format's `write` of the parts into a `byte[]`, and `EpochSeconds.writeText` | the index after it | 0 | | |

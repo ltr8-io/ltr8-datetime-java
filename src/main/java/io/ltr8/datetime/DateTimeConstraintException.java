@@ -35,10 +35,10 @@ public final class DateTimeConstraintException extends DateTimeParserException {
     }
 
     private final Constraint constraint;
-    private final int digits;
+    private final long digits;
     private final OffsetDateTime value;
 
-    DateTimeConstraintException(Constraint constraint, int digits) {
+    DateTimeConstraintException(Constraint constraint, long digits) {
         super(null);
         this.constraint = constraint;
         this.digits = digits;
@@ -54,7 +54,8 @@ public final class DateTimeConstraintException extends DateTimeParserException {
 
     @Override
     public String getMessage() {
-        return Options.refusal("date-time", constraint.name(), value == null ? Integer.toString(digits) : value.toString());
+        return Options.refusal("date-time", constraint.name(), value == null ? Long.toString(digits)
+                : value.toString());
     }
 
     /** The option that refused the date-time. */
@@ -66,7 +67,7 @@ public final class DateTimeConstraintException extends DateTimeParserException {
      * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a date-time judges the
      * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
      */
-    public int bound() {
+    public long bound() {
         return -1;
     }
 }

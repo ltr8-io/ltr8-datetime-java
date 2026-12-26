@@ -6,7 +6,7 @@ import io.ltr8.datetime.DateTimeConstraintException.Constraint;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalInt;
+import java.util.OptionalLong;
 
 /**
  * Reads RFC 3339's {@code date-time} and writes it, under one set of options: from {@link #builder()}. Immutable, and
@@ -76,7 +76,7 @@ public final class DateTimeFormat {
     private final OffsetDateTime exclusiveMin;
     private final OffsetDateTime max;
     private final OffsetDateTime exclusiveMax;
-    private final Integer fractionDigits;
+    private final Long fractionDigits;
     private final int fractionStep;
     private final ZReading zReading;
     private final ZeroOffset zeroOffset;
@@ -291,18 +291,22 @@ public final class DateTimeFormat {
         return Optional.ofNullable(exclusiveMax);
     }
 
-    public OptionalInt fractionDigits() {
-        return fractionDigits == null ? OptionalInt.empty() : OptionalInt.of(fractionDigits);
+    /** The digits of a second a value is held to a whole number of, as given, or empty where it is unset. */
+    public OptionalLong fractionDigits() {
+        return Options.given(fractionDigits);
     }
 
-    /** What {@code Z} says of a date-time read, and how a zero offset is written: {@link ZReading#RFC_9557} unless given. */
+    /**
+     * What {@code Z} says of a value read, and how a zero offset is written, in force: {@link ZReading#RFC_9557} unless
+     * it is set.
+     */
     public ZReading zReading() {
         return zReading;
     }
 
     /**
-     * What a write of a value at an offset of zero says of it, where the write is given no {@link ZeroOffset}:
-     * {@link ZeroOffset#UNKNOWN} unless given.
+     * What a write of a value at an offset of zero says of it, where the write is given no {@link ZeroOffset}, in
+     * force: {@link ZeroOffset#UNKNOWN} unless it is set.
      */
     public ZeroOffset zeroOffset() {
         return zeroOffset;
@@ -539,7 +543,7 @@ public final class DateTimeFormat {
         return (days - DAYS_0000_TO_1970) * SECONDS_PER_DAY + hour * 3600 + minute * 60 + second - offsetSeconds;
     }
 
-    int digits() {
+    long digits() {
         return fractionDigits;
     }
 
@@ -672,7 +676,7 @@ public final class DateTimeFormat {
         private OffsetDateTime exclusiveMin;
         private OffsetDateTime max;
         private OffsetDateTime exclusiveMax;
-        private Integer fractionDigits;
+        private Long fractionDigits;
         private ZReading zReading = ZReading.RFC_9557;
         private ZeroOffset zeroOffset = ZeroOffset.UNKNOWN;
         private ReadRefusal readRefusal = ReadRefusal.throwing();
@@ -709,7 +713,7 @@ public final class DateTimeFormat {
          * Admits only a date-time that is a whole number of 10<sup>-N</sup> seconds, {@code N} at most 9. It constrains
          * the value and not a spelling: {@code 12:00:00.500} is admitted under 1, being the half-second.
          */
-        public Builder fractionDigits(int fractionDigits) {
+        public Builder fractionDigits(long fractionDigits) {
             this.fractionDigits = fractionDigits;
             return this;
         }
