@@ -1,45 +1,88 @@
 package io.ltr8.datetime;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Write refusals that answer what the library's own answer and record what each was handed: a write's text, its
- * value, or its parts. A runner writes through {@link #writing}, which asks that a refused write handed its refusal
- * exactly what it was asked to write. The record is the test's alone; the library's exceptions hold none of it.
+ * Write refusals that answer what the library's own answer and record what each was handed: the text, or nothing,
+ * for a value the form cannot spell. A runner writes a text through {@link #writingText}, which asks that a refused
+ * write handed its refusal the very text it was given, and a value through {@link #writingValue}, which asks that it
+ * handed the text the write would have appended had it not been refused: the text a format of the same spelling and
+ * no bound writes, or nothing where that format cannot spell the value either. The record is the test's alone; the
+ * library's exceptions hold none of it.
  */
 final class HandedWrites {
 
-    private static final ThreadLocal<List<Object>> HANDED = new ThreadLocal<>();
+    /** What an {@code unwritable} refusal records: it is handed nothing of the value. */
+    static final Object NOTHING = new Object() {
+        @Override
+        public String toString() {
+            return "nothing";
+        }
+    };
+
+    private static final ThreadLocal<Object> HANDED = new ThreadLocal<>();
 
     private HandedWrites() {
     }
 
-    private static RuntimeException handed(List<Object> what, RuntimeException answer) {
+    private static RuntimeException handed(Object what, RuntimeException answer) {
         HANDED.set(what);
         return answer;
     }
 
     /**
-     * Runs {@code write}; where it is refused by one of the library's exceptions, its refusal must have been handed
-     * {@code asked}, the text, the value or the parts in order, or an {@link AssertionError} is thrown in place of
-     * the refusal.
+     * Runs {@code write}, a write of {@code text}; where it is refused, its refusal must have been handed
+     * {@code text} itself, the same reference, or an {@link AssertionError} is thrown in place of the refusal.
      */
-    static void writing(List<?> asked, Runnable write) {
+    static void writingText(String text, Runnable write) {
         HANDED.remove();
         try {
             write.run();
         } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException
                 | EpochSecondsTextException e) {
-            List<Object> handed = HANDED.get();
-            if (!asked.equals(handed)) {
-                throw new AssertionError("a refused write handed its refusal " + handed
-                        + ", where it was asked to write " + asked, e);
+            Object handed = HANDED.get();
+            if (handed != text) {
+                throw new AssertionError("a refused write of a text handed its refusal " + handed
+                        + ", where it was given " + text, e);
+            }
+            throw e;
+        } finally {
+            HANDED.remove();
+        }
+    }
+
+    /**
+     * Runs {@code write}, a write of a value; where it is refused, its refusal must have been handed what
+     * {@code spelt} appends, a write of the same value by a format of the same spelling and no bound, or
+     * {@link #NOTHING} where {@code spelt} refuses it too, or an {@link AssertionError} is thrown in place of the
+     * refusal.
+     */
+    static void writingValue(Consumer<StringBuilder> spelt, Runnable write) {
+        HANDED.remove();
+        try {
+            write.run();
+        } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException
+                | EpochSecondsTextException e) {
+            Object handed = HANDED.get();
+            HANDED.remove();
+            Object expected;
+            try {
+                StringBuilder sink = new StringBuilder();
+                spelt.accept(sink);
+                expected = sink.toString();
+            } catch (DateTimeTextException | SpanTextException | EpochSecondsTextException unwritable) {
+                expected = NOTHING;
+            }
+            boolean same = expected == NOTHING ? handed == NOTHING
+                    : handed instanceof String s && s.equals(expected);
+            if (!same) {
+                throw new AssertionError("a refused write of a value handed its refusal " + handed
+                        + ", where the write would have appended " + expected, e);
             }
             throw e;
         } finally {
@@ -52,40 +95,18 @@ final class HandedWrites {
         @Override
         public RuntimeException syntax(CharSequence text, DateFormat format, DateTimeSyntaxException.Reason reason,
                 int index) {
-            return handed(List.of(text.toString()), DateFormat.WriteRefusal.throwing().syntax(text, format, reason,
-                    index));
+            return handed(text, DateFormat.WriteRefusal.throwing().syntax(text, format, reason, index));
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return handed(List.of(text.toString()), DateFormat.WriteRefusal.throwing().constraint(text, format,
-                    constraint));
+                DateConstraintException.Constraint constraint, LocalDate bound) {
+            return handed(text, DateFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
         }
 
         @Override
-        public RuntimeException constraint(LocalDate date, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return handed(List.of(date), DateFormat.WriteRefusal.throwing().constraint(date, format, constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(int year, int month, int day, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return handed(List.of(year, month, day), DateFormat.WriteRefusal.throwing().constraint(year, month, day,
-                    format, constraint));
-        }
-
-        @Override
-        public RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason) {
-            return handed(List.of(date), DateFormat.WriteRefusal.throwing().unwritable(date, format, reason));
-        }
-
-        @Override
-        public RuntimeException unwritable(int year, int month, int day, DateFormat format,
-                DateTimeTextException.Reason reason) {
-            return handed(List.of(year, month, day), DateFormat.WriteRefusal.throwing().unwritable(year, month, day,
-                    format, reason));
+        public RuntimeException unwritable(DateFormat format, DateTimeTextException.Reason reason) {
+            return handed(NOTHING, DateFormat.WriteRefusal.throwing().unwritable(format, reason));
         }
     };
 
@@ -94,49 +115,29 @@ final class HandedWrites {
         @Override
         public RuntimeException syntax(CharSequence text, TimeFormat format, DateTimeSyntaxException.Reason reason,
                 int index) {
-            return handed(List.of(text.toString()), TimeFormat.WriteRefusal.throwing().syntax(text, format, reason,
-                    index));
+            return handed(text, TimeFormat.WriteRefusal.throwing().syntax(text, format, reason, index));
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, TimeFormat format,
-                TimeConstraintException.Constraint constraint) {
-            return handed(List.of(text.toString()), TimeFormat.WriteRefusal.throwing().constraint(text, format,
-                    constraint));
+                TimeConstraintException.Constraint constraint, OffsetTime bound) {
+            return handed(text, TimeFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
         }
 
         @Override
-        public RuntimeException constraint(OffsetTime time, TimeFormat format,
-                TimeConstraintException.Constraint constraint) {
-            return handed(List.of(time), TimeFormat.WriteRefusal.throwing().constraint(time, format, constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, TimeFormat format, TimeConstraintException.Constraint constraint) {
-            return handed(List.of(hour, minute, second, nano, offsetSeconds, unknownOffset),
-                    TimeFormat.WriteRefusal.throwing().constraint(hour, minute, second, nano, offsetSeconds,
-                    unknownOffset, format, constraint));
+        public RuntimeException fractionDigits(CharSequence text, TimeFormat format, long bound) {
+            return handed(text, TimeFormat.WriteRefusal.throwing().fractionDigits(text, format, bound));
         }
 
         @Override
         public RuntimeException limit(CharSequence text, TimeFormat format, DateTimeLimitException.Limit limit,
                 long bound, int index) {
-            return handed(List.of(text.toString()), TimeFormat.WriteRefusal.throwing().limit(text, format, limit,
-                    bound, index));
+            return handed(text, TimeFormat.WriteRefusal.throwing().limit(text, format, limit, bound, index));
         }
 
         @Override
-        public RuntimeException unwritable(OffsetTime time, TimeFormat format, DateTimeTextException.Reason reason) {
-            return handed(List.of(time), TimeFormat.WriteRefusal.throwing().unwritable(time, format, reason));
-        }
-
-        @Override
-        public RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, TimeFormat format, DateTimeTextException.Reason reason) {
-            return handed(List.of(hour, minute, second, nano, offsetSeconds, unknownOffset),
-                    TimeFormat.WriteRefusal.throwing().unwritable(hour, minute, second, nano, offsetSeconds,
-                    unknownOffset, format, reason));
+        public RuntimeException unwritable(TimeFormat format, DateTimeTextException.Reason reason) {
+            return handed(NOTHING, TimeFormat.WriteRefusal.throwing().unwritable(format, reason));
         }
     };
 
@@ -145,66 +146,29 @@ final class HandedWrites {
         @Override
         public RuntimeException syntax(CharSequence text, DateTimeFormat format,
                 DateTimeSyntaxException.Reason reason, int index) {
-            return handed(List.of(text.toString()), DateTimeFormat.WriteRefusal.throwing().syntax(text, format,
-                    reason, index));
+            return handed(text, DateTimeFormat.WriteRefusal.throwing().syntax(text, format, reason, index));
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
-            return handed(List.of(text.toString()), DateTimeFormat.WriteRefusal.throwing().constraint(text, format,
-                    constraint));
+                DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
+            return handed(text, DateTimeFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
         }
 
         @Override
-        public RuntimeException constraint(OffsetDateTime dateTime, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
-            return handed(List.of(dateTime), DateTimeFormat.WriteRefusal.throwing().constraint(dateTime, format,
-                    constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(Instant instant, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
-            return handed(List.of(instant), DateTimeFormat.WriteRefusal.throwing().constraint(instant, format,
-                    constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(int year, int month, int day, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
-            return handed(List.of(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset),
-                    DateTimeFormat.WriteRefusal.throwing().constraint(year, month, day, hour, minute, second, nano,
-                    offsetSeconds, unknownOffset, format, constraint));
+        public RuntimeException fractionDigits(CharSequence text, DateTimeFormat format, long bound) {
+            return handed(text, DateTimeFormat.WriteRefusal.throwing().fractionDigits(text, format, bound));
         }
 
         @Override
         public RuntimeException limit(CharSequence text, DateTimeFormat format, DateTimeLimitException.Limit limit,
                 long bound, int index) {
-            return handed(List.of(text.toString()), DateTimeFormat.WriteRefusal.throwing().limit(text, format, limit,
-                    bound, index));
+            return handed(text, DateTimeFormat.WriteRefusal.throwing().limit(text, format, limit, bound, index));
         }
 
         @Override
-        public RuntimeException unwritable(OffsetDateTime dateTime, DateTimeFormat format,
-                DateTimeTextException.Reason reason) {
-            return handed(List.of(dateTime), DateTimeFormat.WriteRefusal.throwing().unwritable(dateTime, format,
-                    reason));
-        }
-
-        @Override
-        public RuntimeException unwritable(Instant instant, DateTimeFormat format,
-                DateTimeTextException.Reason reason) {
-            return handed(List.of(instant), DateTimeFormat.WriteRefusal.throwing().unwritable(instant, format, reason));
-        }
-
-        @Override
-        public RuntimeException unwritable(int year, int month, int day, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset, DateTimeFormat format, DateTimeTextException.Reason reason) {
-            return handed(List.of(year, month, day, hour, minute, second, nano, offsetSeconds, unknownOffset),
-                    DateTimeFormat.WriteRefusal.throwing().unwritable(year, month, day, hour, minute, second, nano,
-                    offsetSeconds, unknownOffset, format, reason));
+        public RuntimeException unwritable(DateTimeFormat format, DateTimeTextException.Reason reason) {
+            return handed(NOTHING, DateTimeFormat.WriteRefusal.throwing().unwritable(format, reason));
         }
     };
 
@@ -213,70 +177,35 @@ final class HandedWrites {
         @Override
         public RuntimeException syntax(CharSequence text, DurationFormat format, SpanSyntaxException.Reason reason,
                 int index) {
-            return handed(List.of(text.toString()), DurationFormat.WriteRefusal.throwing().syntax(text, format,
-                    reason, index));
-        }
-
-        @Override
-        public RuntimeException constraint(CharSequence text, DurationFormat format,
-                DurationConstraintException.Constraint constraint) {
-            return handed(List.of(text.toString()), DurationFormat.WriteRefusal.throwing().constraint(text, format,
-                    constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(Duration duration, DurationFormat format,
-                DurationConstraintException.Constraint constraint) {
-            return handed(List.of(duration), DurationFormat.WriteRefusal.throwing().constraint(duration, format,
-                    constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(long seconds, int nano, DurationFormat format,
-                DurationConstraintException.Constraint constraint) {
-            return handed(List.of(seconds, nano), DurationFormat.WriteRefusal.throwing().constraint(seconds, nano,
-                    format, constraint));
+            return handed(text, DurationFormat.WriteRefusal.throwing().syntax(text, format, reason, index));
         }
 
         @Override
         public RuntimeException length(CharSequence text, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(text.toString()), DurationFormat.WriteRefusal.throwing().length(text, format,
-                    constraint, bound));
+                DurationConstraintException.Constraint constraint, long count, long bound) {
+            return handed(text, DurationFormat.WriteRefusal.throwing().length(text, format, constraint, count, bound));
         }
 
         @Override
-        public RuntimeException length(Duration duration, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(duration), DurationFormat.WriteRefusal.throwing().length(duration, format,
-                    constraint, bound));
+        public RuntimeException constraint(CharSequence text, DurationFormat format,
+                DurationConstraintException.Constraint constraint, Duration bound) {
+            return handed(text, DurationFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
         }
 
         @Override
-        public RuntimeException length(long seconds, int nano, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(seconds, nano), DurationFormat.WriteRefusal.throwing().length(seconds, nano, format,
-                    constraint, bound));
+        public RuntimeException fractionDigits(CharSequence text, DurationFormat format, long bound) {
+            return handed(text, DurationFormat.WriteRefusal.throwing().fractionDigits(text, format, bound));
         }
 
         @Override
         public RuntimeException limit(CharSequence text, DurationFormat format, SpanLimitException.Limit limit,
                 long bound, int index) {
-            return handed(List.of(text.toString()), DurationFormat.WriteRefusal.throwing().limit(text, format, limit,
-                    bound, index));
+            return handed(text, DurationFormat.WriteRefusal.throwing().limit(text, format, limit, bound, index));
         }
 
         @Override
-        public RuntimeException unwritable(Duration duration, DurationFormat format, SpanTextException.Reason reason) {
-            return handed(List.of(duration), DurationFormat.WriteRefusal.throwing().unwritable(duration, format,
-                    reason));
-        }
-
-        @Override
-        public RuntimeException unwritable(long seconds, int nano, DurationFormat format,
-                SpanTextException.Reason reason) {
-            return handed(List.of(seconds, nano), DurationFormat.WriteRefusal.throwing().unwritable(seconds, nano,
-                    format, reason));
+        public RuntimeException unwritable(DurationFormat format, SpanTextException.Reason reason) {
+            return handed(NOTHING, DurationFormat.WriteRefusal.throwing().unwritable(format, reason));
         }
     };
 
@@ -285,60 +214,30 @@ final class HandedWrites {
         @Override
         public RuntimeException syntax(CharSequence text, PeriodFormat format, SpanSyntaxException.Reason reason,
                 int index) {
-            return handed(List.of(text.toString()), PeriodFormat.WriteRefusal.throwing().syntax(text, format, reason,
-                    index));
-        }
-
-        @Override
-        public RuntimeException constraint(CharSequence text, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint) {
-            return handed(List.of(text.toString()), PeriodFormat.WriteRefusal.throwing().constraint(text, format,
-                    constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(Period period, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint) {
-            return handed(List.of(period), PeriodFormat.WriteRefusal.throwing().constraint(period, format, constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(int months, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint) {
-            return handed(List.of(months), PeriodFormat.WriteRefusal.throwing().constraint(months, format, constraint));
+            return handed(text, PeriodFormat.WriteRefusal.throwing().syntax(text, format, reason, index));
         }
 
         @Override
         public RuntimeException length(CharSequence text, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(text.toString()), PeriodFormat.WriteRefusal.throwing().length(text, format,
-                    constraint, bound));
+                PeriodConstraintException.Constraint constraint, long count, long bound) {
+            return handed(text, PeriodFormat.WriteRefusal.throwing().length(text, format, constraint, count, bound));
         }
 
         @Override
-        public RuntimeException length(Period period, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(period), PeriodFormat.WriteRefusal.throwing().length(period, format, constraint,
-                    bound));
-        }
-
-        @Override
-        public RuntimeException length(int months, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(months), PeriodFormat.WriteRefusal.throwing().length(months, format, constraint,
-                    bound));
+        public RuntimeException constraint(CharSequence text, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, Period bound) {
+            return handed(text, PeriodFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
         }
 
         @Override
         public RuntimeException limit(CharSequence text, PeriodFormat format, SpanLimitException.Limit limit,
                 long bound, int index) {
-            return handed(List.of(text.toString()), PeriodFormat.WriteRefusal.throwing().limit(text, format, limit,
-                    bound, index));
+            return handed(text, PeriodFormat.WriteRefusal.throwing().limit(text, format, limit, bound, index));
         }
 
         @Override
-        public RuntimeException unwritable(Period period, PeriodFormat format, SpanTextException.Reason reason) {
-            return handed(List.of(period), PeriodFormat.WriteRefusal.throwing().unwritable(period, format, reason));
+        public RuntimeException unwritable(PeriodFormat format, SpanTextException.Reason reason) {
+            return handed(NOTHING, PeriodFormat.WriteRefusal.throwing().unwritable(format, reason));
         }
     };
 
@@ -347,71 +246,30 @@ final class HandedWrites {
         @Override
         public RuntimeException syntax(CharSequence text, EpochSecondsFormat format,
                 DateTimeSyntaxException.Reason reason, int index) {
-            return handed(List.of(text.toString()), EpochSecondsFormat.WriteRefusal.throwing().syntax(text, format,
-                    reason, index));
+            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().syntax(text, format, reason, index));
         }
 
         @Override
-        public RuntimeException syntax(long seconds, EpochSecondsFormat format, DateTimeSyntaxException.Reason reason,
-                int index) {
-            return handed(List.of(seconds), EpochSecondsFormat.WriteRefusal.throwing().syntax(seconds, format, reason,
-                    index));
-        }
-
-        @Override
-        public RuntimeException syntax(Instant instant, EpochSecondsFormat format,
-                DateTimeSyntaxException.Reason reason, int index) {
-            return handed(List.of(instant), EpochSecondsFormat.WriteRefusal.throwing().syntax(instant, format, reason,
-                    index));
-        }
-
-        @Override
-        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint) {
-            return handed(List.of(text.toString()), EpochSecondsFormat.WriteRefusal.throwing().constraint(text,
-                    format, constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(long seconds, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint) {
-            return handed(List.of(seconds), EpochSecondsFormat.WriteRefusal.throwing().constraint(seconds, format,
-                    constraint));
-        }
-
-        @Override
-        public RuntimeException constraint(Instant instant, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint) {
-            return handed(List.of(instant), EpochSecondsFormat.WriteRefusal.throwing().constraint(instant, format,
-                    constraint));
+        public RuntimeException maxDigits(CharSequence text, EpochSecondsFormat format, long bound, int index) {
+            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().maxDigits(text, format, bound, index));
         }
 
         @Override
         public RuntimeException length(CharSequence text, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(text.toString()), EpochSecondsFormat.WriteRefusal.throwing().length(text, format,
-                    constraint, bound));
+                EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
+            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().length(text, format, constraint, count,
+                    bound));
         }
 
         @Override
-        public RuntimeException length(long seconds, EpochSecondsFormat format,
+        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(seconds), EpochSecondsFormat.WriteRefusal.throwing().length(seconds, format,
-                    constraint, bound));
+            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
         }
 
         @Override
-        public RuntimeException length(Instant instant, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return handed(List.of(instant), EpochSecondsFormat.WriteRefusal.throwing().length(instant, format,
-                    constraint, bound));
-        }
-
-        @Override
-        public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
-                EpochSecondsTextException.Reason reason) {
-            return handed(List.of(instant), EpochSecondsFormat.WriteRefusal.throwing().unwritable(instant, format,
-                    reason));
+        public RuntimeException unwritable(EpochSecondsFormat format, EpochSecondsTextException.Reason reason) {
+            return handed(NOTHING, EpochSecondsFormat.WriteRefusal.throwing().unwritable(format, reason));
         }
     };
 }

@@ -94,6 +94,19 @@ final class EpochSecondsGrammar {
         return "unexpected character at index " + index;
     }
 
+    /**
+     * Whether a scan's refusal at {@code index} is of a digit past {@code maxDigits}: a digit that stands where the
+     * digits the bound admits end, and not one after a leading 0 where leading zeros are refused, which is refused
+     * whatever the bound.
+     */
+    static boolean isPastMaxDigits(Object text, int from, int to, boolean leadingZeros, int maxDigits, int index) {
+        if (maxDigits == Integer.MAX_VALUE || index >= to || !isDigit(Input.charAt(text, index))) {
+            return false;
+        }
+        int start = Input.charAt(text, from) == '-' ? from + 1 : from;
+        return (long) index == (long) start + maxDigits && (leadingZeros || Input.charAt(text, start) != '0');
+    }
+
     /** The detail of a digit past {@code maxDigits} at {@code index}, which needs nothing of the text. */
     static String pastMaxDigits(int index) {
         return "digit past maxDigits at index " + index;

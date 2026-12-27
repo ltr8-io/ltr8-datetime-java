@@ -10,6 +10,7 @@ import java.lang.reflect.Modifier;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
@@ -67,8 +68,16 @@ class FormatSurfaceTest {
         return "syntax(CharSequence,int,int," + format + ",Reason,int)";
     }
 
+    private static String constraint(String format, String bound) {
+        return "constraint(CharSequence,int,int," + format + ",Constraint," + bound + ")";
+    }
+
+    private static String fractionDigits(String format) {
+        return "fractionDigits(CharSequence,int,int," + format + ",long)";
+    }
+
     private static String length(String format) {
-        return "length(CharSequence,int,int," + format + ",Constraint,long)";
+        return "length(CharSequence,int,int," + format + ",Constraint,long,long)";
     }
 
     private static String limit(String format) {
@@ -76,23 +85,21 @@ class FormatSurfaceTest {
     }
 
     /**
-     * A write refusal's methods: each is handed what the write was asked to write, a text, a value or the parts, then
-     * the format, then the reason, the constraint or the limit; {@code limit} is of a text alone, {@code length} of
-     * each input where the format has a length, and {@code unwritable} of the parts where some parts have no text.
+     * A write refusal's methods: each is handed text and never the value, then the format, then the reason, the
+     * constraint or the limit and the bound broken; {@code unwritable} is handed the format and the reason alone.
+     * {@code limit} is of a format with a limit, {@code length} of one with a length, and {@code fractionDigits} of one
+     * with that option.
      */
-    private static Set<String> writes(String format, String host, String parts, boolean unwritableParts,
-            boolean lengths, boolean limit) {
+    private static Set<String> writes(String format, String bound, boolean fraction, boolean lengths,
+            boolean limit) {
         Set<String> all = new TreeSet<>(List.of("syntax(CharSequence," + format + ",Reason,int)",
-                "constraint(CharSequence," + format + ",Constraint)", "constraint(" + host + "," + format
-                + ",Constraint)", "constraint(" + parts + "," + format + ",Constraint)",
-                "unwritable(" + host + "," + format + ",Reason)"));
-        if (unwritableParts) {
-            all.add("unwritable(" + parts + "," + format + ",Reason)");
+                "constraint(CharSequence," + format + ",Constraint," + bound + ")",
+                "unwritable(" + format + ",Reason)"));
+        if (fraction) {
+            all.add("fractionDigits(CharSequence," + format + ",long)");
         }
         if (lengths) {
-            for (String input : List.of("CharSequence", host, parts)) {
-                all.add("length(" + input + "," + format + ",Constraint,long)");
-            }
+            all.add("length(CharSequence," + format + ",Constraint,long,long)");
         }
         if (limit) {
             all.add("limit(CharSequence," + format + ",Limit,long,int)");
@@ -103,38 +110,38 @@ class FormatSurfaceTest {
     private static final List<Shape> SHAPES = List.of(
             new Shape(DateFormat.class, "LocalDate", "DateValue", "int,int,int", "LocalDate", BOUNDS,
                     bounds("LocalDate"),
-                    Set.of(syntax("DateFormat"), "constraint(CharSequence,int,int,DateFormat,Constraint,int,int,int)"),
-                    writes("DateFormat", "LocalDate", "int,int,int", true, false, false)),
+                    Set.of(syntax("DateFormat"), constraint("DateFormat", "LocalDate")),
+                    writes("DateFormat", "LocalDate", false, false, false)),
             new Shape(TimeFormat.class, "OffsetTime", "TimeValue", TIME_PARTS, "OffsetTime,ZeroOffset",
-                    union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()", "write(StringBuilder,OffsetTime)"),
+                    union(union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()",
+                            "write(StringBuilder,OffsetTime)", "isWritable(LocalTime)",
+                            "write(StringBuilder,LocalTime)"), host("LocalTime")),
                     bounds("OffsetTime", "fractionDigits(long)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
-                    Set.of(syntax("TimeFormat"), "constraint(CharSequence,int,int,TimeFormat,Constraint," + TIME_PARTS
-                            + ")", limit("TimeFormat")),
-                    writes("TimeFormat", "OffsetTime", TIME_PARTS, true, false, true)),
+                    Set.of(syntax("TimeFormat"), constraint("TimeFormat", "OffsetTime"), fractionDigits("TimeFormat"),
+                            limit("TimeFormat")),
+                    writes("TimeFormat", "OffsetTime", true, false, true)),
             new Shape(DateTimeFormat.class, "OffsetDateTime", "DateTimeValue", DATE_TIME_PARTS,
                     "OffsetDateTime,ZeroOffset", union(union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()",
                     "write(StringBuilder,OffsetDateTime)"), host("Instant"), Set.of("isWritable(Instant)",
                     "write(StringBuilder,Instant)")),
                     bounds("OffsetDateTime", "fractionDigits(long)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
-                    Set.of(syntax("DateTimeFormat"), "constraint(CharSequence,int,int,DateTimeFormat,Constraint,"
-                            + DATE_TIME_PARTS + ")", limit("DateTimeFormat")),
-                    union(writes("DateTimeFormat", "OffsetDateTime", DATE_TIME_PARTS, true, false, true),
-                            Set.of("constraint(Instant,DateTimeFormat,Constraint)",
-                                    "unwritable(Instant,DateTimeFormat,Reason)"))),
+                    Set.of(syntax("DateTimeFormat"), constraint("DateTimeFormat", "OffsetDateTime"),
+                            fractionDigits("DateTimeFormat"), limit("DateTimeFormat")),
+                    writes("DateTimeFormat", "OffsetDateTime", true, false, true)),
             new Shape(DurationFormat.class, "Duration", "DurationValue", "long,int", "Duration",
-                    union(BOUNDS, "fractionDigits()", "multipleOf()", "minLength()", "maxLength()"),
+                    union(union(BOUNDS, "fractionDigits()", "multipleOf()", "minLength()", "maxLength()",
+                            "isWritable(long)", "write(StringBuilder,long)"), host("Long")),
                     bounds("Duration", "fractionDigits(long)", "multipleOf(Duration)", "minLength(long)",
                             "maxLength(long)"),
-                    Set.of(syntax("DurationFormat"), length("DurationFormat"),
-                            "constraint(CharSequence,int,int,DurationFormat,Constraint,long,int)",
-                            limit("DurationFormat")),
-                    writes("DurationFormat", "Duration", "long,int", true, true, true)),
+                    Set.of(syntax("DurationFormat"), length("DurationFormat"), constraint("DurationFormat", "Duration"),
+                            fractionDigits("DurationFormat"), limit("DurationFormat")),
+                    writes("DurationFormat", "Duration", true, true, true)),
             new Shape(PeriodFormat.class, "Period", "PeriodValue", "int", "Period",
-                    union(BOUNDS, "multipleOf()", "minLength()", "maxLength()"),
+                    union(union(BOUNDS, "multipleOf()", "minLength()", "maxLength()"), host("Int")),
                     bounds("Period", "multipleOf(Period)", "minLength(long)", "maxLength(long)"),
-                    Set.of(syntax("PeriodFormat"), length("PeriodFormat"),
-                            "constraint(CharSequence,int,int,PeriodFormat,Constraint,int)", limit("PeriodFormat")),
-                    writes("PeriodFormat", "Period", "int", false, true, true)));
+                    Set.of(syntax("PeriodFormat"), length("PeriodFormat"), constraint("PeriodFormat", "Period"),
+                            limit("PeriodFormat")),
+                    writes("PeriodFormat", "Period", false, true, true)));
 
     /** The reads of a value function, of the text as given, and the check, as every format has them. */
     private static Set<String> reads(String value) {
@@ -143,7 +150,8 @@ class FormatSurfaceTest {
                 "readString(CharSequence)", "readString(CharSequence,int,int)", "readString(byte[],int,int)",
                 "tryReadValue(CharSequence," + value + ")", "tryReadValue(CharSequence,int,int," + value + ")",
                 "tryReadString(CharSequence)", "tryReadString(CharSequence,int,int)", "isValid(CharSequence)",
-                "isValid(CharSequence,int,int)", "isValid(byte[],int,int)", "write(StringBuilder,String)");
+                "isValid(CharSequence,int,int)", "isValid(byte[],int,int)", "isWritable(CharSequence)",
+                "write(StringBuilder,String)");
     }
 
     /** The reads of a type the library answers: whole, over a range, and of octets, and the try read of each. */
@@ -183,10 +191,13 @@ class FormatSurfaceTest {
         }
         List<Host> hosts = List.of(new Host(DateFormat.class, "LocalDate", LocalDate.class),
                 new Host(TimeFormat.class, "OffsetTime", OffsetTime.class),
+                new Host(TimeFormat.class, "LocalTime", LocalTime.class),
                 new Host(DateTimeFormat.class, "OffsetDateTime", OffsetDateTime.class),
                 new Host(DateTimeFormat.class, "Instant", Instant.class),
                 new Host(DurationFormat.class, "Duration", Duration.class),
+                new Host(DurationFormat.class, "Long", long.class),
                 new Host(PeriodFormat.class, "Period", Period.class),
+                new Host(PeriodFormat.class, "Int", int.class),
                 new Host(EpochSecondsFormat.class, "Instant", Instant.class),
                 new Host(EpochSecondsFormat.class, "Long", long.class));
         List<Host> all = new java.util.ArrayList<>(hosts);
@@ -221,15 +232,13 @@ class FormatSurfaceTest {
                 "writeRefusal(WriteRefusal)", "build()"),
                 PublicSurfaceTest.publicMembers(EpochSecondsFormat.Builder.class));
         assertEquals(Set.of(syntax("EpochSecondsFormat"), length("EpochSecondsFormat"),
-                "constraint(CharSequence,int,int,EpochSecondsFormat,Constraint,long)", "throwing()", DETAIL),
-                PublicSurfaceTest.publicMembers(EpochSecondsFormat.ReadRefusal.class));
-        Set<String> writes = new TreeSet<>(Set.of("throwing()", "unwritable(Instant,EpochSecondsFormat,Reason)"));
-        for (String input : List.of("CharSequence", "long", "Instant")) {
-            writes.add("syntax(" + input + ",EpochSecondsFormat,Reason,int)");
-            writes.add("constraint(" + input + ",EpochSecondsFormat,Constraint)");
-            writes.add("length(" + input + ",EpochSecondsFormat,Constraint,long)");
-        }
-        assertEquals(writes, PublicSurfaceTest.publicMembers(EpochSecondsFormat.WriteRefusal.class));
+                constraint("EpochSecondsFormat", "long"), "maxDigits(CharSequence,int,int,EpochSecondsFormat,long,int)",
+                "throwing()", DETAIL), PublicSurfaceTest.publicMembers(EpochSecondsFormat.ReadRefusal.class));
+        assertEquals(Set.of("throwing()", "syntax(CharSequence,EpochSecondsFormat,Reason,int)",
+                "maxDigits(CharSequence,EpochSecondsFormat,long,int)",
+                "length(CharSequence,EpochSecondsFormat,Constraint,long,long)",
+                "constraint(CharSequence,EpochSecondsFormat,Constraint,long)", "unwritable(EpochSecondsFormat,Reason)"),
+                PublicSurfaceTest.publicMembers(EpochSecondsFormat.WriteRefusal.class));
         assertEquals(long.class, EpochSecondsFormat.class.getMethod("readLong", CharSequence.class).getReturnType());
         assertEquals(OptionalLong.class, EpochSecondsFormat.class.getMethod("tryReadLong", CharSequence.class)
                 .getReturnType());
@@ -269,20 +278,26 @@ class FormatSurfaceTest {
     }
 
     /**
-     * The method is handed the format that refused, once, as its own type and never {@code Object}: after what was
-     * read or written, and just before the reason, the constraint or the limit, an enum nested in an exception;
-     * what follows it is a figure, an index or a read constraint's fields.
+     * The method is handed the format that refused, once, as its own type and never {@code Object}: first, or after
+     * the text, and the range of a read; what follows it is the reason, the constraint or the limit, an enum nested in
+     * an exception, where the method is of more than one, and then figures, an index and the bound broken, in its own
+     * type. No method is handed the value refused.
      */
     private static void handsItsFormat(Class<?> format, Method method) {
-        Class<?>[] types = method.getParameterTypes();
-        int at = List.of(types).indexOf(format);
-        assertTrue(at > 0, method::toString);
-        assertEquals(at, List.of(types).lastIndexOf(format), method::toString);
-        assertFalse(List.of(types).contains(Object.class), method::toString);
-        Class<?> next = types[at + 1];
-        assertTrue(next.isEnum() && Throwable.class.isAssignableFrom(next.getEnclosingClass()), method::toString);
-        for (int i = at + 2; i < types.length; i++) {
-            assertTrue(types[i].isPrimitive(), method::toString);
+        List<Class<?>> types = List.of(method.getParameterTypes());
+        int at = types.indexOf(format);
+        assertTrue(at == 0 || types.get(0) == CharSequence.class, method::toString);
+        assertTrue(at == 0 || at == 1 || at == 3 && types.subList(1, 3).equals(List.of(int.class, int.class)),
+                method::toString);
+        assertEquals(at, types.lastIndexOf(format), method::toString);
+        assertFalse(types.contains(Object.class), method::toString);
+        int next = at + 1;
+        if (next < types.size() && types.get(next).isEnum()) {
+            assertTrue(Throwable.class.isAssignableFrom(types.get(next).getEnclosingClass()), method::toString);
+            next++;
+        }
+        for (Class<?> type : types.subList(next, types.size())) {
+            assertTrue(type.isPrimitive() || type.getPackageName().equals("java.time"), method::toString);
         }
     }
 

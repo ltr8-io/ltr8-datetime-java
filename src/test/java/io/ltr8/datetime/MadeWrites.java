@@ -3,7 +3,6 @@ package io.ltr8.datetime;
 import static io.ltr8.datetime.AllocationProbe.MADE;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -11,8 +10,7 @@ import java.time.Period;
 
 /**
  * Write refusals that answer an exception held from before, {@link AllocationProbe#MADE}, and make nothing: a refused
- * write through one allocates only what the write does, which is nothing, though each is handed what the write was
- * asked to write.
+ * write through one allocates only what the write does to hand its refusal the text.
  */
 final class MadeWrites {
 
@@ -29,30 +27,12 @@ final class MadeWrites {
 
         @Override
         public RuntimeException constraint(CharSequence text, DateFormat format,
-                DateConstraintException.Constraint constraint) {
+                DateConstraintException.Constraint constraint, LocalDate bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException constraint(LocalDate date, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(int year, int month, int day, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(int year, int month, int day, DateFormat format,
-                DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(DateFormat format, DateTimeTextException.Reason reason) {
             return MADE;
         }
     };
@@ -67,19 +47,12 @@ final class MadeWrites {
 
         @Override
         public RuntimeException constraint(CharSequence text, TimeFormat format,
-                TimeConstraintException.Constraint constraint) {
+                TimeConstraintException.Constraint constraint, OffsetTime bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException constraint(OffsetTime time, TimeFormat format,
-                TimeConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, TimeFormat format, TimeConstraintException.Constraint constraint) {
+        public RuntimeException fractionDigits(CharSequence text, TimeFormat format, long bound) {
             return MADE;
         }
 
@@ -90,13 +63,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException unwritable(OffsetTime time, TimeFormat format, DateTimeTextException.Reason reason) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, TimeFormat format, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(TimeFormat format, DateTimeTextException.Reason reason) {
             return MADE;
         }
     };
@@ -111,26 +78,12 @@ final class MadeWrites {
 
         @Override
         public RuntimeException constraint(CharSequence text, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
+                DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException constraint(OffsetDateTime dateTime, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(Instant instant, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(int year, int month, int day, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint) {
+        public RuntimeException fractionDigits(CharSequence text, DateTimeFormat format, long bound) {
             return MADE;
         }
 
@@ -141,20 +94,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException unwritable(OffsetDateTime dateTime, DateTimeFormat format,
-                DateTimeTextException.Reason reason) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(Instant instant, DateTimeFormat format,
-                DateTimeTextException.Reason reason) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(int year, int month, int day, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset, DateTimeFormat format, DateTimeTextException.Reason reason) {
+        public RuntimeException unwritable(DateTimeFormat format, DateTimeTextException.Reason reason) {
             return MADE;
         }
     };
@@ -168,38 +108,19 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DurationFormat format,
-                DurationConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(Duration duration, DurationFormat format,
-                DurationConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(long seconds, int nano, DurationFormat format,
-                DurationConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
         public RuntimeException length(CharSequence text, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
+                DurationConstraintException.Constraint constraint, long count, long bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(Duration duration, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
+        public RuntimeException constraint(CharSequence text, DurationFormat format,
+                DurationConstraintException.Constraint constraint, Duration bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(long seconds, int nano, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
+        public RuntimeException fractionDigits(CharSequence text, DurationFormat format, long bound) {
             return MADE;
         }
 
@@ -210,13 +131,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException unwritable(Duration duration, DurationFormat format, SpanTextException.Reason reason) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(long seconds, int nano, DurationFormat format,
-                SpanTextException.Reason reason) {
+        public RuntimeException unwritable(DurationFormat format, SpanTextException.Reason reason) {
             return MADE;
         }
     };
@@ -230,38 +145,14 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(Period period, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(int months, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
         public RuntimeException length(CharSequence text, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
+                PeriodConstraintException.Constraint constraint, long count, long bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(Period period, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException length(int months, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
+        public RuntimeException constraint(CharSequence text, PeriodFormat format,
+                PeriodConstraintException.Constraint constraint, Period bound) {
             return MADE;
         }
 
@@ -272,7 +163,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException unwritable(Period period, PeriodFormat format, SpanTextException.Reason reason) {
+        public RuntimeException unwritable(PeriodFormat format, SpanTextException.Reason reason) {
             return MADE;
         }
     };
@@ -286,56 +177,24 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException syntax(long seconds, EpochSecondsFormat format, DateTimeSyntaxException.Reason reason,
-                int index) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException syntax(Instant instant, EpochSecondsFormat format,
-                DateTimeSyntaxException.Reason reason, int index) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(long seconds, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException constraint(Instant instant, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint) {
+        public RuntimeException maxDigits(CharSequence text, EpochSecondsFormat format, long bound, int index) {
             return MADE;
         }
 
         @Override
         public RuntimeException length(CharSequence text, EpochSecondsFormat format,
+                EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
+            return MADE;
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException length(long seconds, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException length(Instant instant, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return MADE;
-        }
-
-        @Override
-        public RuntimeException unwritable(Instant instant, EpochSecondsFormat format,
-                EpochSecondsTextException.Reason reason) {
+        public RuntimeException unwritable(EpochSecondsFormat format, EpochSecondsTextException.Reason reason) {
             return MADE;
         }
     };

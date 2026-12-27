@@ -225,6 +225,16 @@ public final class DateFormat {
     }
 
     /**
+     * Whether a write of {@code text} as a {@code String} would succeed: the same answer as {@link #isValid}, since a
+     * write of a text writes it as given where the read reads it. It calls neither refusal and makes no exception.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public boolean isWritable(CharSequence text) {
+        return isValid(text);
+    }
+
+    /**
      * Whether a write of {@code date} would succeed: true exactly when the same format's write of it would write it,
      * and false where it would refuse it, for a year the form cannot spell or an option. It calls neither refusal,
      * makes no text, and allocates nothing. Every date a read of this format answers is writable.
@@ -243,8 +253,8 @@ public final class DateFormat {
      * read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
      */
     public boolean isWritable(int year, int month, int day) {
-        return year >= 0 && year <= Formats.LARGEST_YEAR && month >= 1 && month <= 12 && day >= 1
-                && day <= DateTimeGrammar.lengthOfMonth(year, month) && judge(key(year, month, day)) == null;
+        return month >= 1 && month <= 12 && day >= 1 && day <= DateTimeGrammar.lengthOfMonth(year, month)
+                && year >= 0 && year <= Formats.LARGEST_YEAR && judge(key(year, month, day)) == null;
     }
 
     public Optional<LocalDate> min() {
@@ -269,28 +279,33 @@ public final class DateFormat {
      *
      * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
      *         {@link DateTimeTextException} for a year outside {@code 0000} to {@code 9999}, which the form cannot
-     *         spell, or a {@link DateConstraintException} for a date the options refuse
+     *         spell, through {@link WriteRefusal#unwritable}, or a {@link DateConstraintException} for a date the
+     *         options refuse, through {@link WriteRefusal#constraint}, handed the date's text
      * @throws NullPointerException if an argument is null
      */
     public void write(StringBuilder sink, LocalDate date) {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(date, "date");
-        write(sink, date.getYear(), date.getMonthValue(), date.getDayOfMonth(), date);
+        write(sink, date.getYear(), date.getMonthValue(), date.getDayOfMonth(), false);
     }
 
     /**
      * Appends the date {@code year}-{@code month}-{@code day}, the fields a {@link DateValue} is handed, which
-     * {@link #readValue(CharSequence, DateValue)} reads back to the same fields.
+     * {@link #readValue(CharSequence, DateValue)} reads back to the same fields. The parts are checked in one order:
+     * first that each is a part some date has, a month of 1 to 12 and a day of that month in that year, which is the
+     * caller's error where it fails; then that the form can spell the date, a year of {@code 0000} to {@code 9999};
+     * then the options, in judging order. So {@code write(sink, 10000, 13, 40)} is an
+     * {@link IllegalArgumentException} for the month.
      *
      * @throws RuntimeException what the format's {@link WriteRefusal} answers, as {@link #write(StringBuilder,
      *         LocalDate)} refuses
      * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
-     *         month, which no read hands a value function
+     *         month, which no date has
      * @throws NullPointerException if {@code sink} is null
      */
     public void write(StringBuilder sink, int year, int month, int day) {
         Objects.requireNonNull(sink, "sink");
-        write(sink, year, month, day, null);
+        write(sink, year, month, day, true);
     }
 
     /**
@@ -315,50 +330,42 @@ public final class DateFormat {
      * @throws RuntimeException what the format's {@link WriteRefusal} answers, as {@link #write(StringBuilder,
      *         LocalDate)} refuses
      * @throws IllegalArgumentException if the month is outside {@code 1} to {@code 12}, or the day is not of the
-     *         month, which no read hands a value function
+     *         month, which no date has, checked first as the write to a {@code StringBuilder} checks it
      * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
      *         anything is written
      * @throws NullPointerException if {@code destination} is null
      */
     public int write(byte[] destination, int offset, int year, int month, int day) {
         Objects.requireNonNull(destination, "destination");
-        check(year, month, day, null);
+        check(year, month, day, true);
         return DateTimeText.writeDate(year, month, day, destination, offset);
     }
 
-    /** {@code date} where a value is written, and null where its parts are, which are then a caller's. */
-    private void write(StringBuilder sink, int year, int month, int day, LocalDate date) {
-        check(year, month, day, date);
+    /** {@code parts} where the parts are a caller's, and false where they are a {@code LocalDate}'s. */
+    private void write(StringBuilder sink, int year, int month, int day, boolean parts) {
+        check(year, month, day, parts);
         DateTimeText.appendDate(sink, year, month, day);
     }
 
     /**
-     * Refuses a date the form cannot spell or the options refuse, handing the refusal {@code date}, or the parts where
-     * it is null.
+     * Refuses a date in one order: a part no date has, as an {@link IllegalArgumentException}; a year the form
+     * cannot spell, through {@code unwritable}, handed nothing of the date; and the first option it breaks, through
+     * {@code constraint}, handed the date's text, which is spelt only here, where it is refused.
      */
-    private void check(int year, int month, int day, LocalDate date) {
-        Constraint broken = broken(year, month, day, date == null, writeRefusal, date);
-        if (broken != null) {
-            throw date != null ? writeRefusal.constraint(date, this, broken)
-                    : writeRefusal.constraint(year, month, day, this, broken);
-        }
-    }
-
-    /**
-     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
-     * form cannot spell, handed {@code date} or, where it is null, the parts, and as an
-     * {@link IllegalArgumentException} a part no read hands a value function.
-     */
-    private Constraint broken(int year, int month, int day, boolean fields, WriteRefusal refusal, LocalDate date) {
-        if (year < 0 || year > Formats.LARGEST_YEAR) {
-            throw date != null ? refusal.unwritable(date, this, DateTimeTextException.Reason.YEAR)
-                    : refusal.unwritable(year, month, day, this, DateTimeTextException.Reason.YEAR);
-        }
-        if (fields) {
+    private void check(int year, int month, int day, boolean parts) {
+        if (parts) {
             DateTimeText.checkField("month", month, 1, 12);
             DateTimeText.checkField("day", day, 1, DateTimeGrammar.lengthOfMonth(year, month));
         }
-        return judge(key(year, month, day));
+        if (year < 0 || year > Formats.LARGEST_YEAR) {
+            throw writeRefusal.unwritable(this, DateTimeTextException.Reason.YEAR);
+        }
+        Constraint broken = judge(key(year, month, day));
+        if (broken != null) {
+            StringBuilder text = new StringBuilder(10);
+            DateTimeText.appendDate(text, year, month, day);
+            throw writeRefusal.constraint(text.toString(), this, broken, bound(broken));
+        }
     }
 
     /**
@@ -387,8 +394,8 @@ public final class DateFormat {
         if (mode == QUIET) {
             return REFUSED;
         }
-        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, year, month, day)
-                : writeRefusal.constraint((CharSequence) text, this, broken);
+        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken))
+                : writeRefusal.constraint((CharSequence) text, this, broken, bound(broken));
     }
 
     private Constraint judge(long date) {
@@ -424,11 +431,12 @@ public final class DateFormat {
 
     /**
      * What a read of a {@link DateFormat} throws in place of a date it refuses: the format is built with one, and
-     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what the
-     * read was, the sequence and the range, then the format that refused, then why it refused, and answers the
-     * exception to throw, which must not be null. It is called only where a read refuses, and never by a
-     * {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No method has a default, so
-     * that a refusal answers each kind itself.
+     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is handed the very
+     * sequence the read was given, the same reference, and the range, then the format that refused, then why it
+     * refused, and answers the exception to throw, which must not be null; a read of octets hands a view of the same
+     * array, made only for the refusal, whose every character is the octet of its value. It is called only where a read
+     * refuses, and never by a {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No
+     * method has a default, so that a refusal answers each kind itself.
      */
     public interface ReadRefusal {
 
@@ -442,11 +450,11 @@ public final class DateFormat {
         RuntimeException syntax(CharSequence text, int from, int to, DateFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code [from, to)} of {@code text}, the date {@code year}-{@code month}-{@code day}, which
-         * breaks {@code constraint} of {@code format}, the first option in judging order it breaks.
+         * The exception for {@code [from, to)} of {@code text}, a date that breaks {@code constraint} of
+         * {@code format}, the first option in judging order it breaks, whose value is {@code bound}.
          */
         RuntimeException constraint(CharSequence text, int from, int to, DateFormat format, Constraint constraint,
-                int year, int month, int day);
+                LocalDate bound);
 
         /**
          * The refusal a format reads with where it is given none: a {@link DateTimeSyntaxException} or a
@@ -469,41 +477,32 @@ public final class DateFormat {
      * What a write of a {@link DateFormat} throws in place of a value it refuses: the format is built with one, and
      * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
-     * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
-     * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
-     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, then the format that refused,
-     * with nothing boxed or allocated to hand them over. The library's refusal, {@link #throwing()}, ignores them and
-     * holds nothing of them. No method has a default.
+     * where a write refuses, and the sink is then as it was. A method is handed text alone, never the value: a write of
+     * a {@code String} hands the caller's own text, and a write of a value or of parts hands the text the write would
+     * have made, {@code YYYY-MM-DD}, spelt only when the refusal is called. A date the form has no text for is handed
+     * nothing of the value, only the format and the reason. The library's refusal, {@link #throwing()}, holds nothing
+     * of what it is handed. No method has a default.
      */
     public interface WriteRefusal {
 
         /**
          * The exception for {@code text}, a {@code String} written, which the format's read refuses for
-         * {@code reason} at {@code index}, an index into {@code text}.
+         * {@code reason} at {@code index}, an index into {@code text}. No write of a value reaches it.
          */
         RuntimeException syntax(CharSequence text, DateFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of
-         * {@code format}.
+         * The exception for {@code text}, a {@code String} written or the text of a date or of parts written, that
+         * breaks {@code constraint} of {@code format}, whose value is {@code bound}.
          */
-        RuntimeException constraint(CharSequence text, DateFormat format, Constraint constraint);
-
-        /** The exception for {@code date}, a value written, that breaks {@code constraint} of {@code format}. */
-        RuntimeException constraint(LocalDate date, DateFormat format, Constraint constraint);
+        RuntimeException constraint(CharSequence text, DateFormat format, Constraint constraint, LocalDate bound);
 
         /**
-         * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, that break
-         * {@code constraint} of {@code format}.
+         * The exception for a date, given as a value or as parts, that the form has no text for: {@code reason} says
+         * which part, {@code YEAR}, a year outside {@code 0000} to {@code 9999}. It is handed nothing of the date,
+         * which has no text of the form to hand.
          */
-        RuntimeException constraint(int year, int month, int day, DateFormat format, Constraint constraint);
-
-        /** The exception for {@code date}, which the form has no text for: {@code reason} says which part. */
-        RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason);
-
-        /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
-        RuntimeException unwritable(int year, int month, int day, DateFormat format,
-                DateTimeTextException.Reason reason);
+        RuntimeException unwritable(DateFormat format, DateTimeTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a

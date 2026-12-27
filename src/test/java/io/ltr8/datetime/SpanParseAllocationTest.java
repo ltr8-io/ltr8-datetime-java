@@ -34,13 +34,18 @@ class SpanParseAllocationTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
+                DurationConstraintException.Constraint constraint, long count, long bound) {
             return MADE;
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long seconds, int nano) {
+                DurationConstraintException.Constraint constraint, Duration bound) {
+            return MADE;
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, DurationFormat format, long bound) {
             return MADE;
         }
 
@@ -60,13 +65,13 @@ class SpanParseAllocationTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
+                PeriodConstraintException.Constraint constraint, long count, long bound) {
             return MADE;
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, int months) {
+                PeriodConstraintException.Constraint constraint, Period bound) {
             return MADE;
         }
 

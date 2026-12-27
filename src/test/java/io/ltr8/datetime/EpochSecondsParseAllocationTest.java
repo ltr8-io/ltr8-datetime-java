@@ -29,13 +29,19 @@ class EpochSecondsParseAllocationTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long bound) {
+                EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
             return MADE;
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long seconds) {
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
+            return MADE;
+        }
+
+        @Override
+        public RuntimeException maxDigits(CharSequence text, int from, int to, EpochSecondsFormat format, long bound,
+                int index) {
             return MADE;
         }
     };

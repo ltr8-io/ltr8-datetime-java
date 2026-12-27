@@ -7,8 +7,9 @@ package io.ltr8.datetime;
  * the format, {@link #UNKNOWN} until set ({@link TimeFormat.Builder#zeroOffset}), and spells it under the format's
  * {@link ZReading}; a value at any other offset names it, and is written so whichever is given.
  *
- * <p>An {@link java.time.Instant}, which names no offset, is the unknown offset: written as
- * {@code DateTimeFormat.STANDARD.write(sink, instant.atOffset(ZoneOffset.UTC))}.
+ * <p>An {@link java.time.Instant}, and a {@link java.time.LocalTime} at UTC, name no offset: a write of one is at
+ * an offset of zero, and takes the format's {@code zeroOffset} for what it means, so that the default writes a bare
+ * instant as the unknown offset, as the hub's cases have it.
  */
 public enum ZeroOffset {
 

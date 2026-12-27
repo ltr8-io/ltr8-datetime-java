@@ -1,5 +1,10 @@
 package io.ltr8.datetime;
 
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.Period;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -28,7 +33,6 @@ final class Handed extends RuntimeException {
         }
     }
 
-
     /** A read refusal of a DateFormat answering each method by its function. */
     static DateFormat.ReadRefusal date(DateSyntax onSyntax, DateConstraint onConstraint) {
         Objects.requireNonNull(onSyntax, "syntax");
@@ -42,8 +46,8 @@ final class Handed extends RuntimeException {
 
             @Override
             public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
-                    DateConstraintException.Constraint constraint, int year, int month, int day) {
-                return new Handed(onConstraint.constraint(text, from, to, format, constraint, year, month, day));
+                    DateConstraintException.Constraint constraint, LocalDate bound) {
+                return new Handed(onConstraint.constraint(text, from, to, format, constraint, bound));
             }
         };
     }
@@ -56,13 +60,15 @@ final class Handed extends RuntimeException {
     @FunctionalInterface
     interface DateConstraint {
         Object constraint(CharSequence text, int from, int to, DateFormat format,
-                DateConstraintException.Constraint constraint, int year, int month, int day);
+                DateConstraintException.Constraint constraint, LocalDate bound);
     }
 
     /** A read refusal of a TimeFormat answering each method by its function. */
-    static TimeFormat.ReadRefusal time(TimeSyntax onSyntax, TimeConstraint onConstraint, TimeLimit onLimit) {
+    static TimeFormat.ReadRefusal time(TimeSyntax onSyntax, TimeConstraint onConstraint,
+            TimeFractionDigits onFractionDigits, TimeLimit onLimit) {
         Objects.requireNonNull(onSyntax, "syntax");
         Objects.requireNonNull(onConstraint, "constraint");
+        Objects.requireNonNull(onFractionDigits, "fractionDigits");
         Objects.requireNonNull(onLimit, "limit");
         return new TimeFormat.ReadRefusal() {
             @Override
@@ -73,10 +79,13 @@ final class Handed extends RuntimeException {
 
             @Override
             public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
-                    TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
-                    int offsetSeconds, boolean unknownOffset) {
-                return new Handed(onConstraint.constraint(text, from, to, format, constraint, hour, minute, second,
-                        nano, offsetSeconds, unknownOffset));
+                    TimeConstraintException.Constraint constraint, OffsetTime bound) {
+                return new Handed(onConstraint.constraint(text, from, to, format, constraint, bound));
+            }
+
+            @Override
+            public RuntimeException fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound) {
+                return new Handed(onFractionDigits.fractionDigits(text, from, to, format, bound));
             }
 
             @Override
@@ -95,8 +104,12 @@ final class Handed extends RuntimeException {
     @FunctionalInterface
     interface TimeConstraint {
         Object constraint(CharSequence text, int from, int to, TimeFormat format,
-                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset);
+                TimeConstraintException.Constraint constraint, OffsetTime bound);
+    }
+
+    @FunctionalInterface
+    interface TimeFractionDigits {
+        Object fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound);
     }
 
     @FunctionalInterface
@@ -106,9 +119,10 @@ final class Handed extends RuntimeException {
 
     /** A read refusal of a DateTimeFormat answering each method by its function. */
     static DateTimeFormat.ReadRefusal dateTime(DateTimeSyntax onSyntax, DateTimeConstraint onConstraint,
-            DateTimeLimit onLimit) {
+            DateTimeFractionDigits onFractionDigits, DateTimeLimit onLimit) {
         Objects.requireNonNull(onSyntax, "syntax");
         Objects.requireNonNull(onConstraint, "constraint");
+        Objects.requireNonNull(onFractionDigits, "fractionDigits");
         Objects.requireNonNull(onLimit, "limit");
         return new DateTimeFormat.ReadRefusal() {
             @Override
@@ -119,10 +133,14 @@ final class Handed extends RuntimeException {
 
             @Override
             public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
-                    DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
-                    int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
-                return new Handed(onConstraint.constraint(text, from, to, format, constraint, year, month, day, hour,
-                        minute, second, nano, offsetSeconds, unknownOffset));
+                    DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
+                return new Handed(onConstraint.constraint(text, from, to, format, constraint, bound));
+            }
+
+            @Override
+            public RuntimeException fractionDigits(CharSequence text, int from, int to, DateTimeFormat format,
+                    long bound) {
+                return new Handed(onFractionDigits.fractionDigits(text, from, to, format, bound));
             }
 
             @Override
@@ -141,8 +159,12 @@ final class Handed extends RuntimeException {
     @FunctionalInterface
     interface DateTimeConstraint {
         Object constraint(CharSequence text, int from, int to, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour, int minute,
-                int second, int nano, int offsetSeconds, boolean unknownOffset);
+                DateTimeConstraintException.Constraint constraint, OffsetDateTime bound);
+    }
+
+    @FunctionalInterface
+    interface DateTimeFractionDigits {
+        Object fractionDigits(CharSequence text, int from, int to, DateTimeFormat format, long bound);
     }
 
     @FunctionalInterface
@@ -152,10 +174,11 @@ final class Handed extends RuntimeException {
 
     /** A read refusal of a DurationFormat answering each method by its function. */
     static DurationFormat.ReadRefusal duration(DurationSyntax onSyntax, DurationLength onLength,
-            DurationConstraint onConstraint, DurationLimit onLimit) {
+            DurationConstraint onConstraint, DurationFractionDigits onFractionDigits, DurationLimit onLimit) {
         Objects.requireNonNull(onSyntax, "syntax");
         Objects.requireNonNull(onLength, "length");
         Objects.requireNonNull(onConstraint, "constraint");
+        Objects.requireNonNull(onFractionDigits, "fractionDigits");
         Objects.requireNonNull(onLimit, "limit");
         return new DurationFormat.ReadRefusal() {
             @Override
@@ -166,14 +189,20 @@ final class Handed extends RuntimeException {
 
             @Override
             public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
-                    DurationConstraintException.Constraint constraint, long bound) {
-                return new Handed(onLength.length(text, from, to, constraint, (int) bound));
+                    DurationConstraintException.Constraint constraint, long count, long bound) {
+                return new Handed(onLength.length(text, from, to, constraint, count, bound));
             }
 
             @Override
             public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
-                    DurationConstraintException.Constraint constraint, long seconds, int nano) {
-                return new Handed(onConstraint.constraint(text, from, to, format, constraint, seconds, nano));
+                    DurationConstraintException.Constraint constraint, Duration bound) {
+                return new Handed(onConstraint.constraint(text, from, to, format, constraint, bound));
+            }
+
+            @Override
+            public RuntimeException fractionDigits(CharSequence text, int from, int to, DurationFormat format,
+                    long bound) {
+                return new Handed(onFractionDigits.fractionDigits(text, from, to, format, bound));
             }
 
             @Override
@@ -192,13 +221,18 @@ final class Handed extends RuntimeException {
     @FunctionalInterface
     interface DurationLength {
         Object length(CharSequence text, int from, int to, DurationConstraintException.Constraint constraint,
-                int bound);
+                long count, long bound);
     }
 
     @FunctionalInterface
     interface DurationConstraint {
         Object constraint(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long seconds, int nano);
+                DurationConstraintException.Constraint constraint, Duration bound);
+    }
+
+    @FunctionalInterface
+    interface DurationFractionDigits {
+        Object fractionDigits(CharSequence text, int from, int to, DurationFormat format, long bound);
     }
 
     @FunctionalInterface
@@ -207,8 +241,8 @@ final class Handed extends RuntimeException {
     }
 
     /** A read refusal of a PeriodFormat answering each method by its function. */
-    static PeriodFormat.ReadRefusal period(PeriodSyntax onSyntax, PeriodLength onLength, PeriodConstraint onConstraint,
-            PeriodLimit onLimit) {
+    static PeriodFormat.ReadRefusal period(PeriodSyntax onSyntax, PeriodLength onLength,
+            PeriodConstraint onConstraint, PeriodLimit onLimit) {
         Objects.requireNonNull(onSyntax, "syntax");
         Objects.requireNonNull(onLength, "length");
         Objects.requireNonNull(onConstraint, "constraint");
@@ -222,14 +256,14 @@ final class Handed extends RuntimeException {
 
             @Override
             public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
-                    PeriodConstraintException.Constraint constraint, long bound) {
-                return new Handed(onLength.length(text, from, to, constraint, (int) bound));
+                    PeriodConstraintException.Constraint constraint, long count, long bound) {
+                return new Handed(onLength.length(text, from, to, constraint, count, bound));
             }
 
             @Override
             public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
-                    PeriodConstraintException.Constraint constraint, int months) {
-                return new Handed(onConstraint.constraint(text, from, to, format, constraint, months));
+                    PeriodConstraintException.Constraint constraint, Period bound) {
+                return new Handed(onConstraint.constraint(text, from, to, format, constraint, bound));
             }
 
             @Override
@@ -247,13 +281,14 @@ final class Handed extends RuntimeException {
 
     @FunctionalInterface
     interface PeriodLength {
-        Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint, int bound);
+        Object length(CharSequence text, int from, int to, PeriodConstraintException.Constraint constraint,
+                long count, long bound);
     }
 
     @FunctionalInterface
     interface PeriodConstraint {
         Object constraint(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, int months);
+                PeriodConstraintException.Constraint constraint, Period bound);
     }
 
     @FunctionalInterface
@@ -262,9 +297,10 @@ final class Handed extends RuntimeException {
     }
 
     /** A read refusal of a EpochSecondsFormat answering each method by its function. */
-    static EpochSecondsFormat.ReadRefusal epochSeconds(EpochSecondsSyntax onSyntax, EpochSecondsLength onLength,
-            EpochSecondsConstraint onConstraint) {
+    static EpochSecondsFormat.ReadRefusal epochSeconds(EpochSecondsSyntax onSyntax, EpochSecondsMaxDigits onMaxDigits,
+            EpochSecondsLength onLength, EpochSecondsConstraint onConstraint) {
         Objects.requireNonNull(onSyntax, "syntax");
+        Objects.requireNonNull(onMaxDigits, "maxDigits");
         Objects.requireNonNull(onLength, "length");
         Objects.requireNonNull(onConstraint, "constraint");
         return new EpochSecondsFormat.ReadRefusal() {
@@ -275,15 +311,21 @@ final class Handed extends RuntimeException {
             }
 
             @Override
+            public RuntimeException maxDigits(CharSequence text, int from, int to, EpochSecondsFormat format,
+                    long bound, int index) {
+                return new Handed(onMaxDigits.maxDigits(text, from, to, bound, index));
+            }
+
+            @Override
             public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
-                    EpochSecondsConstraintException.Constraint constraint, long bound) {
-                return new Handed(onLength.length(text, from, to, constraint, (int) bound));
+                    EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
+                return new Handed(onLength.length(text, from, to, constraint, count, bound));
             }
 
             @Override
             public RuntimeException constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
-                    EpochSecondsConstraintException.Constraint constraint, long seconds) {
-                return new Handed(onConstraint.constraint(text, from, to, format, constraint, seconds));
+                    EpochSecondsConstraintException.Constraint constraint, long bound) {
+                return new Handed(onConstraint.constraint(text, from, to, format, constraint, bound));
             }
         };
     }
@@ -294,14 +336,19 @@ final class Handed extends RuntimeException {
     }
 
     @FunctionalInterface
+    interface EpochSecondsMaxDigits {
+        Object maxDigits(CharSequence text, int from, int to, long bound, int index);
+    }
+
+    @FunctionalInterface
     interface EpochSecondsLength {
         Object length(CharSequence text, int from, int to, EpochSecondsConstraintException.Constraint constraint,
-                int bound);
+                long count, long bound);
     }
 
     @FunctionalInterface
     interface EpochSecondsConstraint {
         Object constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long seconds);
+                EpochSecondsConstraintException.Constraint constraint, long bound);
     }
 }

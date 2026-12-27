@@ -336,10 +336,10 @@ class TsonTieTest {
     }
 
     /**
-     * A field's write refusal of the caller's own, which words its message from what the write was asked to write:
-     * the field's value and the facet it breaks. The library's exception holds nothing of the value, to be safe to
-     * log; a caller that may log its data words its own, as TSON's diagnostics name the value refused. The refusal
-     * is set on the builder with the facets, and the tie is unchanged.
+     * A field's write refusal of the caller's own, which words its message from what the refusal is handed: the text
+     * the write would have appended, the facet it breaks and the facet's value. The library's exception holds nothing
+     * of the text, to be safe to log; a caller that may log its data words its own, as TSON's diagnostics name the
+     * value refused. The refusal is set on the builder with the facets, and the tie is unchanged.
      */
     static final class FieldWriteException extends RuntimeException {
         FieldWriteException(String message) {
@@ -356,40 +356,21 @@ class TsonTieTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return new FieldWriteException("\"" + text + "\" breaks " + facet(format, constraint));
+                DateConstraintException.Constraint constraint, LocalDate bound) {
+            return new FieldWriteException("\"" + text + "\" breaks " + facet(constraint) + " " + bound);
         }
 
         @Override
-        public RuntimeException constraint(LocalDate date, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return new FieldWriteException("the date " + date + " breaks " + facet(format, constraint));
+        public RuntimeException unwritable(DateFormat format, DateTimeTextException.Reason reason) {
+            return new FieldWriteException("the date has no text: " + reason);
         }
 
-        @Override
-        public RuntimeException constraint(int year, int month, int day, DateFormat format,
-                DateConstraintException.Constraint constraint) {
-            return new FieldWriteException("the date " + year + "-" + month + "-" + day + " breaks "
-                    + facet(format, constraint));
-        }
-
-        @Override
-        public RuntimeException unwritable(LocalDate date, DateFormat format, DateTimeTextException.Reason reason) {
-            return new FieldWriteException("the date " + date + " has no text: " + reason);
-        }
-
-        @Override
-        public RuntimeException unwritable(int year, int month, int day, DateFormat format,
-                DateTimeTextException.Reason reason) {
-            return new FieldWriteException("the date " + year + "-" + month + "-" + day + " has no text: " + reason);
-        }
-
-        private static String facet(DateFormat format, DateConstraintException.Constraint constraint) {
+        private static String facet(DateConstraintException.Constraint constraint) {
             return switch (constraint) {
-                case MIN -> "min " + format.min().orElseThrow();
-                case EXCLUSIVE_MIN -> "exclusiveMin " + format.exclusiveMin().orElseThrow();
-                case MAX -> "max " + format.max().orElseThrow();
-                case EXCLUSIVE_MAX -> "exclusiveMax " + format.exclusiveMax().orElseThrow();
+                case MIN -> "min";
+                case EXCLUSIVE_MIN -> "exclusiveMin";
+                case MAX -> "max";
+                case EXCLUSIVE_MAX -> "exclusiveMax";
             };
         }
     };
@@ -403,7 +384,7 @@ class TsonTieTest {
         FieldWriteException refused = assertThrows(FieldWriteException.class, () -> {
             tie.write().invokeExact(sink, LocalDate.of(2345, 6, 7));
         });
-        assertEquals("the date 2345-06-07 breaks exclusiveMax 2100-01-01", refused.getMessage());
+        assertEquals("\"2345-06-07\" breaks exclusiveMax 2100-01-01", refused.getMessage());
         assertEquals("x", sink.toString(), "a refused write appends nothing");
         Tie text = tie(configure(facets, FIELD_DATE), String.class);
         assertEquals("\"1999-12-31\" breaks min 2000-01-01", assertThrows(FieldWriteException.class, () -> {
@@ -411,7 +392,7 @@ class TsonTieTest {
         }).getMessage());
         Tie day = tieRecord(configure(facets, FIELD_DATE), Day.class, (DateValue<Day>) Day::new,
                 MethodHandles.lookup());
-        assertEquals("the date 1999-12-31 breaks min 2000-01-01", assertThrows(FieldWriteException.class, () -> {
+        assertEquals("\"1999-12-31\" breaks min 2000-01-01", assertThrows(FieldWriteException.class, () -> {
             day.write().invokeExact(sink, new Day(1999, 12, 31));
         }).getMessage());
         DateConstraintException library = assertThrows(DateConstraintException.class, () -> {

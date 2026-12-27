@@ -38,7 +38,7 @@ class DateTimeParseAllocationTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
-                DateConstraintException.Constraint constraint, int year, int month, int day) {
+                DateConstraintException.Constraint constraint, LocalDate bound) {
             return MADE;
         }
     };
@@ -52,8 +52,12 @@ class DateTimeParseAllocationTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
-                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset) {
+                TimeConstraintException.Constraint constraint, OffsetTime bound) {
+            return MADE;
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound) {
             return MADE;
         }
 
@@ -74,8 +78,12 @@ class DateTimeParseAllocationTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour, int minute,
-                int second, int nano, int offsetSeconds, boolean unknownOffset) {
+                DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
+            return MADE;
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, DateTimeFormat format, long bound) {
             return MADE;
         }
 

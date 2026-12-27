@@ -82,6 +82,8 @@ public final class DurationFormat {
 
     private static final DurationValue<Duration> DURATION = Duration::ofSeconds;
     private static final DurationValue<Boolean> ADMITTED = (seconds, nano) -> Boolean.TRUE;
+    /** What a read of a {@code long} answers for a refusal: no duration is {@code Long.MIN_VALUE} nanoseconds. */
+    private static final long NO_NANOS = Long.MIN_VALUE;
     /** What a quiet read answers for a refusal: no value function answers it. */
     private static final Object REFUSED = new Object();
     private static final int READ = 0;
@@ -157,6 +159,47 @@ public final class DurationFormat {
      */
     public Duration readDuration(byte[] text, int from, int to) {
         return (Duration) judged(Formats.checked(text, from, to), from, to, DURATION, READ);
+    }
+
+    /** As {@link #readLong(CharSequence, int, int)}, of the whole of {@code text}. */
+    public long readLong(CharSequence text) {
+        return readLong(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The duration {@code [from, to)} of {@code text} names, in nanoseconds, if the options admit it, under the same
+     * refusals as {@link #readDuration(CharSequence, int, int)}. A {@code long} of nanoseconds holds every duration
+     * this format reads exactly, since a duration's magnitude is at most 2<sup>63</sup> - 1 nanoseconds, and nothing is
+     * allocated where the text is read.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, as the read of a {@link Duration} refuses
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public long readLong(CharSequence text, int from, int to) {
+        return admitted(Formats.checked(text, from, to), from, to, READ);
+    }
+
+    /** As {@link #readLong(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public long readLong(byte[] text, int from, int to) {
+        return admitted(Formats.checked(text, from, to), from, to, READ);
+    }
+
+    /** As {@link #tryReadLong(CharSequence, int, int)}, of the whole of {@code text}. */
+    public OptionalLong tryReadLong(CharSequence text) {
+        return tryReadLong(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The nanoseconds {@link #readLong(CharSequence, int, int)} would answer, or empty where it would refuse the text.
+     * The refusal is not called.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public OptionalLong tryReadLong(CharSequence text, int from, int to) {
+        long nanos = admitted(Formats.checked(text, from, to), from, to, QUIET);
+        return nanos == NO_NANOS ? OptionalLong.empty() : OptionalLong.of(nanos);
     }
 
     /** As {@link #readValue(CharSequence, int, int, DurationValue)}, of the whole of {@code text}. */
@@ -278,6 +321,25 @@ public final class DurationFormat {
     }
 
     /**
+     * Whether a write of {@code text} as a {@code String} would succeed: the same answer as {@link #isValid}, since a
+     * write of a text writes it as given where the read reads it. It calls neither refusal and makes no exception.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public boolean isWritable(CharSequence text) {
+        return isValid(text);
+    }
+
+    /**
+     * Whether a write of the duration of {@code nanos} nanoseconds would succeed, as {@link #isWritable(Duration)}
+     * answers it: false for {@code Long.MIN_VALUE}, past the magnitude, and where the length or an option refuses it.
+     */
+    public boolean isWritable(long nanos) {
+        return nanos != Long.MIN_VALUE && admitted(Math.floorDiv(nanos, NANOS_PER_SECOND),
+                (int) Math.floorMod(nanos, NANOS_PER_SECOND)) == null;
+    }
+
+    /**
      * Whether a write of {@code duration} would succeed: true exactly when the same format's write of it would write
      * it, and false where it would refuse it, for a magnitude the form cannot spell, the length of the text it would
      * make, or another option. It calls neither refusal, makes no text, and allocates nothing. Every duration a read
@@ -347,7 +409,20 @@ public final class DurationFormat {
     public void write(StringBuilder sink, Duration duration) {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(duration, "duration");
-        write(sink, duration.getSeconds(), duration.getNano(), duration);
+        write(sink, duration.getSeconds(), duration.getNano(), false);
+    }
+
+    /**
+     * Appends the duration of {@code nanos} nanoseconds, which {@link #readLong} reads back to the same count, as
+     * {@link #write(StringBuilder, Duration)} writes the duration.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, as {@link #write(StringBuilder,
+     *         Duration)} refuses: {@code Long.MIN_VALUE} is past the magnitude, a {@link SpanTextException}
+     * @throws NullPointerException if {@code sink} is null
+     */
+    public void write(StringBuilder sink, long nanos) {
+        Objects.requireNonNull(sink, "sink");
+        write(sink, Math.floorDiv(nanos, NANOS_PER_SECOND), (int) Math.floorMod(nanos, NANOS_PER_SECOND), false);
     }
 
     /**
@@ -361,7 +436,7 @@ public final class DurationFormat {
      */
     public void write(StringBuilder sink, long seconds, int nano) {
         Objects.requireNonNull(sink, "sink");
-        write(sink, seconds, nano, null);
+        write(sink, seconds, nano, true);
     }
 
     /**
@@ -392,46 +467,43 @@ public final class DurationFormat {
      */
     public int write(byte[] destination, int offset, long seconds, int nano) {
         Objects.requireNonNull(destination, "destination");
-        check(seconds, nano, null);
+        check(seconds, nano, true);
         return SpanText.writeDuration(seconds, nano, destination, offset);
     }
 
-    /** {@code duration} where a value is written, and null where its parts are, which are then a caller's. */
-    private void write(StringBuilder sink, long seconds, int nano, Duration duration) {
-        check(seconds, nano, duration);
+    /** {@code parts} where the parts are a caller's, and false where they are a value's. */
+    private void write(StringBuilder sink, long seconds, int nano, boolean parts) {
+        check(seconds, nano, parts);
         SpanText.appendDuration(sink, seconds, nano);
     }
 
     /**
-     * Refuses a duration the form cannot spell or the options refuse, handing the refusal {@code duration}, or the
-     * parts where it is null.
+     * Refuses a duration in one order: a {@code nano} no duration has, as an {@link IllegalArgumentException}; a
+     * magnitude the form cannot spell, through {@code unwritable}, handed nothing of the duration; and its text's
+     * length or the first option it breaks, handed the duration's text, which is spelt only here, where it is refused.
      */
-    private void check(long seconds, int nano, Duration duration) {
-        Constraint broken = broken(seconds, nano, duration == null, writeRefusal, duration);
-        if (broken != null) {
-            if (broken == Constraint.MIN_LENGTH || broken == Constraint.MAX_LENGTH) {
-                throw duration != null ? writeRefusal.length(duration, this, broken, figure(broken))
-                        : writeRefusal.length(seconds, nano, this, broken, figure(broken));
-            }
-            throw duration != null ? writeRefusal.constraint(duration, this, broken)
-                    : writeRefusal.constraint(seconds, nano, this, broken);
-        }
-    }
-
-    /**
-     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
-     * form cannot spell, handed {@code duration} or, where it is null, the parts, and as an
-     * {@link IllegalArgumentException} a part no read hands a value function.
-     */
-    private Constraint broken(long seconds, int nano, boolean fields, WriteRefusal refusal, Duration duration) {
-        if (fields) {
+    private void check(long seconds, int nano, boolean parts) {
+        if (parts) {
             DateTimeText.checkField("nano", nano, 0, NANOS_PER_SECOND - 1);
         }
         if (!SpanText.withinMagnitude(seconds, nano)) {
-            throw duration != null ? refusal.unwritable(duration, this, SpanTextException.Reason.MAGNITUDE)
-                    : refusal.unwritable(seconds, nano, this, SpanTextException.Reason.MAGNITUDE);
+            throw writeRefusal.unwritable(this, SpanTextException.Reason.MAGNITUDE);
         }
-        return admitted(seconds, nano);
+        Constraint broken = admitted(seconds, nano);
+        if (broken != null) {
+            StringBuilder text = new StringBuilder(32);
+            SpanText.appendDuration(text, seconds, nano);
+            throw refused(text.toString(), text.length(), broken);
+        }
+    }
+
+    /** What the write refusal answers of {@code text}, of {@code count} code points, that breaks {@code broken}. */
+    private RuntimeException refused(CharSequence text, long count, Constraint broken) {
+        return switch (broken) {
+            case MIN_LENGTH, MAX_LENGTH -> writeRefusal.length(text, this, broken, count, figure(broken));
+            case FRACTION_DIGITS -> writeRefusal.fractionDigits(text, this, fractionDigits);
+            default -> writeRefusal.constraint(text, this, broken, bound(broken));
+        };
     }
 
     /**
@@ -456,35 +528,53 @@ public final class DurationFormat {
      * that it makes no exception.
      */
     private Object judged(Object text, int from, int to, DurationValue<?> value, int mode) {
+        long nanos = admitted(text, from, to, mode);
+        if (nanos == NO_NANOS) {
+            return REFUSED;
+        }
+        return Formats.made(value.of(Math.floorDiv(nanos, NANOS_PER_SECOND),
+                (int) Math.floorMod(nanos, NANOS_PER_SECOND)));
+    }
+
+    /**
+     * The nanoseconds of the duration {@code [from, to)} of {@code text} names, where every option admits it: a read
+     * throws what the read refusal answers, a write what the write refusal answers, and a quiet read answers
+     * {@link #NO_NANOS}, which no duration is.
+     */
+    private long admitted(Object text, int from, int to, int mode) {
         int judged = Formats.length(text, from, to, minLength, maxLength);
         if (judged != 0) {
             Constraint length = judged < 0 ? Constraint.MIN_LENGTH : Constraint.MAX_LENGTH;
             if (mode == QUIET) {
-                return REFUSED;
+                return NO_NANOS;
             }
-            throw mode == READ ? readRefusal.length(Input.sequence(text), from, to, this, length, figure(length))
-                    : writeRefusal.length((CharSequence) text, this, length, figure(length));
+            long count = Formats.count(text, from, to);
+            throw mode == READ ? readRefusal.length(Input.sequence(text), from, to, this, length, count,
+                    figure(length)) : writeRefusal.length((CharSequence) text, this, length, count, figure(length));
         }
         long magnitude = SpanGrammar.duration(text, from, to);
         if (magnitude < 0) {
             if (mode == QUIET) {
-                return REFUSED;
+                return NO_NANOS;
             }
             throw refused(text, from, to, magnitude, mode);
         }
         long nanos = SpanGrammar.negative(text, from, to) ? -magnitude : magnitude;
-        long seconds = Math.floorDiv(nanos, NANOS_PER_SECOND);
-        int nano = (int) Math.floorMod(nanos, NANOS_PER_SECOND);
         Constraint broken = judge(nanos);
         if (broken == null) {
-            return Formats.made(value.of(seconds, nano));
+            return nanos;
         }
         if (mode == QUIET) {
-            return REFUSED;
+            return NO_NANOS;
         }
-        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, seconds, nano)
-                : writeRefusal.constraint((CharSequence) text, this, broken);
+        if (mode == WRITE) {
+            throw refused((CharSequence) text, 0, broken);
+        }
+        throw broken == Constraint.FRACTION_DIGITS
+                ? readRefusal.fractionDigits(Input.sequence(text), from, to, this, fractionDigits)
+                : readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken));
     }
+
 
     /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
     private RuntimeException refused(Object text, int from, int to, long scanned, int mode) {
@@ -542,12 +632,13 @@ public final class DurationFormat {
     }
 
     /**
-     * What a read of a {@link DurationFormat} throws in place of a duration it refuses: the format is built with one,
-     * and throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what
-     * the read was, the sequence and the range, then the format that refused, then why it refused, and answers the
-     * exception to throw, which must not be null. It is called only where a read refuses, and never by a
-     * {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No method has a default, so
-     * that a refusal answers each kind itself.
+     * What a read of a {@link DurationFormat} throws in place of a duration it refuses: the format is built with one, and
+     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is handed the very
+     * sequence the read was given, the same reference, and the range, then the format that refused, then why it
+     * refused, and answers the exception to throw, which must not be null; a read of octets hands a view of the same
+     * array, made only for the refusal, whose every character is the octet of its value. It is called only where a read
+     * refuses, and never by a {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No
+     * method has a default, so that a refusal answers each kind itself.
      */
     public interface ReadRefusal {
 
@@ -560,28 +651,32 @@ public final class DurationFormat {
         RuntimeException syntax(CharSequence text, int from, int to, DurationFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code [from, to)} of {@code text}, whose length breaks {@code constraint},
-         * {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH}. It is judged before anything else of the
-         * text, which may be no duration.
-         * The text's own length is not handed: a text past the bound is read no further than judging needs.
-         *
-         * @param bound the format's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code
-         *         points
+         * The exception for {@code [from, to)} of {@code text}, whose length in code points, {@code count}, a range of
+         * octets counted as UTF-8, is outside the format's lengths: {@code constraint} is {@code MIN_LENGTH} or
+         * {@code MAX_LENGTH}, and {@code bound} the length it was held to. The length is judged before the form, so the
+         * text may be of any form. The count is counted only here, where the text is refused.
          */
         RuntimeException length(CharSequence text, int from, int to, DurationFormat format, Constraint constraint,
-                long bound);
+                long count, long bound);
 
         /**
-         * The exception for {@code [from, to)} of {@code text}, the duration of {@code seconds} and {@code nano}, as
-         * {@link DurationValue#of} is handed them, which breaks {@code constraint} of {@code format}, the first
-         * option in judging order it breaks.
+         * The exception for {@code [from, to)} of {@code text}, a duration that breaks {@code constraint} of
+         * {@code format}, the first option in judging order it breaks: a bound, or {@code MULTIPLE_OF}, whose value
+         * is {@code bound}, the step. {@code MIN_LENGTH} and {@code MAX_LENGTH} never arrive here, but at
+         * {@link #length}, and {@code FRACTION_DIGITS} at {@link #fractionDigits}.
          */
         RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format, Constraint constraint,
-                long seconds, int nano);
+                Duration bound);
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, a duration whose seconds have more fraction digits
+         * than {@code bound}, the format's {@code fractionDigits}: the constraint {@code FRACTION_DIGITS}.
+         */
+        RuntimeException fractionDigits(CharSequence text, int from, int to, DurationFormat format, long bound);
 
         /**
          * The exception for {@code [from, to)} of {@code text}, of the form and past {@code limit}, which no option
-         * moves: a fraction of more than nine digits, or a magnitude past 2<sup>63</sup> - 1 nanoseconds.
+         * moves: a fraction finer than a nanosecond, or a magnitude past 2<sup>63</sup> - 1 nanoseconds.
          *
          * @param bound the figure passed, as {@link SpanLimitException#bound()} says it
          * @param index where, as {@link SpanLimitException#index()} says it: into {@code text}, not the range
@@ -611,64 +706,53 @@ public final class DurationFormat {
      * What a write of a {@link DurationFormat} throws in place of a value it refuses: the format is built with one, and
      * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
-     * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
-     * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
-     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, then the format that refused,
-     * with nothing boxed or allocated to hand them over. The library's refusal, {@link #throwing()}, ignores them and
-     * holds nothing of them. No method has a default.
+     * where a write refuses, and the sink is then as it was. A method is handed text alone, never the value: a write of
+     * a {@code String} hands the caller's own text, and a write of a value or of parts hands the text the write would
+     * have made, spelt only when the refusal is called. A value the form has no text for is handed nothing of the
+     * value, only the format and the reason. The library's refusal, {@link #throwing()}, holds nothing of what it is
+     * handed. No method has a default.
      */
     public interface WriteRefusal {
 
         /**
          * The exception for {@code text}, a {@code String} written, which the format's read refuses for
-         * {@code reason} at {@code index}, an index into {@code text}.
+         * {@code reason} at {@code index}, an index into {@code text}. No write of a value reaches it.
          */
         RuntimeException syntax(CharSequence text, DurationFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of {@code format},
-         * an option of the duration it states.
+         * The exception for {@code text}, a {@code String} written or the text of a duration or of parts written,
+         * whose length in code points, {@code count}, is outside the format's lengths: {@code constraint} is
+         * {@code MIN_LENGTH} or {@code MAX_LENGTH}, and {@code bound} the length it was held to. A duration's text is
+         * short, at most 40 code points, so it is handed whole.
          */
-        RuntimeException constraint(CharSequence text, DurationFormat format, Constraint constraint);
+        RuntimeException length(CharSequence text, DurationFormat format, Constraint constraint, long count,
+                long bound);
 
         /**
-         * The exception for {@code duration}, a value written, that breaks {@code constraint} of {@code format},
-         * an option of the duration.
+         * The exception for {@code text}, written, that breaks {@code constraint} of {@code format}: a bound, or
+         * {@code MULTIPLE_OF}, whose value is {@code bound}. {@code MIN_LENGTH} and {@code MAX_LENGTH} never arrive
+         * here, but at {@link #length}, and {@code FRACTION_DIGITS} at {@link #fractionDigits}.
          */
-        RuntimeException constraint(Duration duration, DurationFormat format, Constraint constraint);
+        RuntimeException constraint(CharSequence text, DurationFormat format, Constraint constraint, Duration bound);
 
         /**
-         * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, that break
-         * {@code constraint} of {@code format}, as a value's do.
+         * The exception for {@code text}, written, whose seconds have more fraction digits than {@code bound}, the
+         * format's {@code fractionDigits}.
          */
-        RuntimeException constraint(long seconds, int nano, DurationFormat format, Constraint constraint);
+        RuntimeException fractionDigits(CharSequence text, DurationFormat format, long bound);
 
         /**
-         * The exception for {@code text}, a {@code String} written, whose length breaks {@code constraint},
-         * {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH} of {@code format}.
+         * The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. No
+         * write of a value reaches it.
          */
-        RuntimeException length(CharSequence text, DurationFormat format, Constraint constraint, long bound);
-
-        /**
-         * The exception for {@code duration}, a value written, the length of the text it would be written as breaking
-         * {@code constraint}, {@link Constraint#MIN_LENGTH} or {@link Constraint#MAX_LENGTH} of {@code format}.
-         */
-        RuntimeException length(Duration duration, DurationFormat format, Constraint constraint, long bound);
-
-        /**
-         * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, whose
-         * text's length breaks {@code constraint}, as a value's does.
-         */
-        RuntimeException length(long seconds, int nano, DurationFormat format, Constraint constraint, long bound);
-
-        /** The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. */
         RuntimeException limit(CharSequence text, DurationFormat format, Limit limit, long bound, int index);
 
-        /** The exception for {@code duration}, which the form has no text for: {@code reason} says why. */
-        RuntimeException unwritable(Duration duration, DurationFormat format, SpanTextException.Reason reason);
-
-        /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
-        RuntimeException unwritable(long seconds, int nano, DurationFormat format, SpanTextException.Reason reason);
+        /**
+         * The exception for a duration, given as a value or as parts, that the form has no text for: {@code reason}
+         * is {@code MAGNITUDE}, past 2<sup>63</sup> - 1 nanoseconds. It is handed nothing of the duration.
+         */
+        RuntimeException unwritable(DurationFormat format, SpanTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link SpanSyntaxException}, a

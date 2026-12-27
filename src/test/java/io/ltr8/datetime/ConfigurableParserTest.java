@@ -292,7 +292,7 @@ class ConfigurableParserTest {
                 () -> TimeFormat.builder().exclusiveMax(null)).getMessage());
         assertEquals("exclusiveMin", assertThrows(NullPointerException.class,
                 () -> DateTimeFormat.builder().exclusiveMin(null)).getMessage());
-        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.isWritable(null))
+        assertEquals("date", assertThrows(NullPointerException.class, () -> DateFormat.STANDARD.isWritable((LocalDate) null))
                 .getMessage());
     }
 

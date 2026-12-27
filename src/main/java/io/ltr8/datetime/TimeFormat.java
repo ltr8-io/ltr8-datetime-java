@@ -3,6 +3,7 @@ package io.ltr8.datetime;
 import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 import io.ltr8.datetime.TimeConstraintException.Constraint;
+import java.time.LocalTime;
 import java.time.OffsetTime;
 import java.util.Comparator;
 import java.util.Objects;
@@ -39,7 +40,9 @@ import java.util.OptionalLong;
  * Which of them is the unknown offset is the format's {@link ZReading}, and a caller's {@link TimeValue} is told it
  * as {@code unknownOffset}; a write of the fields writes it back, and a write of an {@link OffsetTime} takes the
  * format's {@link #zeroOffset()}, or the one given, for what a zero offset
- * means ({@link ZeroOffset}).
+ * means ({@link ZeroOffset}). <b>A {@link LocalTime} is the time of day at UTC</b>: {@link #readLocalTime} answers
+ * the time the text names, taken to UTC, so that two texts of one instant of the day read equal, and
+ * {@link #write(StringBuilder, LocalTime)} writes it at an offset of zero, under the format's {@code zeroOffset}.
  *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
  * ASCII or UTF-8. It reads the form strictly, as above, then judges the time against {@code fractionDigits},
@@ -79,6 +82,8 @@ public final class TimeFormat {
     private static final int MOST_OFFSET_SECONDS = 23 * 3600 + 59 * 60;
 
     private static final TimeValue<OffsetTime> OFFSET_TIME = Times::of;
+    private static final TimeValue<LocalTime> LOCAL_TIME_AT_UTC = (hour, minute, second, nano, offsetSeconds,
+            unknownOffset) -> LocalTime.ofNanoOfDay(utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
     private static final TimeValue<Boolean> ADMITTED = (hour, minute, second, nano, offsetSeconds, unknownOffset) ->
             Boolean.TRUE;
     /** What a quiet read answers for a refusal: no value function answers it. */
@@ -154,6 +159,31 @@ public final class TimeFormat {
         return (OffsetTime) judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, READ);
     }
 
+    /** As {@link #readLocalTime(CharSequence, int, int)}, of the whole of {@code text}. */
+    public LocalTime readLocalTime(CharSequence text) {
+        return readLocalTime(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The time of day at UTC that {@code [from, to)} of {@code text} names, if the options admit it, under the same
+     * refusals as {@link #readOffsetTime(CharSequence, int, int)}: {@code 10:15:30+05:30} is {@code 04:45:30}, and
+     * {@code 01:00:00+02:00} is {@code 23:00:00}, the day being no part of a time. The offset is lost, and every
+     * offset to ±23:59 is read.
+     *
+     * @throws RuntimeException what the format's {@link ReadRefusal} answers, as the read of an {@link OffsetTime}
+     *         refuses
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public LocalTime readLocalTime(CharSequence text, int from, int to) {
+        return (LocalTime) judged(Formats.checked(text, from, to), from, to, LOCAL_TIME_AT_UTC, READ);
+    }
+
+    /** As {@link #readLocalTime(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public LocalTime readLocalTime(byte[] text, int from, int to) {
+        return (LocalTime) judged(Formats.checked(text, from, to), from, to, LOCAL_TIME_AT_UTC, READ);
+    }
+
     /** As {@link #readValue(CharSequence, int, int, TimeValue)}, of the whole of {@code text}. */
     public <T> T readValue(CharSequence text, TimeValue<T> value) {
         return readValue(text, 0, Formats.length(text), value);
@@ -219,6 +249,22 @@ public final class TimeFormat {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, QUIET), REFUSED);
     }
 
+    /** As {@link #tryReadLocalTime(CharSequence, int, int)}, of the whole of {@code text}. */
+    public Optional<LocalTime> tryReadLocalTime(CharSequence text) {
+        return tryReadLocalTime(text, 0, Formats.length(text));
+    }
+
+    /**
+     * The time {@link #readLocalTime(CharSequence, int, int)} would answer, or empty where it would refuse the text.
+     * The refusal is not called.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within {@code text}
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<LocalTime> tryReadLocalTime(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, LOCAL_TIME_AT_UTC, QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadValue(CharSequence, int, int, TimeValue)}, of the whole of {@code text}. */
     public <T> Optional<T> tryReadValue(CharSequence text, TimeValue<T> value) {
         return tryReadValue(text, 0, Formats.length(text), value);
@@ -273,6 +319,27 @@ public final class TimeFormat {
     }
 
     /**
+     * Whether a write of {@code text} as a {@code String} would succeed: the same answer as {@link #isValid}, since a
+     * write of a text writes it as given where the read reads it. It calls neither refusal and makes no exception.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public boolean isWritable(CharSequence text) {
+        return isValid(text);
+    }
+
+    /**
+     * Whether a write of {@code time}, a time of day at UTC, would succeed, as {@link #isWritable(OffsetTime)} answers
+     * it: false only where an option refuses it, since every time of day has a text at an offset of zero.
+     *
+     * @throws NullPointerException if {@code time} is null
+     */
+    public boolean isWritable(LocalTime time) {
+        Objects.requireNonNull(time, "time");
+        return judge(time.getNano(), time.toNanoOfDay()) == null;
+    }
+
+    /**
      * Whether a write of {@code time} would succeed: true exactly when the same format's write of it would write it,
      * and false where it would refuse it, for an offset with seconds, which the form cannot spell, or an option. It
      * calls neither refusal, makes no text, and allocates nothing. Every time a read of this format answers is
@@ -292,9 +359,8 @@ public final class TimeFormat {
      * no read hands a value function, which the write refuses as an {@link IllegalArgumentException}.
      */
     public boolean isWritable(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
-        return timeFields(hour, minute, second, nano, offsetSeconds) && offsetSeconds % 60 == 0
-                && !(unknownOffset && offsetSeconds != 0)
-                && judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds)) == null;
+        return timeFields(hour, minute, second, nano, offsetSeconds) && !(unknownOffset && offsetSeconds != 0)
+                && offsetSeconds % 60 == 0 && judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds)) == null;
     }
 
     /** Whether the fields are within what a read hands a value function, as {@link #checkTime} judges them. */
@@ -371,13 +437,34 @@ public final class TimeFormat {
         Objects.requireNonNull(zeroOffset, "zeroOffset");
         int offset = time.getOffset().getTotalSeconds();
         write(sink, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), offset,
-                offset == 0 && zeroOffset == ZeroOffset.UNKNOWN, time);
+                offset == 0 && zeroOffset == ZeroOffset.UNKNOWN, false);
+    }
+
+    /**
+     * Appends {@code time}, a time of day at UTC, at an offset of zero, which {@link #readLocalTime} reads back to an
+     * equal time: the unknown offset where the format's {@link #zeroOffset()} is {@link ZeroOffset#UNKNOWN}, its
+     * default, and a known 0 where it is {@link ZeroOffset#KNOWN}, each spelt as the format's {@link ZReading} spells
+     * it. Every time of day has a text, so only an option refuses one.
+     *
+     * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
+     *         {@link TimeConstraintException} for a time the options refuse
+     * @throws NullPointerException if an argument is null
+     */
+    public void write(StringBuilder sink, LocalTime time) {
+        Objects.requireNonNull(sink, "sink");
+        Objects.requireNonNull(time, "time");
+        write(sink, time.getHour(), time.getMinute(), time.getSecond(), time.getNano(), 0,
+                zeroOffset == ZeroOffset.UNKNOWN, false);
     }
 
     /**
      * Appends the time the fields state, the fields a {@link TimeValue} is handed, which
      * {@link #readValue(CharSequence, TimeValue)} reads back to the same fields: the unknown offset, {@code unknownOffset}
-     * set, and a known 0 spelt as the format's {@link ZReading} spells them.
+     * set, and a known 0 spelt as the format's {@link ZReading} spells them. The parts are checked in one order: first
+     * that each is a part some time has, an hour of 0 to 23, a minute and a second of 0 to 59, a nano of 0 to
+     * 999,999,999, an offset within ±23:59, and no {@code unknownOffset} with an offset other than 0, which is the
+     * caller's error where it fails; then that the form can spell the offset, a whole number of minutes; then the
+     * options, in judging order.
      *
      * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
      *         {@link DateTimeTextException} for {@code offsetSeconds} that is not a whole number of minutes, or a
@@ -389,7 +476,7 @@ public final class TimeFormat {
     public void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset) {
         Objects.requireNonNull(sink, "sink");
-        write(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, null);
+        write(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, true);
     }
 
     /**
@@ -422,52 +509,47 @@ public final class TimeFormat {
     public int write(byte[] destination, int offset, int hour, int minute, int second, int nano, int offsetSeconds,
             boolean unknownOffset) {
         Objects.requireNonNull(destination, "destination");
-        check(hour, minute, second, nano, offsetSeconds, unknownOffset, null);
+        check(hour, minute, second, nano, offsetSeconds, unknownOffset, true);
         return DateTimeText.writeTime(hour, minute, second, nano, offsetSeconds, unknownOffset, zReading, destination,
                 offset);
     }
 
-    /** {@code time} where a value is written, and null where its parts are, which are then a caller's. */
+    /** {@code parts} where the parts are a caller's, and false where they are a value's. */
     private void write(StringBuilder sink, int hour, int minute, int second, int nano, int offsetSeconds,
-            boolean unknownOffset, OffsetTime time) {
-        check(hour, minute, second, nano, offsetSeconds, unknownOffset, time);
+            boolean unknownOffset, boolean parts) {
+        check(hour, minute, second, nano, offsetSeconds, unknownOffset, parts);
         DateTimeText.appendTime(sink, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
     }
 
     /**
-     * Refuses a time the form cannot spell or the options refuse, handing the refusal {@code time}, or the parts where
-     * it is null.
+     * Refuses a time in one order: a part no time has, as an {@link IllegalArgumentException}; an offset the form
+     * cannot spell, through {@code unwritable}, handed nothing of the time; and the first option it breaks, handed the
+     * time's text, which is spelt only here, where it is refused.
      */
     private void check(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
-            OffsetTime time) {
-        Constraint broken = broken(hour, minute, second, nano, offsetSeconds, unknownOffset, time == null,
-                writeRefusal, time);
+            boolean parts) {
+        if (parts) {
+            checkTime(hour, minute, second, nano, offsetSeconds);
+            if (unknownOffset && offsetSeconds != 0) {
+                throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
+                        + ", where the unknown offset is 0");
+            }
+        }
+        if (offsetSeconds % 60 != 0) {
+            throw writeRefusal.unwritable(this, DateTimeTextException.Reason.OFFSET_SECONDS);
+        }
+        Constraint broken = judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
         if (broken != null) {
-            throw time != null ? writeRefusal.constraint(time, this, broken)
-                    : writeRefusal.constraint(hour, minute, second, nano, offsetSeconds, unknownOffset, this, broken);
+            StringBuilder text = new StringBuilder(32);
+            DateTimeText.appendTime(text, hour, minute, second, nano, offsetSeconds, unknownOffset, zReading);
+            throw refused(text.toString(), broken);
         }
     }
 
-    /**
-     * The option the parts break, or null where every one admits them, refusing through {@code refusal} what the
-     * form cannot spell, handed {@code time} or, where it is null, the parts, and as an
-     * {@link IllegalArgumentException} a part no read hands a value function.
-     */
-    private Constraint broken(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset,
-            boolean fields, WriteRefusal refusal, OffsetTime time) {
-        if (fields) {
-            checkTime(hour, minute, second, nano, offsetSeconds);
-        }
-        if (offsetSeconds % 60 != 0) {
-            throw time != null ? refusal.unwritable(time, this, DateTimeTextException.Reason.OFFSET_SECONDS)
-                    : refusal.unwritable(hour, minute, second, nano, offsetSeconds, unknownOffset, this,
-                            DateTimeTextException.Reason.OFFSET_SECONDS);
-        }
-        if (unknownOffset && offsetSeconds != 0) {
-            throw new IllegalArgumentException("unknownOffset is set with offsetSeconds " + offsetSeconds
-                    + ", where the unknown offset is 0");
-        }
-        return judge(nano, utcNanoOfDay(hour, minute, second, nano, offsetSeconds));
+    /** What the write refusal answers of {@code text}, a text written, that breaks {@code broken}. */
+    private RuntimeException refused(CharSequence text, Constraint broken) {
+        return broken == Constraint.FRACTION_DIGITS ? writeRefusal.fractionDigits(text, this, fractionDigits)
+                : writeRefusal.constraint(text, this, broken, bound(broken));
     }
 
     /** The fields of a time a read gives, and no other, but an offset's seconds, which the form cannot spell. */
@@ -506,9 +588,12 @@ public final class TimeFormat {
         if (mode == QUIET) {
             return REFUSED;
         }
-        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, hour, minute,
-                second, nano, offsetSeconds, unknownOffset)
-                : writeRefusal.constraint((CharSequence) text, this, broken);
+        if (mode == WRITE) {
+            throw refused((CharSequence) text, broken);
+        }
+        throw broken == Constraint.FRACTION_DIGITS
+                ? readRefusal.fractionDigits(Input.sequence(text), from, to, this, fractionDigits)
+                : readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken));
     }
 
     /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
@@ -541,10 +626,6 @@ public final class TimeFormat {
         return utc >= exclusiveMaxUtc ? Constraint.EXCLUSIVE_MAX : null;
     }
 
-    long digits() {
-        return fractionDigits;
-    }
-
     OffsetTime bound(Constraint constraint) {
         return switch (constraint) {
             case MIN -> min;
@@ -568,11 +649,12 @@ public final class TimeFormat {
 
     /**
      * What a read of a {@link TimeFormat} throws in place of a time it refuses: the format is built with one, and
-     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is given what the
-     * read was, the sequence and the range, then the format that refused, then why it refused, and answers the
-     * exception to throw, which must not be null. It is called only where a read refuses, and never by a
-     * {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No method has a default, so
-     * that a refusal answers each kind itself.
+     * throws what it answers, so that the caller owns the refusal's type and its wording. Each method is handed the very
+     * sequence the read was given, the same reference, and the range, then the format that refused, then why it
+     * refused, and answers the exception to throw, which must not be null; a read of octets hands a view of the same
+     * array, made only for the refusal, whose every character is the octet of its value. It is called only where a read
+     * refuses, and never by a {@code tryRead} or {@link #isValid}. The sequence must not be retained past the call. No
+     * method has a default, so that a refusal answers each kind itself.
      */
     public interface ReadRefusal {
 
@@ -586,12 +668,18 @@ public final class TimeFormat {
         RuntimeException syntax(CharSequence text, int from, int to, TimeFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code [from, to)} of {@code text}, the time the fields state, as {@link TimeValue#of}
-         * is handed them, which breaks {@code constraint} of {@code format}, the first option in judging order it
-         * breaks.
+         * The exception for {@code [from, to)} of {@code text}, a time that breaks {@code constraint} of
+         * {@code format}, a bound, the first option in judging order it breaks, whose value is {@code bound}.
+         * {@code FRACTION_DIGITS} never arrives here, but at {@link #fractionDigits}.
          */
         RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format, Constraint constraint,
-                int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
+                OffsetTime bound);
+
+        /**
+         * The exception for {@code [from, to)} of {@code text}, a time whose fraction has more digits than
+         * {@code bound}, the format's {@code fractionDigits}: the constraint {@code FRACTION_DIGITS}.
+         */
+        RuntimeException fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound);
 
         /**
          * The exception for {@code [from, to)} of {@code text}, of the form and past {@code limit}, which no option
@@ -625,45 +713,44 @@ public final class TimeFormat {
      * What a write of a {@link TimeFormat} throws in place of a value it refuses: the format is built with one, and
      * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
-     * where a write refuses, and the sink is then as it was. Each method is handed first what the write was asked to
-     * write: the text of a write of a {@code String}, the value of a write of a value, or the parts of a write of
-     * parts, into a {@code StringBuilder} or a {@code byte[]}, as the write took them, then the format that refused,
-     * with nothing boxed or allocated to hand them over. The library's refusal, {@link #throwing()}, ignores them and
-     * holds nothing of them. No method has a default.
+     * where a write refuses, and the sink is then as it was. A method is handed text alone, never the value: a write of
+     * a {@code String} hands the caller's own text, and a write of a value or of parts hands the text the write would
+     * have made, spelt only when the refusal is called. A time the form has no text for is handed nothing of the value,
+     * only the format and the reason. The library's refusal, {@link #throwing()}, holds nothing of what it is handed.
+     * No method has a default.
      */
     public interface WriteRefusal {
 
         /**
          * The exception for {@code text}, a {@code String} written, which the format's read refuses for
-         * {@code reason} at {@code index}, an index into {@code text}.
+         * {@code reason} at {@code index}, an index into {@code text}. No write of a value reaches it.
          */
         RuntimeException syntax(CharSequence text, TimeFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code text}, a {@code String} written, that breaks {@code constraint} of
-         * {@code format}.
+         * The exception for {@code text}, a {@code String} written or the text of a time or of parts written, that
+         * breaks {@code constraint} of {@code format}, a bound, whose value is {@code bound}. {@code FRACTION_DIGITS}
+         * never arrives here, but at {@link #fractionDigits}.
          */
-        RuntimeException constraint(CharSequence text, TimeFormat format, Constraint constraint);
-
-        /** The exception for {@code time}, a value written, that breaks {@code constraint} of {@code format}. */
-        RuntimeException constraint(OffsetTime time, TimeFormat format, Constraint constraint);
+        RuntimeException constraint(CharSequence text, TimeFormat format, Constraint constraint, OffsetTime bound);
 
         /**
-         * The exception for the parts of a write by parts, into a {@code StringBuilder} or a {@code byte[]}, that break
-         * {@code constraint} of {@code format}.
+         * The exception for {@code text}, written, whose fraction has more digits than {@code bound}, the format's
+         * {@code fractionDigits}.
          */
-        RuntimeException constraint(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, TimeFormat format, Constraint constraint);
+        RuntimeException fractionDigits(CharSequence text, TimeFormat format, long bound);
 
-        /** The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. */
+        /**
+         * The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. No
+         * write of a value reaches it.
+         */
         RuntimeException limit(CharSequence text, TimeFormat format, Limit limit, long bound, int index);
 
-        /** The exception for {@code time}, which the form has no text for: {@code reason} says which part. */
-        RuntimeException unwritable(OffsetTime time, TimeFormat format, DateTimeTextException.Reason reason);
-
-        /** The exception for the parts of a write by parts, which the form has no text for, for {@code reason}. */
-        RuntimeException unwritable(int hour, int minute, int second, int nano, int offsetSeconds,
-                boolean unknownOffset, TimeFormat format, DateTimeTextException.Reason reason);
+        /**
+         * The exception for a time, given as a value or as parts, that the form has no text for: {@code reason} is
+         * {@code OFFSET_SECONDS}, an offset that is not a whole number of minutes. It is handed nothing of the time.
+         */
+        RuntimeException unwritable(TimeFormat format, DateTimeTextException.Reason reason);
 
         /**
          * The refusal a format writes with where it is given none: a {@link DateTimeSyntaxException}, a

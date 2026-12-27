@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
@@ -98,24 +99,27 @@ class RefusalHandedTheFormatTest {
 
     @Test
     void aTimeRefusalIsHandedItsFormat() {
-        TimeFormat f = TimeFormat.builder().min(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC))
+        TimeFormat f = TimeFormat.builder().min(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)).fractionDigits(3)
                 .readRefusal(carrying(TimeFormat.ReadRefusal.class, TimeFormat.class))
                 .writeRefusal(carrying(TimeFormat.WriteRefusal.class, TimeFormat.class)).build();
         StringBuilder sink = new StringBuilder();
         OffsetTime seconds = OffsetTime.of(10, 0, 0, 0, ZoneOffset.ofTotalSeconds(3_630));
         assertEquals(declared(TimeFormat.ReadRefusal.class), reached(f, List.of(
                 () -> f.readOffsetTime("25:00:00Z"), () -> f.readOffsetTime("08:00:00Z"),
-                () -> f.readOffsetTime("10:15:30.1234567890Z"))));
+                () -> f.readOffsetTime("10:15:30.1234567890Z"), () -> f.readOffsetTime("10:15:30.1234Z"))));
         assertEquals(declared(TimeFormat.WriteRefusal.class), reached(f, List.of(
                 () -> f.write(sink, "x"), () -> f.write(sink, "08:00:00Z"), () -> f.write(sink, "10:15:30.1234567890Z"),
                 () -> f.write(sink, OffsetTime.of(8, 0, 0, 0, ZoneOffset.UTC)),
                 () -> f.write(sink, 8, 0, 0, 0, 0, true),
-                () -> f.write(sink, seconds), () -> f.write(sink, 10, 0, 0, 0, 3_630, false))));
+                () -> f.write(sink, seconds), () -> f.write(sink, 10, 0, 0, 0, 3_630, false),
+                () -> f.write(sink, "10:15:30.1234Z"), () -> f.write(sink, LocalTime.of(10, 0, 0, 123_400_000)),
+                () -> f.write(sink, LocalTime.of(8, 0)))));
     }
 
     @Test
     void aDateTimeRefusalIsHandedItsFormat() {
         DateTimeFormat f = DateTimeFormat.builder().min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC))
+                .fractionDigits(3)
                 .readRefusal(carrying(DateTimeFormat.ReadRefusal.class, DateTimeFormat.class))
                 .writeRefusal(carrying(DateTimeFormat.WriteRefusal.class, DateTimeFormat.class)).build();
         StringBuilder sink = new StringBuilder();
@@ -123,7 +127,7 @@ class RefusalHandedTheFormatTest {
         assertEquals(declared(DateTimeFormat.ReadRefusal.class), reached(f, List.of(
                 () -> f.readOffsetDateTime("x"), () -> f.readOffsetDateTime("1999-01-01T00:00:00Z"),
                 () -> f.readOffsetDateTime("2026-01-31T10:15:30.1234567890Z"),
-                () -> f.readInstant("1999-01-01T00:00:00Z"))));
+                () -> f.readInstant("1999-01-01T00:00:00Z"), () -> f.readInstant("2026-01-01T00:00:00.1234Z"))));
         assertEquals(declared(DateTimeFormat.WriteRefusal.class), reached(f, List.of(
                 () -> f.write(sink, Instant.parse("1999-01-01T00:00:00Z")),
                 () -> f.write(sink, Instant.parse("-0001-12-31T23:59:59Z")),
@@ -131,12 +135,13 @@ class RefusalHandedTheFormatTest {
                 () -> f.write(sink, "2026-01-31T10:15:30.1234567890Z"),
                 () -> f.write(sink, OffsetDateTime.of(1999, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)),
                 () -> f.write(sink, 1999, 1, 1, 0, 0, 0, 0, 0, true), () -> f.write(sink, seconds),
-                () -> f.write(sink, 2026, 1, 1, 0, 0, 0, 0, 3_630, false))));
+                () -> f.write(sink, 2026, 1, 1, 0, 0, 0, 0, 3_630, false),
+                () -> f.write(sink, Instant.parse("2026-01-01T00:00:00.1234Z")))));
     }
 
     @Test
     void aDurationRefusalIsHandedItsFormat() {
-        DurationFormat f = DurationFormat.builder().maxLength(15).multipleOf(Duration.ofMinutes(1))
+        DurationFormat f = DurationFormat.builder().maxLength(15).multipleOf(Duration.ofMinutes(1)).fractionDigits(3)
                 .readRefusal(carrying(DurationFormat.ReadRefusal.class, DurationFormat.class))
                 .writeRefusal(carrying(DurationFormat.WriteRefusal.class, DurationFormat.class)).build();
         StringBuilder sink = new StringBuilder();
@@ -144,12 +149,14 @@ class RefusalHandedTheFormatTest {
         Duration longer = Duration.ofSeconds(9_000_000_000L, 1);
         assertEquals(declared(DurationFormat.ReadRefusal.class), reached(f, List.of(
                 () -> f.readDuration("x"), () -> f.readDuration("PT00000000000001H"), () -> f.readDuration("PT1S"),
-                () -> f.readDuration("PT1.0000000000S"))));
+                () -> f.readDuration("PT1.0000000000S"), () -> f.readDuration("PT60.0001S"))));
         assertEquals(declared(DurationFormat.WriteRefusal.class), reached(f, List.of(
                 () -> f.write(sink, "x"), () -> f.write(sink, "PT00000000000001H"), () -> f.write(sink, "PT1S"),
                 () -> f.write(sink, "PT1.0000000000S"), () -> f.write(sink, seconds), () -> f.write(sink, 1, 0),
                 () -> f.write(sink, longer), () -> f.write(sink, 9_000_000_000L, 1),
-                () -> f.write(sink, Duration.ofSeconds(Long.MAX_VALUE)), () -> f.write(sink, Long.MIN_VALUE, 0))));
+                () -> f.write(sink, Duration.ofSeconds(Long.MAX_VALUE)), () -> f.write(sink, Long.MIN_VALUE, 0),
+                () -> f.write(sink, Duration.ofSeconds(60, 100_000)), () -> f.write(sink, 1_000_000_000L),
+                () -> f.write(sink, Long.MIN_VALUE))));
     }
 
     @Test
@@ -175,7 +182,7 @@ class RefusalHandedTheFormatTest {
                 .writeRefusal(carrying(EpochSecondsFormat.WriteRefusal.class, EpochSecondsFormat.class)).build();
         StringBuilder sink = new StringBuilder();
         assertEquals(declared(EpochSecondsFormat.ReadRefusal.class), reached(f, List.of(
-                () -> f.readLong("x1"), () -> f.readLong("7"), () -> f.readLong("-10"))));
+                () -> f.readLong("x1"), () -> f.readLong("7"), () -> f.readLong("-10"), () -> f.readLong("1000"))));
         assertEquals(declared(EpochSecondsFormat.WriteRefusal.class), reached(f, List.of(
                 () -> f.write(sink, "x1"), () -> f.write(sink, 1000), () -> f.write(sink, Instant.ofEpochSecond(1000)),
                 () -> f.write(sink, "7"), () -> f.write(sink, 7), () -> f.write(sink, Instant.ofEpochSecond(7)),

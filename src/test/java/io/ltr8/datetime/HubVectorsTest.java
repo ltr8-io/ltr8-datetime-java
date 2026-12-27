@@ -565,48 +565,59 @@ class HubVectorsTest {
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> HandedWrites.writingText((String) v, () -> p.write(sink, (String) v)),
                         (sink, v, f) -> {
                             int year = field(f, "year");
                             int month = field(f, "month");
                             int day = field(f, "day");
-                            HandedWrites.writing(List.of(year, month, day), () -> p.write(sink, year, month, day));
+                            HandedWrites.writingValue(s -> DateFormat.STANDARD.write(s, year, month, day),
+                                    () -> p.write(sink, year, month, day));
                         },
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (LocalDate) v)));
+                        (sink, v, f) -> HandedWrites.writingValue(s -> DateFormat.STANDARD.write(s, (LocalDate) v),
+                                () -> p.write(sink, (LocalDate) v)));
             }
             case "time" -> {
                 TimeFormat p = timeFormat(c).writeRefusal(HandedWrites.TIME).build();
+                TimeFormat spelt = TimeFormat.builder().zReading(p.zReading()).zeroOffset(p.zeroOffset()).build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> HandedWrites.writingText((String) v, () -> p.write(sink, (String) v)),
                         (sink, v, f) -> {
                             List<Object> parts = List.of(field(f, "hour"), field(f, "minute"), field(f, "second"),
                                     field(f, "nanosecond"), field(f, "offset_minutes") * 60, f.get("unknown_offset"));
-                            HandedWrites.writing(parts, () -> p.write(sink, (int) parts.get(0), (int) parts.get(1),
+                            HandedWrites.writingValue(s -> spelt.write(s, (int) parts.get(0), (int) parts.get(1),
                                     (int) parts.get(2), (int) parts.get(3), (int) parts.get(4),
+                                    (boolean) parts.get(5)), () -> p.write(sink, (int) parts.get(0),
+                                    (int) parts.get(1), (int) parts.get(2), (int) parts.get(3), (int) parts.get(4),
                                     (boolean) parts.get(5)));
                         },
-                        (sink, v, f) -> HandedWrites.writing(List.of(v),
+                        (sink, v, f) -> HandedWrites.writingValue(s -> spelt.write(s, (OffsetTime) v, zeroOffset(f)),
                                 () -> p.write(sink, (OffsetTime) v, zeroOffset(f))));
             }
             case "date-time" -> {
                 DateTimeFormat p = dateTimeFormat(c).writeRefusal(HandedWrites.DATE_TIME).build();
+                DateTimeFormat spelt = DateTimeFormat.builder().zReading(p.zReading()).zeroOffset(p.zeroOffset())
+                        .build();
                 yield new Formatted(new Both(t -> raising(() -> p.readString(t)),
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> HandedWrites.writingText((String) v, () -> p.write(sink, (String) v)),
                         (sink, v, f) -> {
                             List<Object> parts = List.of(field(f, "year"), field(f, "month"), field(f, "day"),
                                     field(f, "hour"), field(f, "minute"), field(f, "second"), field(f, "nanosecond"),
                                     field(f, "offset_minutes") * 60, f.get("unknown_offset"));
-                            HandedWrites.writing(parts, () -> p.write(sink, (int) parts.get(0), (int) parts.get(1),
+                            HandedWrites.writingValue(s -> spelt.write(s, (int) parts.get(0), (int) parts.get(1),
                                     (int) parts.get(2), (int) parts.get(3), (int) parts.get(4), (int) parts.get(5),
-                                    (int) parts.get(6), (int) parts.get(7), (boolean) parts.get(8)));
+                                    (int) parts.get(6), (int) parts.get(7), (boolean) parts.get(8)),
+                                    () -> p.write(sink, (int) parts.get(0), (int) parts.get(1), (int) parts.get(2),
+                                            (int) parts.get(3), (int) parts.get(4), (int) parts.get(5),
+                                            (int) parts.get(6), (int) parts.get(7), (boolean) parts.get(8)));
                         },
-                        (sink, v, f) -> HandedWrites.writing(List.of(v),
+                        (sink, v, f) -> HandedWrites.writingValue(
+                                s -> spelt.write(s, (OffsetDateTime) v, zeroOffset(f)),
                                 () -> p.write(sink, (OffsetDateTime) v, zeroOffset(f))));
             }
             case "duration" -> {
@@ -615,13 +626,14 @@ class HubVectorsTest {
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> HandedWrites.writingText((String) v, () -> p.write(sink, (String) v)),
                         (sink, v, f) -> {
                             Duration d = duration(f);
-                            HandedWrites.writing(List.of(d.getSeconds(), d.getNano()),
+                            HandedWrites.writingValue(s -> DurationFormat.STANDARD.write(s, d.getSeconds(), d.getNano()),
                                     () -> p.write(sink, d.getSeconds(), d.getNano()));
                         },
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (Duration) v)));
+                        (sink, v, f) -> HandedWrites.writingValue(s -> DurationFormat.STANDARD.write(s, (Duration) v),
+                                () -> p.write(sink, (Duration) v)));
             }
             case "period" -> {
                 PeriodFormat p = periodFormat(c).writeRefusal(HandedWrites.PERIOD).build();
@@ -629,12 +641,14 @@ class HubVectorsTest {
                         (t, f, e) -> raising(() -> p.readString(t, f, e))),
                         (t, f, e) -> raising(() -> p.readString(t, f, e)),
                         new Both(p::tryReadString, p::tryReadString),
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (String) v)),
+                        (sink, v, f) -> HandedWrites.writingText((String) v, () -> p.write(sink, (String) v)),
                         (sink, v, f) -> {
                             int months = Math.toIntExact(HubSuite.longValue(f.get("months")));
-                            HandedWrites.writing(List.of(months), () -> p.write(sink, months));
+                            HandedWrites.writingValue(s -> PeriodFormat.STANDARD.write(s, months),
+                                    () -> p.write(sink, months));
                         },
-                        (sink, v, f) -> HandedWrites.writing(List.of(v), () -> p.write(sink, (Period) v)));
+                        (sink, v, f) -> HandedWrites.writingValue(s -> PeriodFormat.STANDARD.write(s, (Period) v),
+                                () -> p.write(sink, (Period) v)));
             }
             default -> throw new IllegalStateException(c.format());
         };
@@ -815,7 +829,7 @@ class HubVectorsTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
-                DateConstraintException.Constraint constraint, int year, int month, int day) {
+                DateConstraintException.Constraint constraint, LocalDate bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
     };
@@ -828,9 +842,13 @@ class HubVectorsTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
-                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset) {
+                TimeConstraintException.Constraint constraint, OffsetTime bound) {
             return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound) {
+            return answered(HubVectorsTest.constraint(TimeConstraintException.Constraint.FRACTION_DIGITS));
         }
 
         @Override
@@ -848,9 +866,14 @@ class HubVectorsTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
-                int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+                DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
             return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, DateTimeFormat format,
+                long bound) {
+            return answered(HubVectorsTest.constraint(DateTimeConstraintException.Constraint.FRACTION_DIGITS));
         }
 
         @Override
@@ -868,14 +891,20 @@ class HubVectorsTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
+                DurationConstraintException.Constraint constraint, long count, long bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long seconds, int nano) {
+                DurationConstraintException.Constraint constraint, Duration bound) {
             return answered(HubVectorsTest.constraint(constraint));
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, DurationFormat format,
+                long bound) {
+            return answered(HubVectorsTest.constraint(DurationConstraintException.Constraint.FRACTION_DIGITS));
         }
 
         @Override
@@ -893,13 +922,13 @@ class HubVectorsTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
+                PeriodConstraintException.Constraint constraint, long count, long bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, int months) {
+                PeriodConstraintException.Constraint constraint, Period bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
 

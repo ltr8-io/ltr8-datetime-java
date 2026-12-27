@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.Period;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
@@ -52,8 +56,12 @@ class LimitTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
-                TimeConstraintException.Constraint constraint, int hour, int minute, int second, int nano,
-                int offsetSeconds, boolean unknownOffset) {
+                TimeConstraintException.Constraint constraint, OffsetTime bound) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound) {
             return notALimit();
         }
 
@@ -73,8 +81,12 @@ class LimitTest {
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
-                DateTimeConstraintException.Constraint constraint, int year, int month, int day, int hour,
-                int minute, int second, int nano, int offsetSeconds, boolean unknownOffset) {
+                DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, DateTimeFormat format, long bound) {
             return notALimit();
         }
 
@@ -94,13 +106,18 @@ class LimitTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long bound) {
+                DurationConstraintException.Constraint constraint, long count, long bound) {
             return notALimit();
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long seconds, int nano) {
+                DurationConstraintException.Constraint constraint, Duration bound) {
+            return notALimit();
+        }
+
+        @Override
+        public RuntimeException fractionDigits(CharSequence text, int from, int to, DurationFormat format, long bound) {
             return notALimit();
         }
 
@@ -120,13 +137,13 @@ class LimitTest {
 
         @Override
         public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long bound) {
+                PeriodConstraintException.Constraint constraint, long count, long bound) {
             return notALimit();
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, int months) {
+                PeriodConstraintException.Constraint constraint, Period bound) {
             return notALimit();
         }
 

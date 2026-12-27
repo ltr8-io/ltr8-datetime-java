@@ -435,8 +435,9 @@ class EpochSecondsTest {
         format.maxDigits().ifPresent(builder::maxDigits);
         return builder.readRefusal(Handed.epochSeconds(
                 (text, from, to, reason, index) -> List.of("syntax", reason, index),
-                (text, from, to, constraint, bound) -> List.of("length", constraint, bound),
-                (text, from, to, p, constraint, seconds) -> List.of("constraint", constraint, p, seconds))).build();
+                (text, from, to, bound, index) -> List.of("syntax", DateTimeSyntaxException.Reason.DIGIT, index),
+                (text, from, to, constraint, count, bound) -> List.of("length", constraint, (int) bound),
+                (text, from, to, p, constraint, bound) -> List.of("constraint", constraint, p, bound))).build();
     }
 
     /** {@code STANDARD}'s reads, with the count's text as {@link EpochSeconds#text(long)} writes the count read. */
@@ -516,11 +517,11 @@ class EpochSecondsTest {
         assertConstraint(Constraint.MIN, () -> widest.readInstant("-9223372036854775808"));
         assertConstraint(Constraint.MIN, () -> widest.readInstant("-9223372036854775809"));
         EpochSecondsFormat handed = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST).readRefusal(
-                Handed.epochSeconds((t, f, e, r, i) -> fail(), (t, f, e, c, b) -> fail(),
-                        (t, f, e, p, c, seconds) -> seconds)).build();
-        assertEquals(10_000_000_000_000_000L, Handed.handed(() -> handed.readLong("18446744073709551616")));
-        assertEquals(-10_000_000_000_000_000L, Handed.handed(() -> handed.readLong("-9223372036854775809")));
-        assertEquals(1_000_000_000_000_000L, Handed.handed(() -> handed.readLong("1000000000000000")));
+                Handed.epochSeconds((t, f, e, r, i) -> fail(), (t, f, e, b, i) -> fail(), (t, f, e, c, n, b) -> fail(),
+                        (t, f, e, p, c, bound) -> c + " " + bound)).build();
+        assertEquals("MAX " + WIDEST, Handed.handed(() -> handed.readLong("18446744073709551616")));
+        assertEquals("MIN " + -WIDEST, Handed.handed(() -> handed.readLong("-9223372036854775809")));
+        assertEquals("MAX " + WIDEST, Handed.handed(() -> handed.readLong("1000000000000000")));
     }
 
     @Test
@@ -591,8 +592,21 @@ class EpochSecondsTest {
         assertDigit(1, () -> nothing.readInstant("123"));
         assertDigit(2, () -> nothing.readInstant("-12"));
         EpochSecondsFormat reading = EpochSecondsFormat.builder().maxDigits(3).readRefusal(Handed.epochSeconds(
-                (t, f, e, r, i) -> r + " " + i, (t, f, e, c, b) -> fail(), (t, f, e, p, c, seconds) -> fail())).build();
-        assertEquals("DIGIT 3", Handed.handed(() -> reading.readLong("1234")));
+                (t, f, e, r, i) -> r + " " + i, (t, f, e, b, i) -> "maxDigits " + b + " " + i,
+                (t, f, e, c, n, b) -> fail(), (t, f, e, p, c, bound) -> fail())).build();
+        assertEquals("maxDigits 3 3", Handed.handed(() -> reading.readLong("1234")));
+        assertEquals("maxDigits 3 4", Handed.handed(() -> reading.readLong("-1234")));
+        assertEquals("DIGIT 3", Handed.handed(() -> reading.readLong("123x")));
+        assertEquals("DIGIT 1", Handed.handed(() -> reading.readLong("01")));
+        EpochSecondsFormat one = EpochSecondsFormat.builder().maxDigits(1).readRefusal(Handed.epochSeconds(
+                (t, f, e, r, i) -> r + " " + i, (t, f, e, b, i) -> "maxDigits " + b + " " + i,
+                (t, f, e, c, n, b) -> fail(), (t, f, e, p, c, bound) -> fail())).build();
+        assertEquals("DIGIT 1", Handed.handed(() -> one.readLong("01")));
+        assertEquals("maxDigits 1 1", Handed.handed(() -> one.readLong("10")));
+        EpochSecondsFormat padded = EpochSecondsFormat.builder().maxDigits(1).allowLeadingZeros(true).readRefusal(
+                Handed.epochSeconds((t, f, e, r, i) -> r + " " + i, (t, f, e, b, i) -> "maxDigits " + b + " " + i,
+                        (t, f, e, c, n, b) -> fail(), (t, f, e, p, c, bound) -> fail())).build();
+        assertEquals("maxDigits 1 1", Handed.handed(() -> padded.readLong("01")));
         assertEquals(123L, Handed.handed(() -> reading.readLong("123")));
         assertEquals(Optional.empty(), reading.tryReadInstant("1234"));
     }
@@ -827,7 +841,10 @@ class EpochSecondsTest {
         EpochSecondsFormat format = options.readRefusal(Handed.epochSeconds((t, f, e, r, i) -> {
             calls[1]++;
             throw new AssertionError();
-        }, (t, f, e, c, b) -> {
+        }, (t, f, e, b, i) -> {
+            calls[1]++;
+            throw new AssertionError();
+        }, (t, f, e, c, n, b) -> {
             calls[1]++;
             throw new AssertionError();
         }, (t, f, e, p, c, s) -> {
@@ -875,7 +892,7 @@ class EpochSecondsTest {
         byte[] octets = "at -1x;".getBytes(StandardCharsets.US_ASCII);
         EpochSecondsFormat format = EpochSecondsFormat.builder().readRefusal(Handed.epochSeconds(
                 (text, from, to, reason, index) -> List.of(text.length(), text.subSequence(from, to).toString(), index),
-                (t, f, e, c, b) -> fail(), (t, f, e, p, c, s) -> fail())).build();
+                (t, f, e, b, i) -> fail(), (t, f, e, c, n, b) -> fail(), (t, f, e, p, c, s) -> fail())).build();
         Object handed = Handed.handed(() -> format.readLong(octets, 3, 6));
         assertEquals(List.of(7, "-1x", 5), handed);
     }

@@ -68,4 +68,13 @@ final class Formats {
         return CodePoints.isShorterThan(sequence, from, to, minLength) ? -1
                 : CodePoints.isLongerThan(sequence, from, to, maxLength) ? 1 : 0;
     }
+
+    /**
+     * The range's length in code points, counted for a length refusal only: a {@code byte[]}'s as UTF-8, each
+     * ill-formed subpart one code point.
+     */
+    static long count(Object text, int from, int to) {
+        return text instanceof byte[] octets ? CodePoints.length(octets, from, to)
+                : CodePoints.length((CharSequence) text, from, to);
+    }
 }

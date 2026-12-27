@@ -15,12 +15,14 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A date-time format reads and writes an {@link Instant}: the instant the text names, at every offset the form spells,
- * and a write at UTC as the unknown offset, which is what a bare instant is.
+ * and a write at UTC at the format's zero offset: by default the unknown offset, which is what a bare instant is.
  */
 class DateTimeInstantTest {
 
     private static final DateTimeFormat KNOWN = DateTimeFormat.builder().zeroOffset(ZeroOffset.KNOWN).build();
     private static final DateTimeFormat RFC_3339 = DateTimeFormat.builder().zReading(ZReading.RFC_3339).build();
+    private static final DateTimeFormat RFC_3339_KNOWN = DateTimeFormat.builder().zReading(ZReading.RFC_3339)
+            .zeroOffset(ZeroOffset.KNOWN).build();
 
     @Test
     void anInstantIsTheInstantTheTextNamesAtEveryOffset() {
@@ -44,15 +46,21 @@ class DateTimeInstantTest {
     }
 
     /**
-     * A bare instant is the unknown offset, as the hub's cases have it, so it is written at UTC as the format's
-     * {@code ZReading} spells the unknown offset, whatever the format's {@code zeroOffset}.
+     * An instant is written at UTC at the format's zero offset, spelt as its {@code ZReading} spells it: by default
+     * the unknown offset, as the hub's cases have a bare instant, which is {@code Z} under RFC 9557 and
+     * {@code -00:00} under RFC 3339; under {@code ZeroOffset.KNOWN}, {@code +00:00} and {@code Z}. Each reads back to
+     * the same instant.
      */
     @Test
-    void anInstantIsWrittenAtUtcAsTheUnknownOffset() {
+    void anInstantIsWrittenAtUtcAtTheFormatsZeroOffset() {
         Instant instant = Instant.parse("2026-01-31T10:15:30.250Z");
         assertEquals("2026-01-31T10:15:30.25Z", written(DateTimeFormat.STANDARD, instant));
-        assertEquals("2026-01-31T10:15:30.25Z", written(KNOWN, instant));
+        assertEquals("2026-01-31T10:15:30.25+00:00", written(KNOWN, instant));
         assertEquals("2026-01-31T10:15:30.25-00:00", written(RFC_3339, instant));
+        assertEquals("2026-01-31T10:15:30.25Z", written(RFC_3339_KNOWN, instant));
+        for (DateTimeFormat each : List.of(DateTimeFormat.STANDARD, KNOWN, RFC_3339, RFC_3339_KNOWN)) {
+            assertEquals(instant, each.readInstant(written(each, instant)));
+        }
         assertEquals("2026-01-31T10:15:30.25Z", written(RFC_3339, instant.atOffset(ZoneOffset.UTC), ZeroOffset.KNOWN));
         for (String text : List.of("0000-01-01T00:00:00Z", "0000-03-01T00:00:00Z", "1969-12-31T23:59:59.999999999Z",
                 "2000-02-29T12:00:00Z", "2100-03-01T00:00:00Z", "9999-12-31T23:59:59.999999999Z",
@@ -66,9 +74,10 @@ class DateTimeInstantTest {
     }
 
     /**
-     * An instant whose year at UTC is outside 0000 to 9999 has no text as the unknown offset, and is refused
-     * {@code YEAR}, handed the instant: the same exception as the date-time's, and of a wider set of texts, since an
-     * {@code Instant} keeps no offset at all. {@code 0000-01-01T00:00:00+00:01} is read as an instant of the year -1.
+     * An instant whose year at UTC is outside 0000 to 9999 has no text at an offset of zero, and is refused
+     * {@code YEAR}, handed nothing of the instant: the same exception as the date-time's, and of a wider set of texts,
+     * since an {@code Instant} keeps no offset at all. {@code 0000-01-01T00:00:00+00:01} is read as an instant of the
+     * year -1.
      */
     @Test
     void anInstantOutsideTheYearsAtUtcIsRefusedAndIsTheWriteRulesOtherException() {

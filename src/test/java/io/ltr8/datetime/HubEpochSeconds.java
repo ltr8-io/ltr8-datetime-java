@@ -275,7 +275,7 @@ final class HubEpochSeconds {
 
     private static String written(EpochSecondsFormat f, long seconds) {
         StringBuilder sink = new StringBuilder();
-        HandedWrites.writing(List.of(seconds), () -> f.write(sink, seconds));
+        HandedWrites.writingValue(s -> s.append(EpochSeconds.text(seconds)), () -> f.write(sink, seconds));
         return sink.toString();
     }
 
@@ -299,15 +299,21 @@ final class HubEpochSeconds {
         }
 
         @Override
+        public RuntimeException maxDigits(CharSequence text, int from, int to, EpochSecondsFormat format, long bound,
+                int index) {
+            return new AnsweredRefusal(new Refusal(DateTimeSyntaxException.Reason.DIGIT.name(), index, null, false));
+        }
+
+        @Override
         public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long bound) {
+                EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
             return new AnsweredRefusal(new Refusal(null, Math.toIntExact(bound), constraint.name(),
                     false));
         }
 
         @Override
         public RuntimeException constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
-                EpochSecondsConstraintException.Constraint constraint, long seconds) {
+                EpochSecondsConstraintException.Constraint constraint, long bound) {
             return new AnsweredRefusal(new Refusal(null, null, constraint.name(), false));
         }
     };
@@ -518,7 +524,7 @@ final class HubEpochSeconds {
                     accepts);
             StringBuilder sink = new StringBuilder(BEFORE);
             Object wrote = raising(() -> {
-                HandedWrites.writing(List.of(text), () -> f.write(sink, text));
+                HandedWrites.writingText(text, () -> f.write(sink, text));
                 return sink.substring(BEFORE.length());
             });
             answer(q, given, "string", "format.write(sink, text)", wrote, text, 0, utf16);
@@ -564,7 +570,7 @@ final class HubEpochSeconds {
         Object instant = raising(() -> {
             StringBuilder sink = new StringBuilder();
             Instant written = Instant.ofEpochSecond(seconds);
-            HandedWrites.writing(List.of(written), () -> f.write(sink, written));
+            HandedWrites.writingValue(s -> s.append(EpochSeconds.text(written)), () -> f.write(sink, written));
             return sink.toString();
         });
         if (!expected.equals(instant)) {
@@ -654,7 +660,8 @@ final class HubEpochSeconds {
             StringBuilder sink = new StringBuilder("ab");
             try {
                 Instant written = Instant.ofEpochSecond(seconds, nanosecond);
-                HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
+                HandedWrites.writingValue(s -> s.append(EpochSeconds.text(written)),
+                        () -> WRITER.write(sink, written));
                 q.differences.add("format.write(sink, Instant) wrote " + HubSuite.show(sink.toString()));
             } catch (EpochSecondsTextException refused) {
                 if (refused.reason() != e.reason() || !sink.toString().equals("ab")) {
@@ -678,7 +685,7 @@ final class HubEpochSeconds {
         Object ofInstant = raising(() -> {
             StringBuilder sink = new StringBuilder();
             Instant written = Instant.ofEpochSecond(seconds, nanosecond);
-            HandedWrites.writing(List.of(written), () -> WRITER.write(sink, written));
+            HandedWrites.writingValue(s -> s.append(EpochSeconds.text(written)), () -> WRITER.write(sink, written));
             return sink.toString();
         });
         if (!expected.equals(ofInstant)) {
