@@ -195,9 +195,10 @@ Each is easy to break silently; the test that holds it is named.
   uncompared, or a text left unwritten again, is a fault of the reader, an index past the end of its text a fault of
   the case, and the capabilities the README counts are held to what the reader marks (`HubSuite`). A tally cannot see
   a comparison turned off, so `HubRunnerTest`, `HubSuiteCapabilitiesTest` and `HubSuiteCaseFaultsTest` plant a wrong
-  answer of each kind the runner compares and hold that each is seen. A failing case is a defect of the port or of the
-  case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a change
-  like any other, from a hub issue, and moves the count of cases that `HubVectorsTest` asserts.
+  answer of each kind the runner compares and hold that each is seen, and `HubSuiteEntryTest` holds that the suite's
+  entry point calls each check of the whole suite. A failing case is a defect of the port or of the case, and either
+  is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a change like any other,
+  from a hub issue, and moves the count of cases, and of texts read again and refused, that `HubVectorsTest` asserts.
 - A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
   `java.time`'s parsers, which take ISO 8601's wider forms (`EquivalenceTest`, `ReasonTest`).
 - The fast read of the exact form and the scan of one character at a time give one answer, the same verdict, reason,

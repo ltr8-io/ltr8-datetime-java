@@ -133,6 +133,11 @@ final class HubWrites {
             this.expected = expected;
             this.differences = differences;
             this.again = again;
+            // A refusal for a length is held to a bound, the contract's A refusal's figures: an expected one without
+            // it is a runner that forgot to bound it.
+            if (!expected.isWritten() && LENGTH_NAMES.contains(expected.name()) && expected.bound() == null) {
+                differences.add("fault of the reader: it expects " + expected + " with no bound");
+            }
         }
 
         /**
@@ -235,12 +240,42 @@ final class HubWrites {
         COUNTED.get()[1] = 0;
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger UNREAD = new java.util.concurrent.atomic.AtomicInteger();
+
     /**
-     * Tells that the case's text, refused for a constraint on the value, is refused when read again without it, so
-     * that no read gives the value and no write is asked of it.
+     * Tells that the case's text, refused for a constraint on the value, is refused as {@code refusal} states when
+     * read again without it, so that no read gives the value and no write is asked of it. The suite's runner holds
+     * the number of such texts over the whole suite to its own figure at the pin ({@link #unreadSince}), so that a
+     * runner which tells this of a text it read nothing of, or read under the wrong options, fails.
      */
-    static void unread() {
+    static void unread(Refusal refusal) {
+        java.util.Objects.requireNonNull(refusal, "refusal");
+        if (refusal.reason() == null && refusal.constraint() == null) {
+            throw new IllegalArgumentException("a refusal of a read again holds a reason or a constraint");
+        }
         COUNTED.get()[1]++;
+        UNREAD.incrementAndGet();
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger JUDGED = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Begins the suite's tallies of the texts read again and refused, and of the cases judged with the reader's own
+     * faults ({@link #judged}).
+     */
+    static void beginUnread() {
+        UNREAD.set(0);
+        JUDGED.set(0);
+    }
+
+    /** The cases judged through {@link #judged} since {@link #beginUnread}: every case run, or a self-check is lost. */
+    static int judgedSince() {
+        return JUDGED.get();
+    }
+
+    /** The texts read again and refused since {@link #beginUnread}. */
+    static int unreadSince() {
+        return UNREAD.get();
     }
 
     /**
@@ -262,6 +297,7 @@ final class HubWrites {
      * compared.
      */
     static List<String> judged(Case c, java.util.function.Supplier<List<String>> judge) {
+        JUDGED.incrementAndGet();
         begin();
         List<String> differences = new ArrayList<>(judge.get());
         Refusal refused = c.refused();

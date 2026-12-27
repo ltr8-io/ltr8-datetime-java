@@ -2,6 +2,7 @@ package io.ltr8.datetime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.ltr8.datetime.HubWrites.Answer;
 import io.ltr8.datetime.HubWrites.Answered;
@@ -72,6 +73,77 @@ class HubRunnerTest {
         List<String> differences = new ArrayList<>();
         new Judged(LENGTH, differences).check("c", true);
         assertFalse(differences.isEmpty(), "a check that answers true of a refusal");
+    }
+
+    /**
+     * The bound an expected length refusal is held to is the runner's own work, through {@code bounded}: the default
+     * where the case sets no length, and the case's figure where it does. A wrong bound fails against each.
+     */
+    @Test
+    void anExpectedLengthIsBoundedByTheCaseOrTheDefault() {
+        Answer unbounded = Answer.refused(Kind.CONSTRAINT, "MAX_LENGTH", 65L);
+        Answer byDefault = unbounded.bounded(null);
+        assertEquals(64L, byDefault.bound());
+        assertEquals(List.of(), write(byDefault, refusing(Answer.refused(Kind.CONSTRAINT, "MAX_LENGTH", 65L, 64L))));
+        assertFalse(write(byDefault, refusing(Answer.refused(Kind.CONSTRAINT, "MAX_LENGTH", 65L, 65L))).isEmpty(),
+                "a bound other than the default");
+        Answer set = unbounded.bounded(Map.of("max_length", BigInteger.valueOf(3)));
+        assertEquals(3L, set.bound());
+        assertFalse(write(set, refusing(Answer.refused(Kind.CONSTRAINT, "MAX_LENGTH", 65L, 64L))).isEmpty(),
+                "the default where the case sets the bound");
+        Answer least = Answer.refused(Kind.CONSTRAINT, "MIN_LENGTH", 2L).bounded(Map.of("min_length", BigInteger.TEN));
+        assertEquals(10L, least.bound());
+        Answer other = Answer.refused(Kind.CONSTRAINT, "MAX", null);
+        assertEquals(other, other.bounded(Map.of("max_length", BigInteger.TEN)));
+        assertFalse(write(unbounded, refusing(Answer.refused(Kind.CONSTRAINT, "MAX_LENGTH", 65L, 64L))).isEmpty(),
+                "a length expected with no bound is a fault of the reader");
+    }
+
+    @Test
+    void aWriteLeftUnaskedIsAFaultOfTheReader() {
+        List<String> differences = new ArrayList<>();
+        Judged j = new Judged(Answer.written("P1D"), differences);
+        j.write("a", sink -> sink.append("P1D"));
+        j.require(List.of("a"));
+        assertEquals(List.of(), differences);
+        j.require(List.of("a", "b"));
+        assertFalse(differences.isEmpty(), "an entry point required and not asked");
+    }
+
+    /**
+     * A case's own faults of the reader: a count stated and never compared, and a text refused for a constraint on
+     * the value that is written nothing again and not refused when read again.
+     */
+    @Test
+    void aCaseLeftUncomparedIsAFaultOfTheReader() {
+        Case length = refusedCase(null, new Refusal(null, null, "max_length", false, 65L));
+        assertFalse(HubWrites.judged(length, List::of).isEmpty(), "a count never compared");
+        assertEquals(List.of(), HubWrites.judged(length, () -> {
+            HubWrites.differs(65L, 65L);
+            return List.of();
+        }));
+        Case bound = refusedCase(null, new Refusal(null, null, "max", false));
+        assertFalse(HubWrites.judged(bound, List::of).isEmpty(), "a text written nothing again");
+        assertEquals(List.of(), HubWrites.judged(bound, () -> {
+            List<String> differences = new ArrayList<>();
+            Judged.again(Answer.refused(Kind.CONSTRAINT, "MAX", null), differences).check("c", false);
+            return differences;
+        }));
+        int before = HubWrites.unreadSince();
+        assertEquals(List.of(), HubWrites.judged(bound, () -> {
+            HubWrites.unread(new Refusal("DIGIT", 1, null, false));
+            return List.of();
+        }));
+        assertEquals(before + 1, HubWrites.unreadSince());
+        assertThrows(NullPointerException.class, () -> HubWrites.unread(null));
+    }
+
+    @Test
+    void aCountsQuestionLeftUnaskedIsAFaultOfTheReader() {
+        HubEpochSeconds.Questions q = new HubEpochSeconds.Questions();
+        q.ask("instant");
+        assertEquals(List.of(), q.end(java.util.Set.of("instant")));
+        assertFalse(q.end(java.util.Set.of("instant", "long")).isEmpty(), "a kind of question required and not asked");
     }
 
     @Test

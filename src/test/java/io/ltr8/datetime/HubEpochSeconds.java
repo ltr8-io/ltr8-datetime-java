@@ -645,7 +645,9 @@ final class HubEpochSeconds {
                         ? OptionalLong.of(widest.readLong(c.octets(), 0, c.octets().length)) : OptionalLong.empty())
                 : widest.tryReadLong(c.input());
         if (read.isEmpty()) {
-            HubWrites.unread();
+            HubWrites.unread(c.octets() != null
+                    ? (Refusal) raising(() -> widest.readLong(c.octets(), 0, c.octets().length))
+                    : (Refusal) raising(() -> widest.readLong(c.input())));
             return;
         }
         String set = lengthBroken(c.options(), EpochSecondsGrammar.text(read.getAsLong()), false);

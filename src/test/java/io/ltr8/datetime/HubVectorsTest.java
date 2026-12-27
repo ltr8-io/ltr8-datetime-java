@@ -132,10 +132,24 @@ class HubVectorsTest {
     /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
     private static final Counts COUNTS = new Counts(6932, Map.of());
 
+    /**
+     * The texts of the suite at the pin that are refused for a constraint on the value and refused again when read
+     * without it, so that no write is asked of them. It moves with the pin, as {@link #COUNTS} does.
+     */
+    private static final int UNREAD = 136;
+
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
-        return HubSuite.tests(
-                "ltr8-datetime", FORMATS, HubEpochSeconds::marks, Set.of(), COUNTS, HubVectorsTest::judge);
+        HubWrites.beginUnread();
+        List<DynamicTest> tests = new ArrayList<>(HubSuite.tests(
+                "ltr8-datetime", FORMATS, HubEpochSeconds::marks, Set.of(), COUNTS, HubVectorsTest::judge));
+        tests.add(DynamicTest.dynamicTest("the texts read again and refused", () -> {
+            assertEquals(COUNTS.run(), HubWrites.judgedSince(),
+                    "fault of the reader: the cases judged with the reader's own faults, against the cases run");
+            assertEquals(UNREAD, HubWrites.unreadSince(), "fault of the reader: the texts read again without the"
+                    + " value's constraints and refused, against the suite's at the pin");
+        }));
+        return tests;
     }
 
     /**
@@ -920,8 +934,8 @@ class HubVectorsTest {
         }
         Object read = c.input() != null ? r.fields().whole(c.input())
                 : r.fieldsOctets().at(c.octets(), 0, c.octets().length);
-        if (read instanceof Refusal) {
-            HubWrites.unread();
+        if (read instanceof Refusal refusal) {
+            HubWrites.unread(refusal);
             return;
         }
         Map<String, Object> fields = fields(read);

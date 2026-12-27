@@ -231,8 +231,13 @@ public final class HubSuite {
      */
     public static List<DynamicTest> tests(String hub, Map<String, Format> formats, Function<Case, List<String>> marks,
                                           Set<String> lacks, Counts counts, Judge judge) {
+        return tests(casesDirectory(), hub, formats, marks, lacks, counts, judge);
+    }
+
+    /** As the suite's tests, of the suite in {@code cases}: the reader's own tests give it a planted one. */
+    static List<DynamicTest> tests(Path cases, String hub, Map<String, Format> formats,
+                                   Function<Case, List<String>> marks, Set<String> lacks, Counts counts, Judge judge) {
         long start = System.nanoTime();
-        Path cases = casesDirectory();
         String refused = version(cases);
         if (refused != null) {
             return List.of(dynamicTest(hub + "'s suite", () -> fail(refused)));
