@@ -411,8 +411,9 @@ public final class EpochSecondsFormat {
     }
 
     /**
-     * Refuses a count the options refuse, its length, its digits or its bounds, handing the refusal the text the write
-     * would have appended, which is spelt only here, where it is refused.
+     * Refuses a count the options refuse: its length, handed the count of its text and no text; then its digits or its
+     * bounds, handing the refusal the text the write would have appended, which is spelt only here, where it is
+     * refused.
      */
     private void check(long seconds) {
         int length = EpochSecondsGrammar.length(seconds);
@@ -425,11 +426,11 @@ public final class EpochSecondsFormat {
         if (broken == null) {
             broken = judge(seconds);
         }
+        if (broken == Constraint.MIN_LENGTH || broken == Constraint.MAX_LENGTH) {
+            throw writeRefusal.length(this, broken, length, bound(broken));
+        }
         if (broken != null) {
-            String text = EpochSecondsGrammar.text(seconds);
-            throw broken == Constraint.MIN_LENGTH || broken == Constraint.MAX_LENGTH
-                    ? writeRefusal.length(text, this, broken, length, bound(broken))
-                    : writeRefusal.constraint(text, this, broken, bound(broken));
+            throw writeRefusal.bound(EpochSecondsGrammar.text(seconds), this, broken, bound(broken));
         }
     }
 
@@ -494,7 +495,7 @@ public final class EpochSecondsFormat {
             Constraint broken = length < 0 ? Constraint.MIN_LENGTH : Constraint.MAX_LENGTH;
             long count = Formats.count(text, from, to);
             throw mode == READ ? readRefusal.length(Input.sequence(text), from, to, this, broken, count,
-                    bound(broken)) : writeRefusal.length((CharSequence) text, this, broken, count, bound(broken));
+                    bound(broken)) : writeRefusal.length(this, broken, count, bound(broken));
         }
         long scanned = EpochSecondsGrammar.scan(text, from, to, allowLeadingZeros, maxDigits);
         if (EpochSecondsGrammar.isRefusal(scanned)) {
@@ -516,8 +517,8 @@ public final class EpochSecondsFormat {
         if (mode == QUIET) {
             return REFUSED;
         }
-        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken))
-                : writeRefusal.constraint((CharSequence) text, this, broken, bound(broken));
+        throw mode == READ ? readRefusal.bound(Input.sequence(text), from, to, this, broken, bound(broken))
+                : writeRefusal.bound((CharSequence) text, this, broken, bound(broken));
     }
 
     private Constraint judge(long seconds) {
@@ -583,7 +584,7 @@ public final class EpochSecondsFormat {
          * no bound of that side is set, the one in force, of the year 0000 or 9999. {@code MIN_LENGTH} and
          * {@code MAX_LENGTH} never arrive here, but at {@link #length}.
          */
-        RuntimeException constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
+        RuntimeException bound(CharSequence text, int from, int to, EpochSecondsFormat format,
                 Constraint constraint, long bound);
 
         /**
@@ -605,14 +606,14 @@ public final class EpochSecondsFormat {
     }
 
     /**
-     * What a write of a {@link EpochSecondsFormat} throws in place of a value it refuses: the format is built with one, and
-     * throws what it answers. A write refuses where the format's read would refuse the text it would write, and a value
-     * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
-     * where a write refuses, and the sink is then as it was. A method is handed text alone, never the value: a write of
-     * a {@code String} hands the caller's own text, and a write of a value or of parts hands the text the write would
-     * have made, spelt only when the refusal is called. A value the form has no text for is handed nothing of the
-     * value, only the format and the reason. The library's refusal, {@link #throwing()}, holds nothing of what it is
-     * handed. No method has a default.
+     * What a write of a {@link EpochSecondsFormat} throws in place of a value it refuses: the format is built with one,
+     * and throws what it answers. A write refuses where the format's read would refuse the text it would write, and a
+     * value the form has no text for. Each method answers the exception to throw, which must not be null; it is called
+     * only where a write refuses, and the sink is then as it was. A method is handed text alone, never the value: a
+     * write of a {@code String} hands the caller's own text, and a write of a value or of parts hands the text the
+     * write would have made, spelt only when the refusal is called. {@link #length} is handed no text, but the count
+     * and the bound. A value the form has no text for is handed nothing of the value, only the format and the reason.
+     * The library's refusal, {@link #throwing()}, holds nothing of what it is handed. No method has a default.
      */
     public interface WriteRefusal {
 
@@ -629,19 +630,18 @@ public final class EpochSecondsFormat {
         RuntimeException maxDigits(CharSequence text, EpochSecondsFormat format, long bound, int index);
 
         /**
-         * The exception for {@code text}, a {@code String} written or the text of a count or an instant written, whose
-         * length in code points, {@code count}, is outside the format's lengths: {@code constraint} is
-         * {@code MIN_LENGTH} or {@code MAX_LENGTH}, and {@code bound} the length it was held to. A count's text is
-         * short, at most 20 code points, so it is handed whole.
+         * The exception for a {@code String} written, or a count or an instant written, whose text's length in code points,
+         * {@code count}, is outside the format's lengths: {@code constraint} is {@code MIN_LENGTH} or
+         * {@code MAX_LENGTH}, and {@code bound} the length it was held to. It is handed no text, of a {@code String} or
+         * of a value: the count and the bound say what a caller needs, and a value's text is not spelt for it.
          */
-        RuntimeException length(CharSequence text, EpochSecondsFormat format, Constraint constraint, long count,
-                long bound);
+        RuntimeException length(EpochSecondsFormat format, Constraint constraint, long count, long bound);
 
         /**
          * The exception for {@code text}, written, that breaks {@code constraint} of {@code format}, a bound, whose
          * value is {@code bound}. {@code MIN_LENGTH} and {@code MAX_LENGTH} never arrive here, but at {@link #length}.
          */
-        RuntimeException constraint(CharSequence text, EpochSecondsFormat format, Constraint constraint, long bound);
+        RuntimeException bound(CharSequence text, EpochSecondsFormat format, Constraint constraint, long bound);
 
         /**
          * The exception for an {@link Instant} that the form has no text for: {@code reason} is {@code FRACTION}, an

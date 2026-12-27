@@ -355,7 +355,7 @@ class TsonTieTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DateFormat format,
+        public RuntimeException bound(CharSequence text, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
             return new FieldWriteException("\"" + text + "\" breaks " + facet(constraint) + " " + bound);
         }

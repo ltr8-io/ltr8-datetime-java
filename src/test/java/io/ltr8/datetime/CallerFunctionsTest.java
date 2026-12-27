@@ -100,9 +100,9 @@ class CallerFunctionsTest {
             }
 
             @Override
-            public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
+            public RuntimeException bound(CharSequence text, int from, int to, DateFormat format,
                     DateConstraintException.Constraint constraint, LocalDate bound) {
-                return DateFormat.ReadRefusal.throwing().constraint(text, from, to, format, constraint, bound);
+                return DateFormat.ReadRefusal.throwing().bound(text, from, to, format, constraint, bound);
             }
         }).build();
         DateConstraintException thrown = assertThrows(DateConstraintException.class,

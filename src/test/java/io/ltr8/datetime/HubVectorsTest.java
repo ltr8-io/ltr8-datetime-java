@@ -828,7 +828,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
@@ -841,7 +841,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
@@ -865,7 +865,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
@@ -896,7 +896,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }
@@ -927,7 +927,7 @@ class HubVectorsTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, Period bound) {
             return answered(HubVectorsTest.constraint(constraint));
         }

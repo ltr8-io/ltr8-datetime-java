@@ -26,7 +26,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DateFormat format,
+        public RuntimeException bound(CharSequence text, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
             return MADE;
         }
@@ -46,7 +46,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, TimeFormat format,
+        public RuntimeException bound(CharSequence text, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
             return MADE;
         }
@@ -77,7 +77,7 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DateTimeFormat format,
+        public RuntimeException bound(CharSequence text, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
             return MADE;
         }
@@ -108,13 +108,13 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long count, long bound) {
+        public RuntimeException length(DurationFormat format, DurationConstraintException.Constraint constraint,
+                long count, long bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DurationFormat format,
+        public RuntimeException bound(CharSequence text, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
             return MADE;
         }
@@ -145,13 +145,13 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long count, long bound) {
+        public RuntimeException length(PeriodFormat format, PeriodConstraintException.Constraint constraint,
+                long count, long bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, PeriodFormat format,
+        public RuntimeException bound(CharSequence text, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, Period bound) {
             return MADE;
         }
@@ -182,13 +182,13 @@ final class MadeWrites {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, EpochSecondsFormat format,
+        public RuntimeException length(EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
             return MADE;
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
+        public RuntimeException bound(CharSequence text, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
             return MADE;
         }

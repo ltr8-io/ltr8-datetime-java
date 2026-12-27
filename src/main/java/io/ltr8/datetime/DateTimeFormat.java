@@ -561,7 +561,7 @@ public final class DateTimeFormat {
     /** What the write refusal answers of {@code text}, a text written, that breaks {@code broken}. */
     private RuntimeException refused(CharSequence text, Constraint broken) {
         return broken == Constraint.FRACTION_DIGITS ? writeRefusal.fractionDigits(text, this, fractionDigits)
-                : writeRefusal.constraint(text, this, broken, bound(broken));
+                : writeRefusal.bound(text, this, broken, bound(broken));
     }
 
     /**
@@ -600,7 +600,7 @@ public final class DateTimeFormat {
         }
         throw broken == Constraint.FRACTION_DIGITS
                 ? readRefusal.fractionDigits(Input.sequence(text), from, to, this, fractionDigits)
-                : readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken));
+                : readRefusal.bound(Input.sequence(text), from, to, this, broken, bound(broken));
     }
 
     /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
@@ -688,7 +688,7 @@ public final class DateTimeFormat {
          * {@code format}, a bound, the first option in judging order it breaks, whose value is {@code bound}.
          * {@code FRACTION_DIGITS} never arrives here, but at {@link #fractionDigits}.
          */
-        RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format, Constraint constraint,
+        RuntimeException bound(CharSequence text, int from, int to, DateTimeFormat format, Constraint constraint,
                 OffsetDateTime bound);
 
         /**
@@ -748,7 +748,7 @@ public final class DateTimeFormat {
          * breaks {@code constraint} of {@code format}, a bound, whose value is {@code bound}. {@code FRACTION_DIGITS}
          * never arrives here, but at {@link #fractionDigits}.
          */
-        RuntimeException constraint(CharSequence text, DateTimeFormat format, Constraint constraint,
+        RuntimeException bound(CharSequence text, DateTimeFormat format, Constraint constraint,
                 OffsetDateTime bound);
 
         /**

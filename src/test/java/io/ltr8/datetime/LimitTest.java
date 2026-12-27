@@ -55,7 +55,7 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
             return notALimit();
         }
@@ -80,7 +80,7 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
             return notALimit();
         }
@@ -111,7 +111,7 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
             return notALimit();
         }
@@ -142,7 +142,7 @@ class LimitTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, Period bound) {
             return notALimit();
         }

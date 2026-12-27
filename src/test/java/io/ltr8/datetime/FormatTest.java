@@ -296,9 +296,9 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
-            return new Answered("constraint " + text.subSequence(from, to) + " " + constraint + " " + bound);
+            return new Answered("bound " + text.subSequence(from, to) + " " + constraint + " " + bound);
         }
     };
 
@@ -310,9 +310,9 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DateFormat format,
+        public RuntimeException bound(CharSequence text, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
-            return new Answered("constraint " + constraint + " text " + text + " " + bound);
+            return new Answered("bound " + constraint + " text " + text + " " + bound);
         }
 
         @Override
@@ -329,13 +329,13 @@ class FormatTest {
                 () -> DateFormat.STANDARD.readLocalDate("2026-02-30"));
         assertAnswered("syntax 2026-02-30 " + thrown.reason() + " " + (thrown.index() + 3),
                 () -> f.readLocalDate("on 2026-02-30;", 3, 13));
-        assertAnswered("constraint 2025-12-31 MIN 2026-01-01", () -> f.readValue("2025-12-31", DateFields::new));
+        assertAnswered("bound 2025-12-31 MIN 2026-01-01", () -> f.readValue("2025-12-31", DateFields::new));
         assertAnswered("syntax 2026-02-30 " + thrown.reason() + " " + thrown.index(), () -> f.write(new StringBuilder(),
                 "2026-02-30"));
-        assertRefusedWrite("constraint MIN text 2025-12-31 2026-01-01", s -> f.write(s, LocalDate.of(2025, 12, 31)));
-        assertRefusedWrite("constraint MIN text 2025-12-31 2026-01-01", s -> f.write(s, 2025, 12, 31));
-        assertRefusedWrite("constraint MIN text 2025-12-31 2026-01-01", s -> f.write(new byte[10], 0, 2025, 12, 31));
-        assertRefusedWrite("constraint MIN text 2025-12-31 2026-01-01", s -> f.write(s, "2025-12-31"));
+        assertRefusedWrite("bound MIN text 2025-12-31 2026-01-01", s -> f.write(s, LocalDate.of(2025, 12, 31)));
+        assertRefusedWrite("bound MIN text 2025-12-31 2026-01-01", s -> f.write(s, 2025, 12, 31));
+        assertRefusedWrite("bound MIN text 2025-12-31 2026-01-01", s -> f.write(new byte[10], 0, 2025, 12, 31));
+        assertRefusedWrite("bound MIN text 2025-12-31 2026-01-01", s -> f.write(s, "2025-12-31"));
         assertRefusedWrite("unwritable YEAR", s -> f.write(s, LocalDate.of(10_000, 1, 1)));
         assertRefusedWrite("unwritable YEAR", s -> f.write(s, -1, 1, 1));
         DateTimeTextException year = assertThrows(DateTimeTextException.class,
@@ -354,9 +354,9 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
-            return new Answered("constraint " + text.subSequence(from, to) + " " + constraint + " " + bound);
+            return new Answered("bound " + text.subSequence(from, to) + " " + constraint + " " + bound);
         }
 
         @Override
@@ -379,9 +379,9 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, TimeFormat format,
+        public RuntimeException bound(CharSequence text, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
-            return new Answered("constraint " + constraint + " text " + text + " " + bound);
+            return new Answered("bound " + constraint + " text " + text + " " + bound);
         }
 
         @Override
@@ -433,7 +433,7 @@ class FormatTest {
                 s -> rfc3339.write(s, LocalTime.of(10, 0, 0, 123_400_000)));
         TimeFormat before = TimeFormat.builder().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC))
                 .writeRefusal(TIME_WRITE).build();
-        assertRefusedWrite("constraint MAX text 10:00:00+00:30 09:00Z",
+        assertRefusedWrite("bound MAX text 10:00:00+00:30 09:00Z",
                 s -> before.write(s, OffsetTime.of(10, 0, 0, 0, ZoneOffset.ofHoursMinutes(0, 30))));
         assertRefusedWrite("unwritable OFFSET_SECONDS", s -> f.write(s, 10, 0, 0, 0, 3_601, false));
         OffsetTime seconds = OffsetTime.of(10, 0, 0, 0, ZoneOffset.ofTotalSeconds(3_601));
@@ -454,9 +454,9 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
-            return new Answered("constraint " + text.subSequence(from, to) + " " + constraint + " " + bound);
+            return new Answered("bound " + text.subSequence(from, to) + " " + constraint + " " + bound);
         }
 
         @Override
@@ -480,15 +480,15 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, DurationFormat format,
+        public RuntimeException length(DurationFormat format,
                 DurationConstraintException.Constraint constraint, long count, long bound) {
-            return new Answered("length " + constraint + " text " + text + " " + count + " " + bound);
+            return new Answered("length " + constraint + " " + count + " " + bound);
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DurationFormat format,
+        public RuntimeException bound(CharSequence text, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
-            return new Answered("constraint " + constraint + " text " + text + " " + bound);
+            return new Answered("bound " + constraint + " text " + text + " " + bound);
         }
 
         @Override
@@ -513,7 +513,7 @@ class FormatTest {
         DurationFormat f = DurationFormat.builder().maxLength(8).multipleOf(Duration.ofMinutes(15))
                 .readRefusal(DURATION_READ).writeRefusal(DURATION_WRITE).build();
         assertAnswered("length MAX_LENGTH 10 8", () -> f.readDuration("PT1H30M00S"));
-        assertAnswered("constraint -PT10M MULTIPLE_OF PT15M", () -> f.readDuration("-PT10M"));
+        assertAnswered("bound -PT10M MULTIPLE_OF PT15M", () -> f.readDuration("-PT10M"));
         SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> DurationFormat.STANDARD.readDuration(
                 "PT1H1H"));
         assertAnswered("syntax " + syntax.reason() + " " + syntax.index(), () -> f.readValue("PT1H1H",
@@ -524,14 +524,14 @@ class FormatTest {
                 () -> DurationFormat.STANDARD.readDuration("PT9223372037S"));
         assertAnswered("limit MAGNITUDE " + Long.MAX_VALUE + " " + limit.index(), () -> DurationFormat.builder()
                 .readRefusal(DURATION_READ).build().readDuration("PT9223372037S"));
-        assertRefusedWrite("length MAX_LENGTH text PT10000H15S 11 8", s -> f.write(s, Duration.ofSeconds(36_000_015)));
-        assertRefusedWrite("length MAX_LENGTH text PT10000H15S 11 8", s -> f.write(s, 36_000_015, 0));
-        assertRefusedWrite("length MAX_LENGTH text PT10000H15S 11 8", s -> f.write(s, 36_000_015_000_000_000L));
-        assertRefusedWrite("length MAX_LENGTH text PT1H30M00S 10 8", s -> f.write(s, "PT1H30M00S"));
-        assertRefusedWrite("constraint MULTIPLE_OF text PT10M PT15M", s -> f.write(s, Duration.ofMinutes(10)));
-        assertRefusedWrite("constraint MULTIPLE_OF text PT10M PT15M", s -> f.write(s, 600, 0));
-        assertRefusedWrite("constraint MULTIPLE_OF text PT10M PT15M", s -> f.write(s, 600_000_000_000L));
-        assertRefusedWrite("constraint MULTIPLE_OF text PT10M PT15M", s -> f.write(s, "PT10M"));
+        assertRefusedWrite("length MAX_LENGTH 11 8", s -> f.write(s, Duration.ofSeconds(36_000_015)));
+        assertRefusedWrite("length MAX_LENGTH 11 8", s -> f.write(s, 36_000_015, 0));
+        assertRefusedWrite("length MAX_LENGTH 11 8", s -> f.write(s, 36_000_015_000_000_000L));
+        assertRefusedWrite("length MAX_LENGTH 10 8", s -> f.write(s, "PT1H30M00S"));
+        assertRefusedWrite("bound MULTIPLE_OF text PT10M PT15M", s -> f.write(s, Duration.ofMinutes(10)));
+        assertRefusedWrite("bound MULTIPLE_OF text PT10M PT15M", s -> f.write(s, 600, 0));
+        assertRefusedWrite("bound MULTIPLE_OF text PT10M PT15M", s -> f.write(s, 600_000_000_000L));
+        assertRefusedWrite("bound MULTIPLE_OF text PT10M PT15M", s -> f.write(s, "PT10M"));
         DurationFormat whole = DurationFormat.builder().fractionDigits(0).readRefusal(DURATION_READ)
                 .writeRefusal(DURATION_WRITE).build();
         assertAnswered("fractionDigits PT1.5S 0", () -> whole.readDuration("PT1.5S"));
@@ -556,15 +556,15 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, PeriodFormat format,
+        public RuntimeException length(PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, long count, long bound) {
-            return new Answered("length " + constraint + " text " + text + " " + count + " " + bound);
+            return new Answered("length " + constraint + " " + count + " " + bound);
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, PeriodFormat format,
+        public RuntimeException bound(CharSequence text, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, Period bound) {
-            return new Answered("constraint " + constraint + " text " + text + " " + bound);
+            return new Answered("bound " + constraint + " text " + text + " " + bound);
         }
 
         @Override
@@ -584,20 +584,24 @@ class FormatTest {
         PeriodFormat f = PeriodFormat.builder().min(Period.ZERO).writeRefusal(PERIOD_WRITE).build();
         assertRefusedWrite("unwritable DAYS", s -> f.write(s, Period.ofDays(1)));
         assertRefusedWrite("unwritable MONTHS_RANGE", s -> f.write(s, Period.ofYears(Integer.MAX_VALUE)));
-        assertRefusedWrite("constraint MIN text -P1M P0D", s -> f.write(s, -1));
-        assertRefusedWrite("constraint MIN text -P1M P0D", s -> f.write(s, Period.ofMonths(-1)));
-        assertRefusedWrite("constraint MIN text -P1M P0D", s -> f.write(s, "-P1M"));
-        assertRefusedWrite("constraint MIN text -P1Y P0D", s -> f.write(s, -12));
+        assertRefusedWrite("bound MIN text -P1M P0D", s -> f.write(s, -1));
+        assertRefusedWrite("bound MIN text -P1M P0D", s -> f.write(s, Period.ofMonths(-1)));
+        assertRefusedWrite("bound MIN text -P1M P0D", s -> f.write(s, "-P1M"));
+        assertRefusedWrite("bound MIN text -P1Y P0D", s -> f.write(s, -12));
         SpanLimitException limit = assertThrows(SpanLimitException.class,
                 () -> PeriodFormat.STANDARD.readPeriod("P178956971Y"));
         assertRefusedWrite("limit MONTHS_RANGE " + Integer.MAX_VALUE + " " + limit.index(),
                 s -> f.write(s, "P178956971Y"));
         SpanSyntaxException syntax = assertThrows(SpanSyntaxException.class, () -> PeriodFormat.STANDARD.readPeriod("P1D"));
         assertRefusedWrite("syntax " + syntax.reason() + " " + syntax.index(), s -> f.write(s, "P1D"));
+        PeriodFormat stepped = PeriodFormat.builder().multipleOf(Period.ofYears(1)).max(Period.ofYears(2))
+                .writeRefusal(PERIOD_WRITE).build();
+        assertRefusedWrite("bound MULTIPLE_OF text P1Y6M P1Y", s -> stepped.write(s, 18));
+        assertRefusedWrite("bound MAX text P3Y P2Y", s -> stepped.write(s, Period.ofYears(3)));
         PeriodFormat longer = PeriodFormat.builder().minLength(4).writeRefusal(PERIOD_WRITE).build();
-        assertRefusedWrite("length MIN_LENGTH text P1Y 3 4", s -> longer.write(s, 12));
-        assertRefusedWrite("length MIN_LENGTH text P1Y 3 4", s -> longer.write(s, Period.ofYears(1)));
-        assertRefusedWrite("length MIN_LENGTH text P1Y 3 4", s -> longer.write(s, "P1Y"));
+        assertRefusedWrite("length MIN_LENGTH 3 4", s -> longer.write(s, 12));
+        assertRefusedWrite("length MIN_LENGTH 3 4", s -> longer.write(s, Period.ofYears(1)));
+        assertRefusedWrite("length MIN_LENGTH 3 4", s -> longer.write(s, "P1Y"));
     }
 
     private static final EpochSecondsFormat.WriteRefusal COUNT_WRITE = new EpochSecondsFormat.WriteRefusal() {
@@ -613,15 +617,15 @@ class FormatTest {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, EpochSecondsFormat format,
+        public RuntimeException length(EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
-            return new Answered("length " + constraint + " text " + text + " " + count + " " + bound);
+            return new Answered("length " + constraint + " " + count + " " + bound);
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
+        public RuntimeException bound(CharSequence text, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return new Answered("constraint " + constraint + " text " + text + " " + bound);
+            return new Answered("bound " + constraint + " text " + text + " " + bound);
         }
 
         @Override
@@ -638,11 +642,11 @@ class FormatTest {
         assertRefusedWrite("maxDigits text -1000 3 4", s -> f.write(s, -1000));
         assertRefusedWrite("maxDigits text 1000 3 3", s -> f.write(s, Instant.ofEpochSecond(1000)));
         assertRefusedWrite("maxDigits text 1000 3 3", s -> f.write(s, "1000"));
-        assertRefusedWrite("length MIN_LENGTH text 7 1 2", s -> f.write(s, 7));
-        assertRefusedWrite("length MIN_LENGTH text 7 1 2", s -> f.write(s, Instant.ofEpochSecond(7)));
-        assertRefusedWrite("length MIN_LENGTH text 7 1 2", s -> f.write(s, "7"));
+        assertRefusedWrite("length MIN_LENGTH 1 2", s -> f.write(s, 7));
+        assertRefusedWrite("length MIN_LENGTH 1 2", s -> f.write(s, Instant.ofEpochSecond(7)));
+        assertRefusedWrite("length MIN_LENGTH 1 2", s -> f.write(s, "7"));
         assertRefusedWrite("unwritable FRACTION", s -> f.write(s, Instant.ofEpochSecond(10, 1)));
-        assertRefusedWrite("constraint MAX text " + (EpochSecondsGrammar.GREATEST_DEFAULT + 1) + " "
+        assertRefusedWrite("bound MAX text " + (EpochSecondsGrammar.GREATEST_DEFAULT + 1) + " "
                 + EpochSecondsGrammar.GREATEST_DEFAULT, s -> EpochSecondsFormat.builder().writeRefusal(COUNT_WRITE)
                         .build().write(s, EpochSecondsGrammar.GREATEST_DEFAULT + 1));
         assertRefusedWrite("syntax 0010 DIGIT 1", s -> f.write(s, "0010"));

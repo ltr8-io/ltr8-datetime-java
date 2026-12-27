@@ -549,7 +549,7 @@ public final class TimeFormat {
     /** What the write refusal answers of {@code text}, a text written, that breaks {@code broken}. */
     private RuntimeException refused(CharSequence text, Constraint broken) {
         return broken == Constraint.FRACTION_DIGITS ? writeRefusal.fractionDigits(text, this, fractionDigits)
-                : writeRefusal.constraint(text, this, broken, bound(broken));
+                : writeRefusal.bound(text, this, broken, bound(broken));
     }
 
     /** The fields of a time a read gives, and no other, but an offset's seconds, which the form cannot spell. */
@@ -593,7 +593,7 @@ public final class TimeFormat {
         }
         throw broken == Constraint.FRACTION_DIGITS
                 ? readRefusal.fractionDigits(Input.sequence(text), from, to, this, fractionDigits)
-                : readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken));
+                : readRefusal.bound(Input.sequence(text), from, to, this, broken, bound(broken));
     }
 
     /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
@@ -672,7 +672,7 @@ public final class TimeFormat {
          * {@code format}, a bound, the first option in judging order it breaks, whose value is {@code bound}.
          * {@code FRACTION_DIGITS} never arrives here, but at {@link #fractionDigits}.
          */
-        RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format, Constraint constraint,
+        RuntimeException bound(CharSequence text, int from, int to, TimeFormat format, Constraint constraint,
                 OffsetTime bound);
 
         /**
@@ -732,7 +732,7 @@ public final class TimeFormat {
          * breaks {@code constraint} of {@code format}, a bound, whose value is {@code bound}. {@code FRACTION_DIGITS}
          * never arrives here, but at {@link #fractionDigits}.
          */
-        RuntimeException constraint(CharSequence text, TimeFormat format, Constraint constraint, OffsetTime bound);
+        RuntimeException bound(CharSequence text, TimeFormat format, Constraint constraint, OffsetTime bound);
 
         /**
          * The exception for {@code text}, written, whose fraction has more digits than {@code bound}, the format's

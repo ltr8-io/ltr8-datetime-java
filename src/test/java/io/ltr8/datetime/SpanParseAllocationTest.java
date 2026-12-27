@@ -39,7 +39,7 @@ class SpanParseAllocationTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DurationFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
             return MADE;
         }
@@ -70,7 +70,7 @@ class SpanParseAllocationTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, Period bound) {
             return MADE;
         }

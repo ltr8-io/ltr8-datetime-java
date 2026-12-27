@@ -426,23 +426,19 @@ public final class PeriodFormat {
     }
 
     /**
-     * Refuses a period the options refuse, handing the refusal the text the write would have appended, which is spelt
-     * only here, where it is refused.
+     * Refuses a period the options refuse: its length, handed the count of its text and no text; then a bound or the
+     * step, handing the refusal the text the write would have appended, which is spelt only here, where it is refused.
      */
     private void check(int months) {
         Constraint broken = broken(months);
+        if (broken == Constraint.MIN_LENGTH || broken == Constraint.MAX_LENGTH) {
+            throw writeRefusal.length(this, broken, SpanText.periodLength(months), figure(broken));
+        }
         if (broken != null) {
             StringBuilder text = new StringBuilder(16);
             SpanText.appendPeriod(text, months);
-            throw refused(text.toString(), text.length(), broken);
+            throw writeRefusal.bound(text.toString(), this, broken, bound(broken));
         }
-    }
-
-    /** What the write refusal answers of {@code text}, of {@code count} code points, that breaks {@code broken}. */
-    private RuntimeException refused(CharSequence text, long count, Constraint broken) {
-        return broken == Constraint.MIN_LENGTH || broken == Constraint.MAX_LENGTH
-                ? writeRefusal.length(text, this, broken, count, figure(broken))
-                : writeRefusal.constraint(text, this, broken, bound(broken));
     }
 
     /** The option the months break, or null where every one admits them. */
@@ -494,7 +490,7 @@ public final class PeriodFormat {
             }
             long count = Formats.count(text, from, to);
             throw mode == READ ? readRefusal.length(Input.sequence(text), from, to, this, length, count,
-                    figure(length)) : writeRefusal.length((CharSequence) text, this, length, count, figure(length));
+                    figure(length)) : writeRefusal.length(this, length, count, figure(length));
         }
         long magnitude = SpanGrammar.period(text, from, to);
         if (magnitude < 0) {
@@ -511,8 +507,8 @@ public final class PeriodFormat {
         if (mode == QUIET) {
             return NO_MONTHS;
         }
-        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken))
-                : writeRefusal.constraint((CharSequence) text, this, broken, bound(broken));
+        throw mode == READ ? readRefusal.bound(Input.sequence(text), from, to, this, broken, bound(broken))
+                : writeRefusal.bound((CharSequence) text, this, broken, bound(broken));
     }
 
     /** A scan's refusal, a reason or a limit, answered by the refusal's method of its kind. */
@@ -595,7 +591,7 @@ public final class PeriodFormat {
          * is {@code bound}, the step. {@code MIN_LENGTH} and {@code MAX_LENGTH} never arrive here, but at
          * {@link #length}.
          */
-        RuntimeException constraint(CharSequence text, int from, int to, PeriodFormat format, Constraint constraint,
+        RuntimeException bound(CharSequence text, int from, int to, PeriodFormat format, Constraint constraint,
                 Period bound);
 
         /**
@@ -632,9 +628,9 @@ public final class PeriodFormat {
      * the form has no text for. Each method answers the exception to throw, which must not be null; it is called only
      * where a write refuses, and the sink is then as it was. A method is handed text alone, never the value: a write of
      * a {@code String} hands the caller's own text, and a write of a value or of parts hands the text the write would
-     * have made, spelt only when the refusal is called. A value the form has no text for is handed nothing of the
-     * value, only the format and the reason. The library's refusal, {@link #throwing()}, holds nothing of what it is
-     * handed. No method has a default.
+     * have made, spelt only when the refusal is called. {@link #length} is handed no text, but the count and the bound.
+     * A value the form has no text for is handed nothing of the value, only the format and the reason. The library's
+     * refusal, {@link #throwing()}, holds nothing of what it is handed. No method has a default.
      */
     public interface WriteRefusal {
 
@@ -645,19 +641,19 @@ public final class PeriodFormat {
         RuntimeException syntax(CharSequence text, PeriodFormat format, Reason reason, int index);
 
         /**
-         * The exception for {@code text}, a {@code String} written or the text of a period or of months written,
-         * whose length in code points, {@code count}, is outside the format's lengths: {@code constraint} is
-         * {@code MIN_LENGTH} or {@code MAX_LENGTH}, and {@code bound} the length it was held to. A period's text is
-         * short, at most 16 code points, so it is handed whole.
+         * The exception for a {@code String} written, or a period or its months written, whose text's length in code points,
+         * {@code count}, is outside the format's lengths: {@code constraint} is {@code MIN_LENGTH} or
+         * {@code MAX_LENGTH}, and {@code bound} the length it was held to. It is handed no text, of a {@code String} or
+         * of a value: the count and the bound say what a caller needs, and a value's text is not spelt for it.
          */
-        RuntimeException length(CharSequence text, PeriodFormat format, Constraint constraint, long count, long bound);
+        RuntimeException length(PeriodFormat format, Constraint constraint, long count, long bound);
 
         /**
          * The exception for {@code text}, written, that breaks {@code constraint} of {@code format}: a bound, or
          * {@code MULTIPLE_OF}, whose value is {@code bound}. {@code MIN_LENGTH} and {@code MAX_LENGTH} never arrive
          * here, but at {@link #length}.
          */
-        RuntimeException constraint(CharSequence text, PeriodFormat format, Constraint constraint, Period bound);
+        RuntimeException bound(CharSequence text, PeriodFormat format, Constraint constraint, Period bound);
 
         /**
          * The exception for {@code text}, a {@code String} written, past {@code limit}, at {@code index} of it. No

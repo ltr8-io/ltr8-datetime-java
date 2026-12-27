@@ -27,10 +27,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /**
- * What a refusal is handed, and the reads and writes the second pass adds: a read's refusal is handed the very
- * sequence the read was given, the same reference, with the range; a write of a text hands the caller's text, the same
- * reference; a length refusal hands the count before the bound; a write by parts is checked in one order; and the
- * reads of a primitive, the time of day at UTC, and an instant at the format's zero offset.
+ * What a refusal is handed, and the reads and writes the second pass adds: a read's refusal is handed the very sequence
+ * the read was given, the same reference, with the range; a write of a text hands the caller's text, the same
+ * reference; a length refusal hands the count before the bound, and a write's no text; a write by parts is checked in
+ * one order; and the reads of a primitive, the time of day at UTC, and an instant at the format's zero offset.
  */
 class SecondPassTest {
 
@@ -161,9 +161,10 @@ class SecondPassTest {
             texts.add(text);
             writes.add(() -> dateTime.write(sink, text));
         }
-        for (String text : List.of("x", "PT1H30M00S", "PT9223372037S")) {
+        DurationFormat unbounded = DurationFormat.builder().writeRefusal(got(DurationFormat.WriteRefusal.class)).build();
+        for (String text : List.of("x", "PT9223372037S")) {
             texts.add(text);
-            writes.add(() -> duration.write(sink, text));
+            writes.add(() -> unbounded.write(sink, text));
         }
         for (String text : List.of("P1D", "-P1M")) {
             texts.add(text);
@@ -176,6 +177,9 @@ class SecondPassTest {
         for (int i = 0; i < writes.size(); i++) {
             assertSame(texts.get(i), refused(writes.get(i)).first, texts.get(i));
         }
+        Got length = refused(() -> duration.write(sink, "PT1H30M00S"));
+        assertEquals("length", length.getMessage());
+        assertSame(duration, length.first, "a write's length is handed no text, but the format first");
         assertEquals("", sink.toString());
     }
 
@@ -219,9 +223,11 @@ class SecondPassTest {
         Got ofText = refused(() -> duration.readDuration(astral));
         assertEquals(5L, ofText.arguments[5]);
         Got written = refused(() -> duration.write(new StringBuilder(), Duration.ofHours(10)));
-        assertEquals(List.of("PT10H", DurationConstraintException.Constraint.MAX_LENGTH, 5L, 4L),
-                List.of(written.arguments[0].toString(), written.arguments[2], written.arguments[3],
-                        written.arguments[4]));
+        assertEquals(List.of(duration, DurationConstraintException.Constraint.MAX_LENGTH, 5L, 4L),
+                List.of(written.arguments), "a write's length is handed the count of the text it would make, no text");
+        Got writtenText = refused(() -> duration.write(new StringBuilder(), "PT\uD83D\uDE001H"));
+        assertEquals(List.of(duration, DurationConstraintException.Constraint.MAX_LENGTH, 5L, 4L),
+                List.of(writtenText.arguments));
         PeriodFormat period = PeriodFormat.builder().minLength(4).readRefusal(got(PeriodFormat.ReadRefusal.class))
                 .build();
         assertEquals(3L, refused(() -> period.readPeriod("P1Y")).arguments[5]);
@@ -244,7 +250,7 @@ class SecondPassTest {
         assertThrows(IllegalArgumentException.class, () -> date.write(sink, -1, 2, 30));
         assertThrows(IllegalArgumentException.class, () -> date.write(new byte[16], 0, 10_000, 13, 40));
         assertEquals("unwritable", refused(() -> date.write(sink, 10_000, 1, 1)).getMessage());
-        assertEquals("constraint", refused(() -> date.write(sink, 1999, 1, 1)).getMessage());
+        assertEquals("bound", refused(() -> date.write(sink, 1999, 1, 1)).getMessage());
         assertFalse(date.isWritable(10_000, 13, 40));
         TimeFormat time = TimeFormat.builder().fractionDigits(0).writeRefusal(got(TimeFormat.WriteRefusal.class))
                 .build();

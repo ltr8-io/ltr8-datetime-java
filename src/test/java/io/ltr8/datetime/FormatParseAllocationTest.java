@@ -75,8 +75,9 @@ class FormatParseAllocationTest {
     private static final EpochSecondsValue<Object> COUNT_FIELDS = seconds -> Boolean.TRUE;
 
     // Formats whose write refusal answers a held exception: a refused write of a text is handed the caller's text, and
-    // allocates nothing; a refused write of a value or of parts is handed the text the write would have appended,
-    // spelt only then, and allocates that text alone; a value with no text is handed nothing, and allocates nothing.
+    // allocates nothing; a refused write past a length is handed no text, and allocates nothing; a refused write of a
+    // value or of parts is handed the text the write would have appended, spelt only then, and allocates that text
+    // alone; a value with no text is handed nothing, and allocates nothing.
     private static final DateFormat DATE_HELD = DateFormat.builder().min(LocalDate.of(2026, 1, 1))
             .writeRefusal(MadeWrites.DATE).build();
     private static final TimeFormat TIME_HELD = TimeFormat.builder().fractionDigits(1).writeRefusal(MadeWrites.TIME)
@@ -88,6 +89,12 @@ class FormatParseAllocationTest {
     private static final PeriodFormat PERIOD_HELD = PeriodFormat.builder().multipleOf(Period.ofMonths(12))
             .writeRefusal(MadeWrites.PERIOD).build();
     private static final EpochSecondsFormat COUNT_HELD = EpochSecondsFormat.builder().maxDigits(9).min(0)
+            .writeRefusal(MadeWrites.EPOCH_SECONDS).build();
+    private static final DurationFormat DURATION_SHORT = DurationFormat.builder().maxLength(4)
+            .writeRefusal(MadeWrites.DURATION).build();
+    private static final PeriodFormat PERIOD_SHORT = PeriodFormat.builder().maxLength(3)
+            .writeRefusal(MadeWrites.PERIOD).build();
+    private static final EpochSecondsFormat COUNT_SHORT = EpochSecondsFormat.builder().maxLength(3)
             .writeRefusal(MadeWrites.EPOCH_SECONDS).build();
     private static final LocalDate DATE_BEFORE = LocalDate.of(2025, 12, 31);
     private static final LocalDate DATE_UNWRITABLE = LocalDate.of(10_000, 1, 1);
@@ -164,6 +171,15 @@ class FormatParseAllocationTest {
         held(ledger, "count: a text", () -> COUNT_HELD.write(OUT, "-1"));
         held(ledger, "count: a text past maxDigits", () -> COUNT_HELD.write(OUT, COUNT));
         held(ledger, "count: an instant with no text", () -> COUNT_HELD.write(OUT, INSTANT_FRACTION));
+        held(ledger, "duration: a value past maxLength", () -> DURATION_SHORT.write(OUT, DURATION_VALUE));
+        held(ledger, "duration: parts past maxLength", () -> DURATION_SHORT.write(OUT, 5400, 500_000_000));
+        held(ledger, "duration: nanoseconds past maxLength", () -> DURATION_SHORT.write(OUT, DURATION_NANOS));
+        held(ledger, "duration: a text past maxLength", () -> DURATION_SHORT.write(OUT, DURATION));
+        held(ledger, "period: a value past maxLength", () -> PERIOD_SHORT.write(OUT, PERIOD_VALUE));
+        held(ledger, "period: months past maxLength", () -> PERIOD_SHORT.write(OUT, 18));
+        held(ledger, "period: months past maxLength, octets", () -> PERIOD_SHORT.write(ROOM, 0, 18));
+        held(ledger, "count: past maxLength", () -> COUNT_SHORT.write(OUT, SECONDS));
+        held(ledger, "count: an instant past maxLength", () -> COUNT_SHORT.write(OUT, INSTANT_PAST_DIGITS));
     }
 
     /** A refused write of a value or of parts allocates the text it hands its refusal, and nothing else. */

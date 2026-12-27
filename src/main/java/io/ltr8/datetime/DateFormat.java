@@ -280,7 +280,7 @@ public final class DateFormat {
      * @throws RuntimeException what the format's {@link WriteRefusal} answers, by default a
      *         {@link DateTimeTextException} for a year outside {@code 0000} to {@code 9999}, which the form cannot
      *         spell, through {@link WriteRefusal#unwritable}, or a {@link DateConstraintException} for a date the
-     *         options refuse, through {@link WriteRefusal#constraint}, handed the date's text
+     *         options refuse, through {@link WriteRefusal#bound}, handed the date's text
      * @throws NullPointerException if an argument is null
      */
     public void write(StringBuilder sink, LocalDate date) {
@@ -350,7 +350,7 @@ public final class DateFormat {
     /**
      * Refuses a date in one order: a part no date has, as an {@link IllegalArgumentException}; a year the form
      * cannot spell, through {@code unwritable}, handed nothing of the date; and the first option it breaks, through
-     * {@code constraint}, handed the date's text, which is spelt only here, where it is refused.
+     * {@code bound}, handed the date's text, which is spelt only here, where it is refused.
      */
     private void check(int year, int month, int day, boolean parts) {
         if (parts) {
@@ -364,7 +364,7 @@ public final class DateFormat {
         if (broken != null) {
             StringBuilder text = new StringBuilder(10);
             DateTimeText.appendDate(text, year, month, day);
-            throw writeRefusal.constraint(text.toString(), this, broken, bound(broken));
+            throw writeRefusal.bound(text.toString(), this, broken, bound(broken));
         }
     }
 
@@ -394,8 +394,8 @@ public final class DateFormat {
         if (mode == QUIET) {
             return REFUSED;
         }
-        throw mode == READ ? readRefusal.constraint(Input.sequence(text), from, to, this, broken, bound(broken))
-                : writeRefusal.constraint((CharSequence) text, this, broken, bound(broken));
+        throw mode == READ ? readRefusal.bound(Input.sequence(text), from, to, this, broken, bound(broken))
+                : writeRefusal.bound((CharSequence) text, this, broken, bound(broken));
     }
 
     private Constraint judge(long date) {
@@ -453,7 +453,7 @@ public final class DateFormat {
          * The exception for {@code [from, to)} of {@code text}, a date that breaks {@code constraint} of
          * {@code format}, the first option in judging order it breaks, whose value is {@code bound}.
          */
-        RuntimeException constraint(CharSequence text, int from, int to, DateFormat format, Constraint constraint,
+        RuntimeException bound(CharSequence text, int from, int to, DateFormat format, Constraint constraint,
                 LocalDate bound);
 
         /**
@@ -495,7 +495,7 @@ public final class DateFormat {
          * The exception for {@code text}, a {@code String} written or the text of a date or of parts written, that
          * breaks {@code constraint} of {@code format}, whose value is {@code bound}.
          */
-        RuntimeException constraint(CharSequence text, DateFormat format, Constraint constraint, LocalDate bound);
+        RuntimeException bound(CharSequence text, DateFormat format, Constraint constraint, LocalDate bound);
 
         /**
          * The exception for a date, given as a value or as parts, that the form has no text for: {@code reason} says

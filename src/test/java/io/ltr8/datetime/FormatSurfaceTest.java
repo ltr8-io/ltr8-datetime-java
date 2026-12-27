@@ -68,8 +68,8 @@ class FormatSurfaceTest {
         return "syntax(CharSequence,int,int," + format + ",Reason,int)";
     }
 
-    private static String constraint(String format, String bound) {
-        return "constraint(CharSequence,int,int," + format + ",Constraint," + bound + ")";
+    private static String bound(String format, String bound) {
+        return "bound(CharSequence,int,int," + format + ",Constraint," + bound + ")";
     }
 
     private static String fractionDigits(String format) {
@@ -86,20 +86,21 @@ class FormatSurfaceTest {
 
     /**
      * A write refusal's methods: each is handed text and never the value, then the format, then the reason, the
-     * constraint or the limit and the bound broken; {@code unwritable} is handed the format and the reason alone.
+     * constraint or the limit and the bound broken; {@code length} is handed the format, the constraint, the count
+     * and the bound, and {@code unwritable} the format and the reason alone.
      * {@code limit} is of a format with a limit, {@code length} of one with a length, and {@code fractionDigits} of one
      * with that option.
      */
     private static Set<String> writes(String format, String bound, boolean fraction, boolean lengths,
             boolean limit) {
         Set<String> all = new TreeSet<>(List.of("syntax(CharSequence," + format + ",Reason,int)",
-                "constraint(CharSequence," + format + ",Constraint," + bound + ")",
+                "bound(CharSequence," + format + ",Constraint," + bound + ")",
                 "unwritable(" + format + ",Reason)"));
         if (fraction) {
             all.add("fractionDigits(CharSequence," + format + ",long)");
         }
         if (lengths) {
-            all.add("length(CharSequence," + format + ",Constraint,long,long)");
+            all.add("length(" + format + ",Constraint,long,long)");
         }
         if (limit) {
             all.add("limit(CharSequence," + format + ",Limit,long,int)");
@@ -110,14 +111,14 @@ class FormatSurfaceTest {
     private static final List<Shape> SHAPES = List.of(
             new Shape(DateFormat.class, "LocalDate", "DateValue", "int,int,int", "LocalDate", BOUNDS,
                     bounds("LocalDate"),
-                    Set.of(syntax("DateFormat"), constraint("DateFormat", "LocalDate")),
+                    Set.of(syntax("DateFormat"), bound("DateFormat", "LocalDate")),
                     writes("DateFormat", "LocalDate", false, false, false)),
             new Shape(TimeFormat.class, "OffsetTime", "TimeValue", TIME_PARTS, "OffsetTime,ZeroOffset",
                     union(union(BOUNDS, "fractionDigits()", "zReading()", "zeroOffset()",
                             "write(StringBuilder,OffsetTime)", "isWritable(LocalTime)",
                             "write(StringBuilder,LocalTime)"), host("LocalTime")),
                     bounds("OffsetTime", "fractionDigits(long)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
-                    Set.of(syntax("TimeFormat"), constraint("TimeFormat", "OffsetTime"), fractionDigits("TimeFormat"),
+                    Set.of(syntax("TimeFormat"), bound("TimeFormat", "OffsetTime"), fractionDigits("TimeFormat"),
                             limit("TimeFormat")),
                     writes("TimeFormat", "OffsetTime", true, false, true)),
             new Shape(DateTimeFormat.class, "OffsetDateTime", "DateTimeValue", DATE_TIME_PARTS,
@@ -125,7 +126,7 @@ class FormatSurfaceTest {
                     "write(StringBuilder,OffsetDateTime)"), host("Instant"), Set.of("isWritable(Instant)",
                     "write(StringBuilder,Instant)")),
                     bounds("OffsetDateTime", "fractionDigits(long)", "zReading(ZReading)", "zeroOffset(ZeroOffset)"),
-                    Set.of(syntax("DateTimeFormat"), constraint("DateTimeFormat", "OffsetDateTime"),
+                    Set.of(syntax("DateTimeFormat"), bound("DateTimeFormat", "OffsetDateTime"),
                             fractionDigits("DateTimeFormat"), limit("DateTimeFormat")),
                     writes("DateTimeFormat", "OffsetDateTime", true, false, true)),
             new Shape(DurationFormat.class, "Duration", "DurationValue", "long,int", "Duration",
@@ -133,13 +134,13 @@ class FormatSurfaceTest {
                             "isWritable(long)", "write(StringBuilder,long)"), host("Long")),
                     bounds("Duration", "fractionDigits(long)", "multipleOf(Duration)", "minLength(long)",
                             "maxLength(long)"),
-                    Set.of(syntax("DurationFormat"), length("DurationFormat"), constraint("DurationFormat", "Duration"),
+                    Set.of(syntax("DurationFormat"), length("DurationFormat"), bound("DurationFormat", "Duration"),
                             fractionDigits("DurationFormat"), limit("DurationFormat")),
                     writes("DurationFormat", "Duration", true, true, true)),
             new Shape(PeriodFormat.class, "Period", "PeriodValue", "int", "Period",
                     union(union(BOUNDS, "multipleOf()", "minLength()", "maxLength()"), host("Int")),
                     bounds("Period", "multipleOf(Period)", "minLength(long)", "maxLength(long)"),
-                    Set.of(syntax("PeriodFormat"), length("PeriodFormat"), constraint("PeriodFormat", "Period"),
+                    Set.of(syntax("PeriodFormat"), length("PeriodFormat"), bound("PeriodFormat", "Period"),
                             limit("PeriodFormat")),
                     writes("PeriodFormat", "Period", false, true, true)));
 
@@ -232,12 +233,12 @@ class FormatSurfaceTest {
                 "writeRefusal(WriteRefusal)", "build()"),
                 PublicSurfaceTest.publicMembers(EpochSecondsFormat.Builder.class));
         assertEquals(Set.of(syntax("EpochSecondsFormat"), length("EpochSecondsFormat"),
-                constraint("EpochSecondsFormat", "long"), "maxDigits(CharSequence,int,int,EpochSecondsFormat,long,int)",
+                bound("EpochSecondsFormat", "long"), "maxDigits(CharSequence,int,int,EpochSecondsFormat,long,int)",
                 "throwing()", DETAIL), PublicSurfaceTest.publicMembers(EpochSecondsFormat.ReadRefusal.class));
         assertEquals(Set.of("throwing()", "syntax(CharSequence,EpochSecondsFormat,Reason,int)",
                 "maxDigits(CharSequence,EpochSecondsFormat,long,int)",
-                "length(CharSequence,EpochSecondsFormat,Constraint,long,long)",
-                "constraint(CharSequence,EpochSecondsFormat,Constraint,long)", "unwritable(EpochSecondsFormat,Reason)"),
+                "length(EpochSecondsFormat,Constraint,long,long)",
+                "bound(CharSequence,EpochSecondsFormat,Constraint,long)", "unwritable(EpochSecondsFormat,Reason)"),
                 PublicSurfaceTest.publicMembers(EpochSecondsFormat.WriteRefusal.class));
         assertEquals(long.class, EpochSecondsFormat.class.getMethod("readLong", CharSequence.class).getReturnType());
         assertEquals(OptionalLong.class, EpochSecondsFormat.class.getMethod("tryReadLong", CharSequence.class)

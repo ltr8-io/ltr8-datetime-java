@@ -34,7 +34,7 @@ class EpochSecondsParseAllocationTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, EpochSecondsFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
             return MADE;
         }

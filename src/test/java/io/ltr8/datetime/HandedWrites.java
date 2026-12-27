@@ -8,12 +8,12 @@ import java.time.Period;
 import java.util.function.Consumer;
 
 /**
- * Write refusals that answer what the library's own answer and record what each was handed: the text, or nothing,
- * for a value the form cannot spell. A runner writes a text through {@link #writingText}, which asks that a refused
- * write handed its refusal the very text it was given, and a value through {@link #writingValue}, which asks that it
- * handed the text the write would have appended had it not been refused: the text a format of the same spelling and
- * no bound writes, or nothing where that format cannot spell the value either. The record is the test's alone; the
- * library's exceptions hold none of it.
+ * Write refusals that answer what the library's own answer and record what each was handed: the text, nothing for a
+ * value the form cannot spell, or no text for a length, which is handed the count and the bound alone. A runner writes
+ * a text through {@link #writingText}, which asks that a refused write handed its refusal the very text it was given,
+ * and a value through {@link #writingValue}, which asks that it handed the text the write would have appended had it
+ * not been refused: the text a format of the same spelling and no bound writes, or nothing where that format cannot
+ * spell the value either. The record is the test's alone; the library's exceptions hold none of it.
  */
 final class HandedWrites {
 
@@ -22,6 +22,14 @@ final class HandedWrites {
         @Override
         public String toString() {
             return "nothing";
+        }
+    };
+
+    /** What a {@code length} refusal records: it is handed no text, of a {@code String} or of a value. */
+    static final Object NO_TEXT = new Object() {
+        @Override
+        public String toString() {
+            return "no text";
         }
     };
 
@@ -37,7 +45,8 @@ final class HandedWrites {
 
     /**
      * Runs {@code write}, a write of {@code text}; where it is refused, its refusal must have been handed
-     * {@code text} itself, the same reference, or an {@link AssertionError} is thrown in place of the refusal.
+     * {@code text} itself, the same reference, or no text for a length, or an {@link AssertionError} is thrown in
+     * place of the refusal.
      */
     static void writingText(String text, Runnable write) {
         HANDED.remove();
@@ -46,7 +55,7 @@ final class HandedWrites {
         } catch (DateTimeParserException | SpanParserException | DateTimeTextException | SpanTextException
                 | EpochSecondsTextException e) {
             Object handed = HANDED.get();
-            if (handed != text) {
+            if (handed != text && handed != NO_TEXT) {
                 throw new AssertionError("a refused write of a text handed its refusal " + handed
                         + ", where it was given " + text, e);
             }
@@ -59,8 +68,8 @@ final class HandedWrites {
     /**
      * Runs {@code write}, a write of a value; where it is refused, its refusal must have been handed what
      * {@code spelt} appends, a write of the same value by a format of the same spelling and no bound, or
-     * {@link #NOTHING} where {@code spelt} refuses it too, or an {@link AssertionError} is thrown in place of the
-     * refusal.
+     * {@link #NOTHING} where {@code spelt} refuses it too, or no text for a length, or an {@link AssertionError} is
+     * thrown in place of the refusal.
      */
     static void writingValue(Consumer<StringBuilder> spelt, Runnable write) {
         HANDED.remove();
@@ -79,7 +88,7 @@ final class HandedWrites {
                 expected = NOTHING;
             }
             boolean same = expected == NOTHING ? handed == NOTHING
-                    : handed instanceof String s && s.equals(expected);
+                    : handed == NO_TEXT || handed instanceof String s && s.equals(expected);
             if (!same) {
                 throw new AssertionError("a refused write of a value handed its refusal " + handed
                         + ", where the write would have appended " + expected, e);
@@ -99,9 +108,9 @@ final class HandedWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DateFormat format,
+        public RuntimeException bound(CharSequence text, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
-            return handed(text, DateFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
+            return handed(text, DateFormat.WriteRefusal.throwing().bound(text, format, constraint, bound));
         }
 
         @Override
@@ -119,9 +128,9 @@ final class HandedWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, TimeFormat format,
+        public RuntimeException bound(CharSequence text, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
-            return handed(text, TimeFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
+            return handed(text, TimeFormat.WriteRefusal.throwing().bound(text, format, constraint, bound));
         }
 
         @Override
@@ -150,9 +159,9 @@ final class HandedWrites {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DateTimeFormat format,
+        public RuntimeException bound(CharSequence text, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
-            return handed(text, DateTimeFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
+            return handed(text, DateTimeFormat.WriteRefusal.throwing().bound(text, format, constraint, bound));
         }
 
         @Override
@@ -181,15 +190,15 @@ final class HandedWrites {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, DurationFormat format,
-                DurationConstraintException.Constraint constraint, long count, long bound) {
-            return handed(text, DurationFormat.WriteRefusal.throwing().length(text, format, constraint, count, bound));
+        public RuntimeException length(DurationFormat format, DurationConstraintException.Constraint constraint,
+                long count, long bound) {
+            return handed(NO_TEXT, DurationFormat.WriteRefusal.throwing().length(format, constraint, count, bound));
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, DurationFormat format,
+        public RuntimeException bound(CharSequence text, DurationFormat format,
                 DurationConstraintException.Constraint constraint, Duration bound) {
-            return handed(text, DurationFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
+            return handed(text, DurationFormat.WriteRefusal.throwing().bound(text, format, constraint, bound));
         }
 
         @Override
@@ -218,15 +227,15 @@ final class HandedWrites {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, PeriodFormat format,
-                PeriodConstraintException.Constraint constraint, long count, long bound) {
-            return handed(text, PeriodFormat.WriteRefusal.throwing().length(text, format, constraint, count, bound));
+        public RuntimeException length(PeriodFormat format, PeriodConstraintException.Constraint constraint,
+                long count, long bound) {
+            return handed(NO_TEXT, PeriodFormat.WriteRefusal.throwing().length(format, constraint, count, bound));
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, PeriodFormat format,
+        public RuntimeException bound(CharSequence text, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, Period bound) {
-            return handed(text, PeriodFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
+            return handed(text, PeriodFormat.WriteRefusal.throwing().bound(text, format, constraint, bound));
         }
 
         @Override
@@ -255,16 +264,15 @@ final class HandedWrites {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, EpochSecondsFormat format,
+        public RuntimeException length(EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
-            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().length(text, format, constraint, count,
-                    bound));
+            return handed(NO_TEXT, EpochSecondsFormat.WriteRefusal.throwing().length(format, constraint, count, bound));
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, EpochSecondsFormat format,
+        public RuntimeException bound(CharSequence text, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().constraint(text, format, constraint, bound));
+            return handed(text, EpochSecondsFormat.WriteRefusal.throwing().bound(text, format, constraint, bound));
         }
 
         @Override

@@ -37,7 +37,7 @@ class DateTimeParseAllocationTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DateFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DateFormat format,
                 DateConstraintException.Constraint constraint, LocalDate bound) {
             return MADE;
         }
@@ -51,7 +51,7 @@ class DateTimeParseAllocationTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, TimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, TimeFormat format,
                 TimeConstraintException.Constraint constraint, OffsetTime bound) {
             return MADE;
         }
@@ -77,7 +77,7 @@ class DateTimeParseAllocationTest {
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, DateTimeFormat format,
+        public RuntimeException bound(CharSequence text, int from, int to, DateTimeFormat format,
                 DateTimeConstraintException.Constraint constraint, OffsetDateTime bound) {
             return MADE;
         }
