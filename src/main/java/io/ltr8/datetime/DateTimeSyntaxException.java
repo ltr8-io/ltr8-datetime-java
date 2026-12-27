@@ -1,9 +1,9 @@
 package io.ltr8.datetime;
 
 /**
- * Thrown when text is not a date, a time or a date-time of the form {@link Dates}, {@link Times} or
- * {@link DateTimes} reads, or names one no {@code java.time} value holds, or is not a count of seconds of the form
- * {@link EpochSeconds} reads. {@link #reason()} and {@link #index()} say
+ * Thrown when text is not a date, a time or a date-time of the form {@link DateFormat}, {@link TimeFormat} or
+ * {@link DateTimeFormat} reads, or names one no {@code java.time} value holds, or is not a count of seconds of the
+ * form {@link EpochSecondsFormat} reads. {@link #reason()} and {@link #index()} say
  * what was wrong and where, and are the same in every port of this library; {@link #detail()} and the message are
  * for reading, and may change.
  * The message is {@link #detail()}, which holds nothing of the text: neither a character of it nor a field it
@@ -14,7 +14,7 @@ package io.ltr8.datetime;
  * continuing after the form is complete, whatever its fields hold; then the length of the fraction, a limit
  * ({@link DateTimeLimitException}); then each field's range from the left, in the order the reasons are declared. A
  * count of seconds is refused for {@link Reason#DIGIT} alone, after its length and before its bounds
- * ({@link EpochSecondsParser}).
+ * ({@link EpochSecondsFormat}).
  *
  * <p>An index counts from the start of the sequence given, so where a range of it was read the index is into the
  * caller's own buffer. Every character of the text before it is ASCII, so its offset into the text is the same

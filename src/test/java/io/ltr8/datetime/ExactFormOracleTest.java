@@ -34,11 +34,16 @@ class ExactFormOracleTest {
     private static final String PAST_ASCII = "has a character past ASCII at";
 
     private enum Form {
-        DATE(DateTimeGrammar::date, DateTimeGrammar::scanDate, Dates::parse, Dates::parse),
-        TIME(DateTimeGrammar::time, DateTimeGrammar::scanTime, Times::parse, Times::parse),
-        DATE_TIME(DateTimeGrammar::dateTime, DateTimeGrammar::scanDateTime, DateTimes::parse, DateTimes::parse),
-        DURATION(SpanGrammar::duration, SpanGrammar::duration, Durations::parse, Durations::parse),
-        PERIOD(SpanGrammar::period, SpanGrammar::period, Periods::parse, Periods::parse);
+        DATE(DateTimeGrammar::date, DateTimeGrammar::scanDate, DateFormat.STANDARD::readLocalDate,
+                DateFormat.STANDARD::readLocalDate),
+        TIME(DateTimeGrammar::time, DateTimeGrammar::scanTime, TimeFormat.STANDARD::readOffsetTime,
+        TimeFormat.STANDARD::readOffsetTime),
+        DATE_TIME(DateTimeGrammar::dateTime, DateTimeGrammar::scanDateTime,
+        DateTimeFormat.STANDARD::readOffsetDateTime, DateTimeFormat.STANDARD::readOffsetDateTime),
+        DURATION(SpanGrammar::duration, SpanGrammar::duration, DurationFormat.STANDARD::readDuration,
+        DurationFormat.STANDARD::readDuration),
+        PERIOD(SpanGrammar::period, SpanGrammar::period, PeriodFormat.STANDARD::readPeriod,
+        PeriodFormat.STANDARD::readPeriod);
 
         final DateTimeGrammar.Scan fast;
         final DateTimeGrammar.Scan scan;

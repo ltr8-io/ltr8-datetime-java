@@ -1,22 +1,23 @@
 package io.ltr8.datetime;
 
 /**
- * Makes the value of a period a parse admits, from its number of months: given to a parser's builder in place of
- * {@link Periods#of}, the function a parser has unless it is built with another, so that the caller decides what is
- * built.
+ * Makes the value of a period a read admits, from its number of months: given to a format's {@code readValue}, read by
+ * read, so that the caller decides what is built. {@link Periods#of} is the one {@link PeriodFormat#readPeriod} makes
+ * its value with.
  *
- * <p>A parse calls it once for a text it admits, after the text is read and the parser's options are judged, and
- * never for a text it refuses. A function that captures nothing and builds nothing makes a parse that allocates
- * nothing.
+ * <p>A read calls it once for a text it admits, after the text is read and the format's options are judged, and never
+ * for a text it refuses, nor from {@code isValid}. A function that captures nothing and builds nothing makes a read
+ * that allocates nothing. {@link PeriodFormat}'s write of the parts it receives appends a text that a read hands back
+ * to it.
  *
- * @param <T> the value the parse returns
+ * @param <T> the value the read returns
  */
 @FunctionalInterface
 public interface PeriodValue<T> {
 
     /**
      * The value of the period of {@code months}, signed, a year being twelve. What it returns, null included, is the
-     * parse's result, and {@code tryParse} answers a null empty.
+     * read's result, and a {@code tryReadValue} answers a null empty.
      */
     T of(int months);
 }

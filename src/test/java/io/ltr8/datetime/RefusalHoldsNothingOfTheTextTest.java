@@ -12,6 +12,7 @@ import java.lang.reflect.Modifier;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -22,6 +23,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -76,7 +78,7 @@ class RefusalHoldsNothingOfTheTextTest {
         every.addAll(EnumSet.allOf(SpanSyntaxException.Reason.class));
         every.addAll(EnumSet.allOf(SpanLimitException.Limit.class));
         assertEquals(every, reasons);
-        assertEquals(888, refusals);
+        assertEquals(1110, refusals);
     }
 
     @Test
@@ -84,26 +86,26 @@ class RefusalHoldsNothingOfTheTextTest {
         String longest = "PT" + "13579".repeat(20) + "S";
         String period = "P" + "24680".repeat(20) + "M";
         List<Object[]> refused = List.of(
-                new Object[] {durations(Durations.parser(), true), longest},
-                new Object[] {durations(Durations.parser().minLength(20), false), "PT13H47M"},
-                new Object[] {periods(Periods.parser(), true), period},
-                new Object[] {periods(Periods.parser().minLength(20), false), "P13Y6M"});
-        assertEquals(84, refusedByConstraint(refused));
+                new Object[] {durations(DurationFormat.builder(), true), longest},
+                new Object[] {durations(DurationFormat.builder().minLength(20), false), "PT13H47M"},
+                new Object[] {periods(PeriodFormat.builder(), true), period},
+                new Object[] {periods(PeriodFormat.builder().minLength(20), false), "P13Y6M"});
+        assertEquals(108, refusedByConstraint(refused));
     }
 
     @Test
     void noConstraintRefusalHoldsTheValue() {
         List<Object[]> refused = List.of(
-                new Object[] {dates(Dates.parser().min(LocalDate.of(2000, 1, 1)), false), "1987-06-15"},
-                new Object[] {times(Times.parser().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)), false),
+                new Object[] {dates(DateFormat.builder().min(LocalDate.of(2000, 1, 1)), false), "1987-06-15"},
+                new Object[] {times(TimeFormat.builder().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)), false),
                     "13:47:58Z"},
-                new Object[] {times(Times.parser().fractionDigits(2), false), "13:47:58.135Z"},
-                new Object[] {dateTimes(DateTimes.parser().min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
+                new Object[] {times(TimeFormat.builder().fractionDigits(2), false), "13:47:58.135Z"},
+                new Object[] {dateTimes(DateTimeFormat.builder().min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
                         ZoneOffset.UTC)), false), "1987-06-15T13:47:58Z"},
-                new Object[] {durations(Durations.parser().multipleOf(Duration.ofMinutes(15)), false),
+                new Object[] {durations(DurationFormat.builder().multipleOf(Duration.ofMinutes(15)), false),
                     "PT47M"},
-                new Object[] {periods(Periods.parser().min(Period.ofYears(20)), false), "P13Y6M"});
-        assertEquals(108, refusedByConstraint(refused));
+                new Object[] {periods(PeriodFormat.builder().min(Period.ofYears(20)), false), "P13Y6M"});
+        assertEquals(144, refusedByConstraint(refused));
     }
 
     /** Each text of {@code refused} by each of its paths; every refusal is a constraint exception. */
@@ -125,38 +127,126 @@ class RefusalHoldsNothingOfTheTextTest {
     @Test
     void noWriterRefusalHoldsTheValue() {
         for (Object[] each : List.<Object[]>of(
-                new Object[] {(Executable) () -> Dates.text(LocalDate.of(12_345, 6, 15)), "+12345-06-15"},
-                new Object[] {(Executable) () -> Times.text(OffsetTime.of(13, 47, 58, 0,
+                new Object[] {(Executable) () -> Written.date(LocalDate.of(12_345, 6, 15)), "+12345-06-15"},
+                new Object[] {(Executable) () -> Written.time(OffsetTime.of(13, 47, 58, 0,
                         ZoneOffset.ofHoursMinutesSeconds(5, 0, 37)), ZeroOffset.KNOWN), "13:47:58+05:00:37"},
-                new Object[] {(Executable) () -> DateTimes.text(OffsetDateTime.of(12_345, 6, 15, 13, 47, 58, 0,
+                new Object[] {(Executable) () -> Written.dateTime(OffsetDateTime.of(12_345, 6, 15, 13, 47, 58, 0,
                         ZoneOffset.UTC), ZeroOffset.UNKNOWN), "+12345-06-15T13:47:58Z"},
-                new Object[] {(Executable) () -> Durations.text(Durations.LONGEST.plusNanos(1)),
+                new Object[] {(Executable) () -> Written.duration(SpanText.LONGEST.plusNanos(1)),
                     "PT2562047H47M16.854775808S"},
-                new Object[] {(Executable) () -> Periods.text(Period.of(13, 6, 15)), "P13Y6M15D"},
-                new Object[] {(Executable) () -> Periods.text(Period.ofYears(178_956_971)), "P178956971Y"})) {
+                new Object[] {(Executable) () -> Written.period(Period.of(13, 6, 15)), "P13Y6M15D"},
+                new Object[] {(Executable) () -> Written.period(Period.ofYears(178_956_971)), "P178956971Y"},
+                new Object[] {(Executable) () -> DateFormat.STANDARD.write(
+                new StringBuilder(), LocalDate.of(12_345, 6, 15)),
+                    "+12345-06-15"},
+                new Object[] {(Executable) () -> TimeFormat.STANDARD.write(
+                new StringBuilder(), OffsetTime.of(13, 47, 58, 0,
+                        ZoneOffset.ofHoursMinutesSeconds(5, 0, 37)), ZeroOffset.KNOWN), "13:47:58+05:00:37"},
+                new Object[] {(Executable) () -> DateTimeFormat.STANDARD.write(
+                new StringBuilder(), OffsetDateTime.of(12_345,
+                        6, 15, 13, 47, 58, 0, ZoneOffset.UTC), ZeroOffset.UNKNOWN), "+12345-06-15T13:47:58Z"},
+                new Object[] {(Executable) () -> DurationFormat.STANDARD.write(new StringBuilder(),
+                        SpanText.LONGEST.plusNanos(1)), "PT2562047H47M16.854775808S"},
+                new Object[] {(Executable) () -> PeriodFormat.STANDARD.write(new StringBuilder(), Period.of(13, 6, 15)),
+                    "P13Y6M15D"},
+                new Object[] {(Executable) () -> DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build().write(
+                        new StringBuilder(), LocalDate.of(1987, 6, 15)), "1987-06-15"},
+                new Object[] {(Executable) () -> EpochSecondsFormat.STANDARD.write(
+                new StringBuilder(), 864_208_642_086L),
+                    "864208642086"})) {
             assertHoldsNothingOf((String) each[1], assertThrows(IllegalArgumentException.class, (Executable) each[0]));
         }
     }
 
+    /**
+     * A write refusal is handed what the write was asked to write, a value, its parts, octets' parts or a text, and
+     * the library's refusal holds none of it: by each method of each format's {@code WriteRefusal}, a constraint, a
+     * part the form cannot spell and a count past {@code maxDigits}, every exception is as safe to log as a read's.
+     */
+    @Test
+    void noWriteRefusalHoldsWhatItIsHanded() {
+        DateFormat date = DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build();
+        TimeFormat time = TimeFormat.builder().max(OffsetTime.of(9, 0, 0, 0, ZoneOffset.UTC)).build();
+        OffsetTime afternoon = OffsetTime.of(13, 47, 58, 0, ZoneOffset.UTC);
+        DateTimeFormat dateTime = DateTimeFormat.builder().min(OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0,
+                ZoneOffset.UTC)).build();
+        OffsetDateTime then = OffsetDateTime.of(1987, 6, 15, 13, 47, 58, 0, ZoneOffset.UTC);
+        DurationFormat duration = DurationFormat.builder().multipleOf(Duration.ofMinutes(15)).build();
+        PeriodFormat period = PeriodFormat.builder().min(Period.ofYears(20)).build();
+        EpochSecondsFormat count = EpochSecondsFormat.builder().maxDigits(5).max(864).build();
+        List<Object[]> writes = List.<Object[]>of(
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), LocalDate.of(1987, 6, 15)),
+                    "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), 1987, 6, 15), "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new byte[10], 0, 1987, 6, 15), "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), "1987-06-15"), "1987-06-15"},
+                new Object[] {(Executable) () -> date.write(new StringBuilder(), 12_345, 6, 15), "12345-06-15"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), afternoon), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), 13, 47, 58, 0, 0, false), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new byte[20], 0, 13, 47, 58, 0, 0, false), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), "13:47:58Z"), "13:47:58"},
+                new Object[] {(Executable) () -> time.write(new StringBuilder(), 13, 47, 58, 0, 3_637, false),
+                    "13:47:58 3637"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), then), "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), 1987, 6, 15, 13, 47, 58, 0, 0,
+                        false), "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new byte[30], 0, 1987, 6, 15, 13, 47, 58, 0, 0, false),
+                    "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), "1987-06-15T13:47:58Z"),
+                    "1987-06-15T13:47:58"},
+                new Object[] {(Executable) () -> dateTime.write(new StringBuilder(), 12_345, 6, 15, 13, 47, 58, 0, 0,
+                        false), "12345-06-15T13:47:58"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), Duration.ofMinutes(47)),
+                    "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), 2_820, 0), "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new byte[10], 0, 2_820, 0), "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), "PT47M"), "PT47M 2820"},
+                new Object[] {(Executable) () -> duration.write(new StringBuilder(), 13_579_135_791_357L, 0),
+                    "13579135791357"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), Period.of(13, 6, 0)), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), 162), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new byte[10], 0, 162), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), "P13Y6M"), "P13Y6M 162"},
+                new Object[] {(Executable) () -> period.write(new StringBuilder(), Period.of(13, 6, 15)), "P13Y6M15D"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), 135_791L), "135791"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), Instant.ofEpochSecond(135_791)),
+                    "135791 1970-01-02T13:43:11Z"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), 7_531L), "7531"},
+                new Object[] {(Executable) () -> count.write(new byte[10], 0, 7_531L), "7531"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), Instant.ofEpochSecond(7_531)),
+                    "7531 1970-01-01T02:05:31Z"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(), "7531"), "7531"},
+                new Object[] {(Executable) () -> count.write(new StringBuilder(),
+                        Instant.ofEpochSecond(753, 135_791_357)), "753.135791357"});
+        for (Object[] each : writes) {
+            assertHoldsNothingOf((String) each[1], assertThrows(IllegalArgumentException.class, (Executable) each[0],
+                    (String) each[1]));
+        }
+        assertEquals(32, writes.size());
+    }
+
     @Test
     void aMessageStatesTheReasonTheIndexAndTheBoundAlone() {
-        assertEquals("expected a digit at index 6", message(() -> Dates.parse("1987-0x-15")));
-        assertEquals("expected a digit at index 8", message(() -> Dates.parse("<<1987-0x-15>>", 2, 12)));
+        assertEquals("expected a digit at index 6", message(() -> DateFormat.STANDARD.readLocalDate("1987-0x-15")));
+        assertEquals("expected a digit at index 8", message(
+                () -> DateFormat.STANDARD.readLocalDate("<<1987-0x-15>>", 2, 12)));
         byte[] octets = "<<1987-0x-15>>".getBytes(StandardCharsets.US_ASCII);
-        assertEquals("expected a digit at index 8", message(() -> Dates.parse(octets, 2, 12)));
-        assertEquals("the day at index 8 is outside its month", message(() -> Dates.parse("1987-02-30")));
+        assertEquals("expected a digit at index 8", message(() -> DateFormat.STANDARD.readLocalDate(octets, 2, 12)));
+        assertEquals("the day at index 8 is outside its month", message(
+                () -> DateFormat.STANDARD.readLocalDate("1987-02-30")));
         assertEquals("the text is longer than maxLength, 64 code points",
-                message(() -> Durations.parse("PT" + "13579".repeat(20) + "S")));
+                message(() -> DurationFormat.STANDARD.readDuration("PT" + "13579".repeat(20) + "S")));
         assertEquals("the fraction has more than 9 digits, the next at index 18, finer than a nanosecond, the finest "
-                + "resolution java.time holds", message(() -> Times.parse("13:47:58.1357924680Z")));
+                + "resolution java.time holds", message(
+                () -> TimeFormat.STANDARD.readOffsetTime("13:47:58.1357924680Z")));
         assertEquals("the component at index 1 takes the magnitude past 9223372036854775807 nanoseconds, 2^63 - 1",
-                message(() -> Durations.parse("P106752D")));
+                message(() -> DurationFormat.STANDARD.readDuration("P106752D")));
         assertEquals("the component at index 1 takes the number of months past 2147483647, the end of a signed 32-bit "
-                + "count", message(() -> Periods.parse("P178956971Y")));
+                + "count", message(() -> PeriodFormat.STANDARD.readPeriod("P178956971Y")));
         assertEquals("the date is before min 2000-01-01",
-                message(() -> Dates.parser().min(LocalDate.of(2000, 1, 1)).build().parse("1987-06-15")));
+                message(() -> DateFormat.builder().min(LocalDate.of(2000, 1, 1)).build().readLocalDate("1987-06-15")));
         assertEquals("the value has no RFC 3339 text: its year is outside 0000 to 9999",
-                message(() -> Dates.text(LocalDate.of(12_345, 6, 15))));
+                message(() -> Written.date(LocalDate.of(12_345, 6, 15))));
     }
 
     private static String message(Executable parse) {
@@ -222,105 +312,123 @@ class RefusalHoldsNothingOfTheTextTest {
 
     private static List<Parse> paths(List<String> texts) {
         if (texts == DATES) {
-            return dates(Dates.parser(), true);
+            return dates(DateFormat.builder(), true);
         }
         if (texts == TIMES) {
-            return times(Times.parser(), true);
+            return times(TimeFormat.builder(), true);
         }
         if (texts == DATE_TIMES) {
-            return dateTimes(DateTimes.parser(), true);
+            return dateTimes(DateTimeFormat.builder(), true);
         }
-        return texts == DURATIONS ? durations(Durations.parser(), true) : periods(Periods.parser(), true);
+        return texts == DURATIONS ? durations(DurationFormat.builder(), true) : periods(PeriodFormat.builder(), true);
     }
 
     /**
-     * Each way a text reaches a parser of {@code options}: as built, reading another value with {@code throwing()},
-     * and reading the default value with a refusal of lambdas that throw as {@code throwing()} does; and with
-     * {@code facade} the static entries.
+     * Each way a text reaches a format of {@code options}: its read of the host's value, its {@code readValue} of
+     * another value, its {@code readString}, and its write of the text as a {@code String}, which refuses what the
+     * read refuses; and with {@code standard} the same of the format's {@code STANDARD}.
      */
-    private static List<Parse> dates(DateParser.Builder<LocalDate> options, boolean facade) {
+    private static List<Parse> dates(DateFormat.Builder options, boolean standard) {
+        DateFormat format = options.build();
+        DateValue<String> value = (year, month, day) -> "";
         List<Parse> paths = new ArrayList<>();
-        for (DateParser<?> parser : List.of(options.build(),
-                options.reading((year, month, day) -> "", DateRefusal.throwing()).build(),
-                options.reading(LocalDate::of, DateRefusal.of(DateRefusal.<LocalDate>throwing()::syntax,
-                        DateRefusal.<LocalDate>throwing()::constraint)).build())) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                    : parser.parse((CharSequence) text, from, to));
-        }
-        if (facade) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? Dates.parse(octets, from, to)
-                    : Dates.parse((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readLocalDate(octets, from, to)
+                : format.readLocalDate((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readValue(octets, from, to, value)
+                : format.readValue((CharSequence) text, from, to, value));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readString(octets, from, to)
+                : format.readString((CharSequence) text, from, to));
+        paths.add((text, from, to) -> written(format::write, text, from, to));
+        if (standard) {
+            paths.add((text, from, to) -> text instanceof byte[] octets
+                    ? DateFormat.STANDARD.readLocalDate(octets, from, to)
+                    : DateFormat.STANDARD.readLocalDate((CharSequence) text, from, to));
         }
         return paths;
     }
 
-    private static List<Parse> times(TimeParser.Builder<OffsetTime> options, boolean facade) {
+    private static List<Parse> times(TimeFormat.Builder options, boolean standard) {
+        TimeFormat format = options.build();
+        TimeValue<String> value = (hour, minute, second, nano, offset, unknown) -> "";
         List<Parse> paths = new ArrayList<>();
-        for (TimeParser<?> parser : List.of(options.build(),
-                options.reading((hour, minute, second, nano, offset, unknown) -> "", TimeRefusal.throwing()).build(),
-                options.reading(Times::of, TimeRefusal.of(TimeRefusal.<OffsetTime>throwing()::syntax,
-                        TimeRefusal.<OffsetTime>throwing()::constraint, TimeRefusal.<OffsetTime>throwing()::limit))
-                        .build())) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                    : parser.parse((CharSequence) text, from, to));
-        }
-        if (facade) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? Times.parse(octets, from, to)
-                    : Times.parse((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readOffsetTime(octets, from, to)
+                : format.readOffsetTime((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readValue(octets, from, to, value)
+                : format.readValue((CharSequence) text, from, to, value));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readString(octets, from, to)
+                : format.readString((CharSequence) text, from, to));
+        paths.add((text, from, to) -> written(format::write, text, from, to));
+        if (standard) {
+            paths.add((text, from, to) -> text instanceof byte[] octets
+                    ? TimeFormat.STANDARD.readOffsetTime(octets, from, to)
+                    : TimeFormat.STANDARD.readOffsetTime((CharSequence) text, from, to));
         }
         return paths;
     }
 
-    private static List<Parse> dateTimes(DateTimeParser.Builder<OffsetDateTime> options, boolean facade) {
+    private static List<Parse> dateTimes(DateTimeFormat.Builder options, boolean standard) {
+        DateTimeFormat format = options.build();
+        DateTimeValue<String> value = (year, month, day, hour, minute, second, nano, offset, unknown) -> "";
         List<Parse> paths = new ArrayList<>();
-        for (DateTimeParser<?> parser : List.of(options.build(),
-                options.reading((year, month, day, hour, minute, second, nano, offset, unknown) -> "",
-                        DateTimeRefusal.throwing()).build(),
-                options.reading(DateTimes::of, DateTimeRefusal.of(DateTimeRefusal.<OffsetDateTime>throwing()::syntax,
-                        DateTimeRefusal.<OffsetDateTime>throwing()::constraint,
-                        DateTimeRefusal.<OffsetDateTime>throwing()::limit)).build())) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                    : parser.parse((CharSequence) text, from, to));
-        }
-        if (facade) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? DateTimes.parse(octets, from, to)
-                    : DateTimes.parse((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readOffsetDateTime(octets, from, to)
+                : format.readOffsetDateTime((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readValue(octets, from, to, value)
+                : format.readValue((CharSequence) text, from, to, value));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readString(octets, from, to)
+                : format.readString((CharSequence) text, from, to));
+        paths.add((text, from, to) -> written(format::write, text, from, to));
+        if (standard) {
+            paths.add((text, from, to) -> text instanceof byte[] octets
+                    ? DateTimeFormat.STANDARD.readOffsetDateTime(octets, from, to)
+                    : DateTimeFormat.STANDARD.readOffsetDateTime((CharSequence) text, from, to));
         }
         return paths;
     }
 
-    private static List<Parse> durations(DurationParser.Builder<Duration> options, boolean facade) {
+    private static List<Parse> durations(DurationFormat.Builder options, boolean standard) {
+        DurationFormat format = options.build();
+        DurationValue<String> value = (seconds, nano) -> "";
         List<Parse> paths = new ArrayList<>();
-        for (DurationParser<?> parser : List.of(options.build(),
-                options.reading((seconds, nano) -> "", DurationRefusal.throwing()).build(),
-                options.reading(Duration::ofSeconds, DurationRefusal.of(DurationRefusal.<Duration>throwing()::syntax,
-                        DurationRefusal.<Duration>throwing()::length,
-                        DurationRefusal.<Duration>throwing()::constraint, DurationRefusal.<Duration>throwing()::limit))
-                        .build())) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                    : parser.parse((CharSequence) text, from, to));
-        }
-        if (facade) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? Durations.parse(octets, from, to)
-                    : Durations.parse((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readDuration(octets, from, to)
+                : format.readDuration((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readValue(octets, from, to, value)
+                : format.readValue((CharSequence) text, from, to, value));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readString(octets, from, to)
+                : format.readString((CharSequence) text, from, to));
+        paths.add((text, from, to) -> written(format::write, text, from, to));
+        if (standard) {
+            paths.add((text, from, to) -> text instanceof byte[] octets
+                    ? DurationFormat.STANDARD.readDuration(octets, from, to)
+                    : DurationFormat.STANDARD.readDuration((CharSequence) text, from, to));
         }
         return paths;
     }
 
-    private static List<Parse> periods(PeriodParser.Builder<Period> options, boolean facade) {
+    private static List<Parse> periods(PeriodFormat.Builder options, boolean standard) {
+        PeriodFormat format = options.build();
+        PeriodValue<String> value = months -> "";
         List<Parse> paths = new ArrayList<>();
-        for (PeriodParser<?> parser : List.of(options.build(),
-                options.reading(months -> "", PeriodRefusal.throwing()).build(),
-                options.reading(Periods::of, PeriodRefusal.of(PeriodRefusal.<Period>throwing()::syntax,
-                        PeriodRefusal.<Period>throwing()::length, PeriodRefusal.<Period>throwing()::constraint,
-                        PeriodRefusal.<Period>throwing()::limit)).build())) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? parser.parse(octets, from, to)
-                    : parser.parse((CharSequence) text, from, to));
-        }
-        if (facade) {
-            paths.add((text, from, to) -> text instanceof byte[] octets ? Periods.parse(octets, from, to)
-                    : Periods.parse((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readPeriod(octets, from, to)
+                : format.readPeriod((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readValue(octets, from, to, value)
+                : format.readValue((CharSequence) text, from, to, value));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readString(octets, from, to)
+                : format.readString((CharSequence) text, from, to));
+        paths.add((text, from, to) -> written(format::write, text, from, to));
+        if (standard) {
+            paths.add((text, from, to) -> text instanceof byte[] octets
+                    ? PeriodFormat.STANDARD.readPeriod(octets, from, to)
+                    : PeriodFormat.STANDARD.readPeriod((CharSequence) text, from, to));
         }
         return paths;
+    }
+
+    /** A format's write of the text over {@code [from, to)} as a {@code String}, read from octets as UTF-8. */
+    private static Object written(BiConsumer<StringBuilder, String> write, Object text, int from, int to) {
+        String given = text instanceof byte[] octets ? new String(octets, from, to - from, StandardCharsets.UTF_8)
+                : ((CharSequence) text).subSequence(from, to).toString();
+        StringBuilder sink = new StringBuilder();
+        write.accept(sink, given);
+        return sink.toString();
     }
 }

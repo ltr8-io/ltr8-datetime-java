@@ -51,8 +51,8 @@ class SpanEquivalenceTest {
         "P0000000000000000000012M", " P1D", "P1D ", "P1D\u0000", "P１D", "P١D", "PT1H−", "P1D-", "PP1D",
         "PTT1H", "P-1D", "-P-1D", "P1", "PT1", "P1Y1", "PT1H1", "PT1S5", "P1M1", "PT0.5SS"};
 
-    private static final DurationParser<Duration> LONG_DURATIONS = Durations.parser().maxLength(512).build();
-    private static final PeriodParser<Period> LONG_PERIODS = Periods.parser().maxLength(512).build();
+    private static final DurationFormat LONG_DURATIONS = DurationFormat.builder().maxLength(512).build();
+    private static final PeriodFormat LONG_PERIODS = PeriodFormat.builder().maxLength(512).build();
 
     @Test
     void theHandTable() {
@@ -155,14 +155,17 @@ class SpanEquivalenceTest {
     static int agree(String text) {
         // The oracle has no bound on a text's length, so a text past the default is read under the greatest.
         boolean wide = text.length() > 64;
-        DurationParser<Duration> durations = wide ? LONG_DURATIONS : Durations.parser().build();
-        PeriodParser<Period> periods = wide ? LONG_PERIODS : Periods.parser().build();
+        DurationFormat durations = wide ? LONG_DURATIONS : DurationFormat.STANDARD;
+        PeriodFormat periods = wide ? LONG_PERIODS : PeriodFormat.STANDARD;
         int accepted = (BARE_T.matcher(text).matches() ? bareT(text) : agree(text, RegexSpanReads::duration,
-                durations::parse, durations::tryParse, durations::isValid)) + agree(text, RegexSpanReads::period,
-                periods::parse, periods::tryParse, periods::isValid);
-        durations.tryParse(text).ifPresent(duration -> assertEquals(duration, Durations.parse(Durations.text(
-                duration)), text));
-        periods.tryParse(text).ifPresent(period -> assertEquals(period, Periods.parse(Periods.text(period)), text));
+                durations::readDuration, durations::tryReadDuration, durations::isValid)) + agree(text,
+                RegexSpanReads::period,
+                periods::readPeriod, periods::tryReadPeriod, periods::isValid);
+        durations.tryReadDuration(text).ifPresent(
+                duration -> assertEquals(
+                duration, DurationFormat.STANDARD.readDuration(Written.duration(duration)), text));
+        periods.tryReadPeriod(text).ifPresent(
+                period -> assertEquals(period, PeriodFormat.STANDARD.readPeriod(Written.period(period)), text));
         return accepted;
     }
 
@@ -171,11 +174,11 @@ class SpanEquivalenceTest {
      * Appendix A's {@code dur-time} refuses, so the library ends the form there, whatever the day's magnitude.
      */
     private static int bareT(String text) {
-        Refused thrown = refusal(text, Durations::parse);
+        Refused thrown = refusal(text, DurationFormat.STANDARD::readDuration);
         assertEquals(Reason.END, thrown.why(), thrown.message());
         assertEquals(text.length(), thrown.index(), thrown.message());
-        assertFalse(Durations.isValid(text), text);
-        assertTrue(Durations.tryParse(text).isEmpty(), text);
+        assertFalse(DurationFormat.STANDARD.isValid(text), text);
+        assertTrue(DurationFormat.STANDARD.tryReadDuration(text).isEmpty(), text);
         return 0;
     }
 

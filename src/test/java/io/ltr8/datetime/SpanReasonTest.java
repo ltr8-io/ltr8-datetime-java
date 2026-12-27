@@ -22,15 +22,18 @@ class SpanReasonTest {
         DURATION, PERIOD;
 
         Object parse(CharSequence text, int from, int to) {
-            return this == DURATION ? Durations.parse(text, from, to) : Periods.parse(text, from, to);
+            return this == DURATION ? DurationFormat.STANDARD.readDuration(text, from, to)
+                    : PeriodFormat.STANDARD.readPeriod(text, from, to);
         }
 
         boolean isValid(CharSequence text, int from, int to) {
-            return this == DURATION ? Durations.isValid(text, from, to) : Periods.isValid(text, from, to);
+            return this == DURATION ? DurationFormat.STANDARD.isValid(text, from, to) : PeriodFormat.STANDARD.isValid(
+                    text, from, to);
         }
 
         boolean tryParses(CharSequence text, int from, int to) {
-            return (this == DURATION ? Durations.tryParse(text, from, to) : Periods.tryParse(text, from, to))
+            return (this == DURATION ? DurationFormat.STANDARD.tryReadDuration(text, from, to)
+                    : PeriodFormat.STANDARD.tryReadPeriod(text, from, to))
                     .isPresent();
         }
     }
@@ -150,28 +153,32 @@ class SpanReasonTest {
     /** A day is 86400 seconds and a week seven days, so every spelling of one value reads to it. */
     @Test
     void theValuesAreTheTextsSums() {
-        assertEquals(Duration.ofMinutes(90), Durations.parse("PT90M"));
-        assertEquals(Duration.ofMinutes(90), Durations.parse("PT1H30M"));
-        assertEquals(Duration.ofMinutes(90), Durations.parse("P0DT5400S"));
-        assertEquals(Duration.ofDays(21), Durations.parse("P3W"));
-        assertEquals(Duration.ZERO, Durations.parse("-PT0S"));
-        assertEquals(Duration.ofMillis(-1500), Durations.parse("-PT1.5S"));
-        assertEquals(Duration.ofNanos(Long.MAX_VALUE), Durations.parse("PT9223372036.854775807S"));
-        assertEquals(Duration.ofNanos(-Long.MAX_VALUE), Durations.parse("-PT2562047H47M16.854775807S"));
-        assertEquals(Period.ofYears(1), Periods.parse("P12M"));
-        assertEquals(Period.of(1, 6, 0), Periods.parse("P18M"));
-        assertEquals(Period.of(-1, -6, 0), Periods.parse("-P1Y6M"));
-        assertEquals(Period.ZERO, Periods.parse("-P0M"));
-        assertEquals(Period.of(-178956970, -8, 0), Periods.parse("-P2147483648M"));
+        assertEquals(Duration.ofMinutes(90), DurationFormat.STANDARD.readDuration("PT90M"));
+        assertEquals(Duration.ofMinutes(90), DurationFormat.STANDARD.readDuration("PT1H30M"));
+        assertEquals(Duration.ofMinutes(90), DurationFormat.STANDARD.readDuration("P0DT5400S"));
+        assertEquals(Duration.ofDays(21), DurationFormat.STANDARD.readDuration("P3W"));
+        assertEquals(Duration.ZERO, DurationFormat.STANDARD.readDuration("-PT0S"));
+        assertEquals(Duration.ofMillis(-1500), DurationFormat.STANDARD.readDuration("-PT1.5S"));
+        assertEquals(Duration.ofNanos(Long.MAX_VALUE), DurationFormat.STANDARD.readDuration("PT9223372036.854775807S"));
+        assertEquals(Duration.ofNanos(-Long.MAX_VALUE), DurationFormat.STANDARD.readDuration(
+                "-PT2562047H47M16.854775807S"));
+        assertEquals(Period.ofYears(1), PeriodFormat.STANDARD.readPeriod("P12M"));
+        assertEquals(Period.of(1, 6, 0), PeriodFormat.STANDARD.readPeriod("P18M"));
+        assertEquals(Period.of(-1, -6, 0), PeriodFormat.STANDARD.readPeriod("-P1Y6M"));
+        assertEquals(Period.ZERO, PeriodFormat.STANDARD.readPeriod("-P0M"));
+        assertEquals(Period.of(-178956970, -8, 0), PeriodFormat.STANDARD.readPeriod("-P2147483648M"));
     }
 
     @Test
     void aRangeOutsideTheTextIsRefusedAtEntry() {
-        assertThrows(IndexOutOfBoundsException.class, () -> Durations.parse("PT1S", 3, 2));
-        assertThrows(IndexOutOfBoundsException.class, () -> Periods.isValid("P1Y", 0, 4));
-        assertThrows(IndexOutOfBoundsException.class, () -> Durations.tryParse("x", -1, 1));
-        assertEquals("text", assertThrows(NullPointerException.class, () -> Durations.parse(null)).getMessage());
-        assertEquals("text", assertThrows(NullPointerException.class, () -> Periods.tryParse(null)).getMessage());
-        assertEquals("text", assertThrows(NullPointerException.class, () -> Periods.isValid(null)).getMessage());
+        assertThrows(IndexOutOfBoundsException.class, () -> DurationFormat.STANDARD.readDuration("PT1S", 3, 2));
+        assertThrows(IndexOutOfBoundsException.class, () -> PeriodFormat.STANDARD.isValid("P1Y", 0, 4));
+        assertThrows(IndexOutOfBoundsException.class, () -> DurationFormat.STANDARD.tryReadDuration("x", -1, 1));
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> DurationFormat.STANDARD.readDuration(null)).getMessage());
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> PeriodFormat.STANDARD.tryReadPeriod(null)).getMessage());
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> PeriodFormat.STANDARD.isValid(null)).getMessage());
     }
 }

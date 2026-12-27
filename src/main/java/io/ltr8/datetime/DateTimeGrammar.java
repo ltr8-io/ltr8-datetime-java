@@ -4,12 +4,12 @@ import io.ltr8.datetime.DateTimeLimitException.Limit;
 import io.ltr8.datetime.DateTimeSyntaxException.Reason;
 
 /**
- * The one scanner behind every form of {@link Dates}, {@link Times} and {@link DateTimes}, over a {@link CharSequence} or
- * octets ({@link Input}). A scan answers a {@code long}: not negative where the text is of the form and every field in
- * range, and otherwise a refusal packed by {@link #refusal}, of a reason or a limit, so that it builds nothing and a
- * caller's function decides what a refusal is. The form is walked first and the fields judged after it, in the order
- * {@link DateTimeSyntaxException} states. The fields are read from the text once it is admitted, at the places the form puts
- * them.
+ * The one scanner behind every read of {@link DateFormat}, {@link TimeFormat} and {@link DateTimeFormat}, over a
+ * {@link CharSequence} or octets ({@link Input}). A scan answers a {@code long}: not negative where the text is of the
+ * form and every field in range, and otherwise a refusal packed by {@link #refusal}, of a reason or a limit, so that it
+ * builds nothing and a caller's function decides what a refusal is. The form is walked first and the fields judged
+ * after it, in the order {@link DateTimeSyntaxException} states. The fields are read from the text once it is admitted,
+ * at the places the form puts them.
  */
 final class DateTimeGrammar {
 

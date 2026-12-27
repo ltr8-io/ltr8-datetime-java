@@ -153,25 +153,33 @@ class EquivalenceTest {
     /** How many of the texts were accepted with an offset beyond 18:00. */
     static int agreeEverywhere(String text) {
         writtenBack(text);
-        return agree(text, RegexDateTimeReads::date, (date, seconds) -> date, Dates::parse, Dates::tryParse,
-                Dates::isValid)
-                + agree(text, RegexDateTimeReads::time, OffsetTime::minusSeconds, Times::parse, Times::tryParse,
-                        Times::isValid)
-                + agree(text, RegexDateTimeReads::dateTime, OffsetDateTime::minusSeconds, DateTimes::parse,
-                        DateTimes::tryParse, DateTimes::isValid);
+        return agree(text, RegexDateTimeReads::date, (date, seconds) -> date, DateFormat.STANDARD::readLocalDate,
+                DateFormat.STANDARD::tryReadLocalDate,
+                DateFormat.STANDARD::isValid)
+                + agree(text, RegexDateTimeReads::time, OffsetTime::minusSeconds, TimeFormat.STANDARD::readOffsetTime,
+                TimeFormat.STANDARD::tryReadOffsetTime,
+                        TimeFormat.STANDARD::isValid)
+                + agree(text, RegexDateTimeReads::dateTime, OffsetDateTime::minusSeconds,
+                DateTimeFormat.STANDARD::readOffsetDateTime,
+                        DateTimeFormat.STANDARD::tryReadOffsetDateTime, DateTimeFormat.STANDARD::isValid);
     }
 
     /** What is accepted is written as text read back to it, unless its UTC year has left 0000 to 9999. */
     private static void writtenBack(String text) {
-        Dates.tryParse(text).ifPresent(date -> assertEquals(date, Dates.parse(Dates.text(date)), text));
-        Times.tryParse(text).ifPresent(time -> assertEquals(time, Times.parse(Times.text(time, ZeroOffset.KNOWN)), text));
-        DateTimes.tryParse(text).ifPresent(dateTime -> {
+        DateFormat.STANDARD.tryReadLocalDate(text).ifPresent(date -> assertEquals(date,
+                DateFormat.STANDARD.readLocalDate(Written.date(date)), text));
+        TimeFormat.STANDARD.tryReadOffsetTime(text).ifPresent(
+                time -> assertEquals(time, TimeFormat.STANDARD.readOffsetTime(Written.time(time, ZeroOffset.KNOWN)),
+                text));
+        DateTimeFormat.STANDARD.tryReadOffsetDateTime(text).ifPresent(dateTime -> {
             if (dateTime.getYear() < 0 || dateTime.getYear() > 9999) {
                 assertEquals(DateTimeTextException.Reason.YEAR,
-                        assertThrows(DateTimeTextException.class, () -> DateTimes.text(dateTime, ZeroOffset.KNOWN)).reason(),
+                        assertThrows(DateTimeTextException.class, () -> Written.dateTime(dateTime, ZeroOffset.KNOWN))
+                        .reason(),
                         text);
             } else {
-                assertEquals(dateTime, DateTimes.parse(DateTimes.text(dateTime, ZeroOffset.KNOWN)), text);
+                assertEquals(dateTime, DateTimeFormat.STANDARD.readOffsetDateTime(
+                        Written.dateTime(dateTime, ZeroOffset.KNOWN)), text);
             }
         });
     }
@@ -191,7 +199,8 @@ class EquivalenceTest {
         int beyond = beyondEighteenHours(offset);
         T expected;
         try {
-            expected = beyond == 0 ? oracle.apply(text) : atUtc.apply(oracle.apply(offset.group(1) + "Z"), (long) beyond);
+            expected = beyond == 0 ? oracle.apply(text) : atUtc.apply(
+                    oracle.apply(offset.group(1) + "Z"), (long) beyond);
         } catch (RegexDateTimeReads.Refused refused) {
             Refused thrown = refusal(text, parse);
             Set<? extends Enum<?>> kind = refused.refusal == Refusal.SHAPE ? FORM : refused.refusal == Refusal.PRECISION

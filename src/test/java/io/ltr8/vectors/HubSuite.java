@@ -61,7 +61,7 @@ public final class HubSuite {
     /**
      * What a hub's README lists for a format, which a case naming anything else breaches: each reason, read or
      * written, with whether it names an index where a text is read; the constraints, those that are no option being
-     * rules of the format's parser; and, of the options, the limits on a length that have a default. A case may refuse a
+     * rules of the format's reads; and, of the options, the limits on a length that have a default. A case may refuse a
      * text for such a limit without setting it. {@code writes} is whether the format writes: where it does, every text
      * accepted has its {@code written}, and where it does not, none has.
      */
@@ -613,7 +613,7 @@ public final class HubSuite {
             return new Refusal(reason, index == null ? null : ((BigInteger) index).intValueExact(), null, false);
         }
         if (object.get("constraint") instanceof String constraint && object.size() == 1) {
-            // A constraint that is no option of the format is a rule its parser holds every value to, and an option the
+            // A constraint that is no option of the format is a rule its reads hold every value to, and an option the
             // case does not set is broken only where it has a default.
             boolean option = format.options().contains(constraint);
             boolean set = options != null && options.containsKey(constraint);

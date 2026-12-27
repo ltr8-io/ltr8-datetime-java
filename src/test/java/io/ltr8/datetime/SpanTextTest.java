@@ -56,16 +56,16 @@ class SpanTextTest {
     @ParameterizedTest
     @MethodSource("durations")
     void aDurationIsWrittenAsTextReadBackToIt(Duration duration, String text) {
-        assertEquals(text, Durations.text(duration));
-        assertEquals(duration, Durations.parse(Durations.text(duration)));
+        assertEquals(text, Written.duration(duration));
+        assertEquals(duration, DurationFormat.STANDARD.readDuration(Written.duration(duration)));
     }
 
     /** What is read back is the period's months, as {@link Period#normalized()} states them. */
     @ParameterizedTest
     @MethodSource("periods")
     void aPeriodIsWrittenByItsMonthsAndReadBackToThem(Period period, String text) {
-        assertEquals(text, Periods.text(period));
-        assertEquals(period.normalized(), Periods.parse(Periods.text(period)));
+        assertEquals(text, Written.period(period));
+        assertEquals(period.normalized(), PeriodFormat.STANDARD.readPeriod(Written.period(period)));
     }
 
     static Stream<Arguments> unwritable() {
@@ -89,9 +89,9 @@ class SpanTextTest {
     void aValueTheFormCannotSpellIsRefusedForItsReason(TemporalAmount value, Reason reason) {
         SpanTextException thrown = assertThrows(SpanTextException.class, () -> {
             if (value instanceof Duration duration) {
-                Durations.text(duration);
+                Written.duration(duration);
             } else {
-                Periods.text((Period) value);
+                Written.period((Period) value);
             }
         });
         assertEquals(reason, thrown.reason());
@@ -100,13 +100,14 @@ class SpanTextTest {
     @Test
     void theRefusalNamesWhatTheFormCannotSpellAndNotTheValue() {
         assertEquals("the value has no text of the form: it has days, where the form's period is a number of months",
-                assertThrows(SpanTextException.class, () -> Periods.text(Period.ofDays(3))).getMessage());
+                assertThrows(SpanTextException.class, () -> Written.period(Period.ofDays(3))).getMessage());
         assertEquals("the value has no text of the form: its magnitude is past 2^63 - 1 "
                 + "nanoseconds", assertThrows(SpanTextException.class,
-                        () -> Durations.text(LONGEST.plusNanos(1))).getMessage());
-        assertEquals("text", assertThrows(NullPointerException.class, () -> Durations.parse(null)).getMessage());
-        assertEquals("duration", assertThrows(NullPointerException.class, () -> Durations.text(null)).getMessage());
-        assertEquals("period", assertThrows(NullPointerException.class, () -> Periods.text(null)).getMessage());
+                        () -> Written.duration(LONGEST.plusNanos(1))).getMessage());
+        assertEquals("text", assertThrows(
+                NullPointerException.class, () -> DurationFormat.STANDARD.readDuration(null)).getMessage());
+        assertEquals("duration", assertThrows(NullPointerException.class, () -> Written.duration(null)).getMessage());
+        assertEquals("period", assertThrows(NullPointerException.class, () -> Written.period(null)).getMessage());
     }
 
     @Test
@@ -123,7 +124,8 @@ class SpanTextTest {
                 continue;
             }
             Duration duration = Duration.ofNanos(nanos);
-            assertEquals(duration, Durations.parse(Durations.text(duration)), duration::toString);
+            assertEquals(duration, DurationFormat.STANDARD.readDuration(Written.duration(duration)),
+                    duration::toString);
         }
     }
 
@@ -133,7 +135,8 @@ class SpanTextTest {
         for (int n = 0; n < 100_000; n++) {
             Period period = random.nextBoolean() ? Period.ofMonths(random.nextInt())
                     : Period.of(random.nextInt(2_000_001) - 1_000_000, random.nextInt(2_001) - 1_000, 0);
-            assertEquals(period.normalized(), Periods.parse(Periods.text(period)), period::toString);
+            assertEquals(period.normalized(), PeriodFormat.STANDARD.readPeriod(Written.period(period)),
+                    period::toString);
         }
     }
 }
