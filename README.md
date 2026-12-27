@@ -308,13 +308,13 @@ a `String`: `PT24H` under `maxLength(3)`, though `P1D` reads.
 of the parts its value function is handed, and the text written reads back to an equal value, with each fraction in
 the fewest digits that state it. It holds for every option but a bound on the text's length, since a write spells a
 value one way and a read admits others: `P1D` under `maxLength(3)` reads, and its write, `PT24H`, is refused for
-`MAX_LENGTH`. That is the one exception of an option. The one other is the JDK's: a date-time read at an offset past
+`MAX_LENGTH`. That is the one exception of an option. The two others are the JDK's. A date-time read at an offset past
 ±18:00, which `ZoneOffset` cannot hold, is read as the instant at UTC (below), and where that instant's year at UTC is
-outside 0000 to 9999 its write is refused, `YEAR`: `0000-01-01T00:00:00+20:00` reads as `-0001-12-31T04:00Z`. Its
-fields, from `readValue`, are written as read. Of `readInstant` the same exception is wider, since an `Instant` keeps
-no offset at all: every text whose instant's year at UTC is outside 0000 to 9999, `0000-01-01T00:00:00+00:01` among
-them, reads to an instant a write refuses. `readString`, given to `write(String)`, is written as read, always.
-`WriteRuleTest` holds both exceptions to exactly these cases.
+outside 0000 to 9999 its write is refused `YEAR`: `0000-01-01T00:00:00+20:00` reads as `-0001-12-31T04:00Z`. Its
+fields, from `readValue`, are written as read. And `readInstant`'s is wider, since an `Instant` keeps no offset at all:
+every text whose instant's year at UTC is outside 0000 to 9999, at any offset, reads to an instant whose write is
+refused `YEAR`: `0000-01-01T00:00:00+00:01` reads as an instant of the year -1. `readString`, given to
+`write(String)`, is written as read, always. `WriteRuleTest` holds the three exceptions to exactly these cases.
 
 A period a caller makes may not be one a read answers. It is written by its months, and reads back as its
 `normalized()` value: `Period.ofMonths(18)` is written `P1Y6M` and reads back as `Period.of(1, 6, 0)`, the same months

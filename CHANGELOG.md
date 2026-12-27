@@ -5,126 +5,93 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-- **Formats, which read and write** (an experiment for ltr8-io/ltr8-io-standards#99). `DateFormat`, `TimeFormat`,
-  `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a type's text and write it under
-  one set of options. Each is made by a builder of 1.0.0's parser's options, of the same names, and two refusals,
-  `readRefusal` and `writeRefusal`, each answering the exception to throw. Each reads by `read` and the type's name
-  (`readLocalDate`, `readLong`), `readString`, the text as given, and `readValue`, through a value function given at the
-  read; each read has its `tryRead…` and `isValid` beside it. Each writes to a `StringBuilder` the value, its parts and
-  a `String`, appending what the same format reads back and refusing where it would refuse, and writes the parts into
-  a `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. A time's and a date-time's
-  builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset` spells an offset
-  of zero by. `STANDARD` of each is the format of no option.
-- **A write refusal is handed text, and never the value** (the same experiment). Each method of each
-  `XFormat.WriteRefusal` but `length` and `unwritable` takes a `CharSequence` first: a write of a `String` hands the
-  caller's own text, the same reference, and a write of a value or of parts the text the write would have appended, its
-  zero offset among it, spelt only when the refusal is called. So a refused write of a value allocates its text, 48 to
-  152 bytes, and nothing else; a write that succeeds and `isWritable` spell nothing. `unwritable(format, reason)` is
-  handed nothing of a value the form has no text for, and a write's `length(format, constraint, long count, long bound)`
-  no text, of a `String` or of a value, so a write refused for its length spells nothing. The overloads of each method
-  by the value's shape are gone: one method of each kind is left. The library's own refusal, and its exceptions, hold
-  nothing of the text.
-- **A refusal is handed the bound it broke, in the bound's own type, and `constraint` is named `bound`** (the same
-  experiment). A read's and a write's `bound` are handed the bound or the step, a `LocalDate`, an `OffsetTime`, an
-  `OffsetDateTime`, a `Duration`, a `Period` or a count's `long`, where a read's was handed the value's fields;
-  `FRACTION_DIGITS` has a method of its own, `fractionDigits(…, format, long bound)`, on a time's, a date-time's and a
-  duration's refusals, and a count's digit past `maxDigits` has `maxDigits(…, format, long bound, int index)`, which the
-  library's own refusal throws as `DIGIT` at that index, as before. No method is left for a constraint with no figure,
-  so `constraint` is gone. A read's `length` is handed the text's length in code points before the bound, `length(…,
-  format, constraint, long count, long bound)`, counted only when it is called.
-- **A read's refusal is handed the very sequence the read was given** (the same experiment), the same reference, with
-  the range; a read of a `byte[]` hands a view of the same array, made only then.
-- **Every format writes a text it can check** (the same experiment): `isWritable(CharSequence)`, which answers as
-  `isValid(CharSequence)` does.
-- **A write by parts checks in one order** (the same experiment): a part no value has is an
-  `IllegalArgumentException`, then a value the form cannot spell goes to `unwritable`, then the options, in judging
-  order. A date's and a date-time's write refused a year outside 0000 to 9999 before a month or a day no date has;
-  `DateFormat.write(sink, 10000, 13, 40)` is now the `IllegalArgumentException` its Javadoc promised.
-- **A duration and a period are read as a primitive** (the same experiment). `DurationFormat` gains `readLong` and
-  `tryReadLong`, the duration's nanoseconds, which hold every duration a read answers, `write(sink, long)` and
-  `isWritable(long)`; `PeriodFormat` gains `readInt` and `tryReadInt`, its months, whose write was there. Neither
-  allocates where it reads.
-- **A time format reads and writes the time of day at UTC** (the same experiment). `TimeFormat` gains
-  `readLocalTime`, whole, over a range and over a range of a `byte[]`, `tryReadLocalTime`, whole and over a range,
-  `write(sink, LocalTime)` and `isWritable(LocalTime)`. A read answers the time of day at UTC that the text names, so
-  two texts of one instant of the day read equal; a write writes it at an offset of zero under the format's
-  `zeroOffset`.
-- **A value function's null is a `NullPointerException`** (the same experiment). `readValue` and `tryReadValue`
-  throw it, "the value function returned null", where 1.0.0's parser answered the null and its try parse answered
-  empty, so that no read answers null and a try read's empty is a refusal alone.
-- **A figure is a `long`** (the same experiment). The builders' `minLength`, `maxLength`, `fractionDigits` and
-  `maxDigits` take a `long`, and `build` refuses one out of range without narrowing it. `minLength()` and
-  `maxLength()` answer a `long`, the length in force, where 1.0.0's parser answered an `int`; `fractionDigits()` and
-  `maxDigits()` answer an `OptionalLong`, where it answered an `OptionalInt`. Every exception's `bound()` is a `long`:
-  `DateTimeLimitException`'s and each constraint exception's was an `int`. A time's, a date-time's, a duration's and
-  a period's constraint refusal, and a time's and a date-time's limit refusal, allocate 8 bytes more for it.
-- **Every refusal method is handed its format, and a length has a method of its own** (the same experiment). Each
-  method of each `XFormat.ReadRefusal` and `XFormat.WriteRefusal` takes the format that refused, after the text and
-  the range of a read, and before the reason, constraint or limit: `syntax(text, from, to, format, reason, index)`,
-  `limit(text, from, to, format, limit, bound, index)`, `unwritable(format, reason)`. A duration's, a period's and a
-  count's `length` is on the write refusal too, where a write's length was a `constraint`; the read's was handed an
-  `int` bound. A time's and a date-time's `limit` is handed its bound as a `long`.
-- **A count's unwritable instant is an `EpochSecondsTextException`** (the same experiment). Its `Reason` is
-  `FRACTION`, which `DateTimeTextException.Reason` held, and no longer holds: a date's, a time's and a date-time's
-  writes never give it. `EpochSecondsFormat.WriteRefusal.unwritable` is handed an `EpochSecondsTextException.Reason`,
-  and `EpochSeconds.text(Instant)` throws the new exception.
-- **`isWritable` replaces `violation`** (the same experiment). Each format's `isWritable`, of a value and of the
-  parts, answers whether its write would succeed: true exactly where it writes. It never throws but for a null, calls
-  neither refusal, and allocates nothing. 1.0.0's parser's `violation` answered the constraint a value broke, and threw
-  what was no constraint; it is removed. A caller who needs the constraint writes, and the write refusal is handed it.
-- **The write rule, stated** (the same experiment). A value a format's read answers is a value its write writes, and
-  the text reads back equal, but where a bound on the text's length refuses the one spelling a write makes, and where
-  a date-time read at an offset past ±18:00 is held at UTC in a year outside 0000 to 9999, which a write refuses.
-- **A date-time format reads and writes an `Instant`** (the same experiment). `DateTimeFormat` gains `readInstant`,
-  whole, over a range and over a range of a `byte[]`, `tryReadInstant`, whole and over a range, `write(sink, Instant)`
-  and `isWritable(Instant)`. A read answers the instant the text names at every offset it spells, past ±18:00 and in
-  the years at UTC before 0000 and after 9999 that such offsets reach. A write writes the instant at UTC at the
-  format's `zeroOffset`, by default the unknown offset, a bare instant's: `Z` under `RFC_9557` and `-00:00` under
-  `RFC_3339`, and under `ZeroOffset.KNOWN` `+00:00` and `Z`. It refuses one whose year at UTC is outside 0000 to 9999
-  for `YEAR`.
-- **The parsers are removed, a change no caller compiled against 1.0.0 survives** (the same experiment).
-  `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`, their builders' `reading(value,
-  refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal`, and each facade's `parser()` are gone: a caller
-  builds a format, gives its value function to `readValue`, and its refusal to the builder's `readRefusal`, as
-  `XFormat.ReadRefusal`, whose methods answer the exception to throw and no value. A refusal that answered a value in
+What changed since 1.0.0, an experiment for ltr8-io/ltr8-io-standards#99. No caller that compiled against 1.0.0's
+parsers or the static helpers' reads and writes compiles against it.
+
+- **Formats replace the parsers.** `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`
+  each read a type's text and write it under one set of options, from a builder of 1.0.0's parser's options, of the
+  same names. `STANDARD` of each is the format of no option, where 1.0.0 had a parser's `ANY`. A format reads by
+  `read` and the type's name (`readLocalDate`, `readOffsetTime`, `readOffsetDateTime`, `readDuration`,
+  `readPeriod`), `readString`, the text as given, and `readValue`, through a value function given at the read; each
+  has a `tryRead…` beside it, and `isValid` answers a boolean. Each read takes a whole text and a range of one, and,
+  but the try reads, a range of a `byte[]`. A format writes to a `StringBuilder` the value, its parts and a `String`,
+  appending what the same format reads back and refusing where it would refuse, and writes the parts into a
+  `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. `isWritable`, of a value, of
+  the parts and of a text, answers whether a write would succeed; it replaces a parser's `violation`. A time's and a
+  date-time's builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A
+  value function's null is a `NullPointerException`, "the value function returned null", from `readValue` and
+  `tryReadValue`, where 1.0.0's parser answered the null and its try parse answered empty.
+- **The parsers are removed.** `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`,
+  their builders and `reading(value, refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal` and their
+  `of(...)`, and the facades' `parser()` are gone. A caller builds a format, gives its value function to
+  `readValue`, and its refusals to the builder's `readRefusal` and `writeRefusal`. A refusal that answered a value in
   place of the exception has no replacement but a try read. The sealed bases keep their names,
   `DateTimeParserException` and `SpanParserException`.
-- **The static helpers' reads and writes are removed, a change no caller compiled against 1.0.0 survives** (the same
-  experiment). Each was a call on a format's `STANDARD`, which a caller makes instead: `Dates.parse(text)` is
-  `DateFormat.STANDARD.readLocalDate(text)`, `tryParse` `tryReadLocalDate` and `isValid` `isValid`, and the same of
-  `Times`, `DateTimes`, `Durations` and `Periods`. `text(value)` is `write(sink, value)` into the caller's
-  `StringBuilder`, and `text(value, zeroOffset)` `write(sink, value, zeroOffset)`. `writeText(parts…, destination,
-  offset)` is `write(destination, offset, parts…)`, the destination first, and a time's and a date-time's
-  `writeText(…, zReading, destination, offset)` the same write of a format built with that `zReading`. `Dates` and
-  `Durations`, left with nothing, are removed. `Times.of`, `DateTimes.of` and `Periods.of`, the value functions of the
-  formats' own reads, stay. A write of parts given a year outside 0000 to 9999 or an offset not of whole minutes is
-  refused by the write refusal's `unwritable`, a `DateTimeTextException`, and of a duration's parts past
-  2<sup>63</sup> - 1 nanoseconds a `SpanTextException`, where `writeText` threw an `IllegalArgumentException`. The
-  README's From 1.0.0's helpers lists each call and its replacement.
-- **A bound on a count's digits** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat.Builder.maxDigits(long)`, unset
-  unless given and 1 to 512, holds a count's text to that many digits as written, leading zeros among them and the
-  sign not, as RFC 9651 counts an Integer's. A digit past it is refused for `DateTimeSyntaxException.Reason.DIGIT` at
-  its place, after the lengths and before the bounds on the count. `EpochSecondsFormat.maxDigits()` answers it, an
-  `OptionalInt`. A format of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds reads RFC 9651's Date
-  after its `@`. With it unset every read answers as before.
+- **A format's refusals answer the exception to throw.** Each format nests a `ReadRefusal` and a `WriteRefusal`, of no
+  default method, each handed the format that refused, typed. A read's refusal is handed the very sequence the read was
+  given, the same reference, with the range, and a read of a `byte[]` a view of the same array, made only then:
+  `syntax(…, reason, index)`, `bound(…, constraint, bound)`, the bound or the step in its own type, `fractionDigits(…,
+  long bound)` of a time, a date-time and a duration, `limit(…, limit, long bound, int index)` of a time, a date-time, a
+  duration and a period, `length(…, constraint, long count, long bound)` of a duration, a period and a count, the text's
+  length in code points counted only then, and a count's `maxDigits(…, long bound, int index)`. A write's refusal is
+  handed text and never the value: a write of a `String` the caller's own text, and a write of a value or of parts the
+  text it would have appended, spelt only when the refusal is called, so such a refused write allocates its text, 48 to
+  152 bytes in the interpreter. A write's `length(format, constraint, long count, long bound)` is handed no text, and
+  `unwritable(format, reason)` nothing of a value the form cannot spell. `throwing()` of each is the library's refusal,
+  which throws the library's exceptions and holds nothing of the text.
+- **The static helpers' reads and writes are removed.** Each was a call on a format's `STANDARD`, which a caller
+  makes instead: `Dates.parse(text)` is `DateFormat.STANDARD.readLocalDate(text)`, `tryParse` `tryReadLocalDate` and
+  `isValid` `isValid`, and the same of `Times`, `DateTimes`, `Durations` and `Periods`. `text(value)` is
+  `write(sink, value)` into the caller's `StringBuilder`, and `text(value, zeroOffset)` `write(sink, value,
+  zeroOffset)`. `writeText(parts…, destination, offset)` is `write(destination, offset, parts…)`, the destination
+  first, and a time's and a date-time's `writeText(…, zReading, destination, offset)` the same write of a format built
+  with that `zReading`. `Dates` and `Durations`, left with nothing, are removed. `Times.of`, `DateTimes.of` and
+  `Periods.of`, the value functions of the formats' own reads, stay. The README's From 1.0.0's helpers lists each call
+  and its replacement.
+- **A write of parts checks in one order.** A part no value has, a month of 13 or an hour of 24, is an
+  `IllegalArgumentException`; then a value the form cannot spell, a year outside 0000 to 9999, an offset not of whole
+  minutes or a duration past 2<sup>63</sup> - 1 nanoseconds, goes to the write refusal's `unwritable`, a
+  `DateTimeTextException` or a `SpanTextException`, where 1.0.0's `writeText` threw an `IllegalArgumentException`;
+  then the options, in judging order.
+- **A figure is a `long`.** `bound()` of `DateConstraintException`, `TimeConstraintException`,
+  `DateTimeConstraintException`, `DurationConstraintException`, `PeriodConstraintException` and
+  `DateTimeLimitException` answers a `long`, where it answered an `int`. A builder's `minLength`, `maxLength` and
+  `fractionDigits` take a `long`, where 1.0.0's took an `int`, and `build` refuses one out of range without narrowing
+  it; a format's `minLength()` and `maxLength()` answer the `long` in force, and `fractionDigits()` an `OptionalLong`,
+  where a parser answered an `int` and an `OptionalInt`. A time's, a date-time's, a duration's and a period's
+  constraint refusal, and a time's and a date-time's limit refusal, allocate 8 bytes more for it.
+- **More hosts are read and written.** `DateTimeFormat` reads an `Instant`, `readInstant` and `tryReadInstant`, the
+  instant the text names at every offset, and writes one, `write(sink, Instant)` and `isWritable(Instant)`, at UTC at
+  the format's `zeroOffset`: `Z` under `RFC_9557` and `-00:00` under `RFC_3339` by default, and `+00:00` and `Z`
+  under `ZeroOffset.KNOWN`. `TimeFormat` reads the time of day at UTC, `readLocalTime` and `tryReadLocalTime`, and
+  writes it, `write(sink, LocalTime)` and `isWritable(LocalTime)`, at an offset of zero. `DurationFormat` reads a
+  duration's nanoseconds, `readLong` and `tryReadLong`, and writes them, `write(sink, long)` and `isWritable(long)`;
+  `PeriodFormat` reads a period's months, `readInt` and `tryReadInt`. A duration's `readLong` and a period's `readInt`
+  allocate nothing.
 - **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat` reads `["-"] 1*DIGIT`, the
-  seconds from 1970-01-01T00:00:00Z, leap seconds not counted, by `readInstant`; `readLong`, which allocates nothing;
-  `readString`; and `readValue`, through an `EpochSecondsValue`, each with its `tryRead…` and range forms, and `isValid`
-  beside them. A format's options are `allowLeadingZeros`, off unless set; `minLength` and `maxLength`, 64 unless set
-  and 512 at most; and `min`, `exclusiveMin`, `max` and `exclusiveMax`, which are the years 0000 to 9999 where no bound
-  of a side is set, and may be set to ±999,999,999,999,999 and no further. A text not of the form is refused for
+  seconds from 1970-01-01T00:00:00Z, leap seconds not counted, by `readInstant`, `readLong`, which allocates
+  nothing, `readString` and `readValue`, through an `EpochSecondsValue`, each with its `tryRead…` and range forms,
+  and `isValid` beside them, and writes a count within its bounds. Its options are `allowLeadingZeros`, off unless
+  set; `minLength` and `maxLength`, 0 and 64 unless set and 512 at most; `maxDigits`, unset unless given and 1 to
+  512, which holds a count's text to that many digits as written, leading zeros among them and the sign not, as
+  RFC 9651 counts an Integer's, and which `maxDigits()` answers as an `OptionalLong`; and `min`, `exclusiveMin`, `max`
+  and `exclusiveMax`, which are the years 0000 to 9999 where no bound of a side is set, and may be set to
+  ±999,999,999,999,999 and no further. A text not of the form, and a digit past `maxDigits`, are refused for
   `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
-  `EpochSecondsConstraintException`. The format writes a count within its bounds, and `EpochSeconds.text` and
-  `writeText` write any count; each refuses an `Instant` with a fraction for the new
-  `DateTimeTextException.Reason.FRACTION`. `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count at the unknown
-  offset.
-- **Two `switch`es with no `default` stop compiling.** `DateTimeParserException` permits a new
-  kind, `EpochSecondsConstraintException`, and `DateTimeTextException.Reason` has a new constant,
-  `FRACTION`. A caller's `switch` expression over either with no `default` fails to compile
-  against this version, for "does not cover all possible input values". A caller adds an arm for
-  `EpochSecondsConstraintException` and one for `FRACTION`, or a `default` arm. A caller compiled
-  against 1.0.0 runs against this version with the same answers, and meets a `MatchException` only
-  when it calls the new reads and writers.
+  `EpochSecondsConstraintException`. A format of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds
+  reads RFC 9651's Date after its `@`. `EpochSeconds.text` and `writeText` write any count, `EpochSeconds.dateTime`
+  makes the `OffsetDateTime` of a count at UTC, and a write of an `Instant` with a fraction of a second is refused by
+  the new `EpochSecondsTextException`, of `Reason.FRACTION`, through the write refusal's `unwritable`, and by
+  `EpochSeconds.text(Instant)`.
+- **The write rule, stated.** A value a format's read answers is a value its write writes, and the text reads back
+  equal, with three exceptions: where a bound on the text's length refuses the one spelling a write makes (`P1D`
+  under `maxLength(3)` is written `PT24H`); where a date-time read at an offset past ±18:00 is held at UTC in a year
+  outside 0000 to 9999, which a write refuses `YEAR`; and where `readInstant`, at any offset, answers an instant
+  whose year at UTC is outside 0000 to 9999, as `0000-01-01T00:00:00+00:01`'s is, which a write refuses `YEAR`.
+- **One `switch` with no `default` stops compiling.** `DateTimeParserException` permits a new kind,
+  `EpochSecondsConstraintException`. A caller's `switch` expression over it with no `default` fails to compile, for
+  "does not cover all possible input values", and adds an arm for `EpochSecondsConstraintException` or a `default`
+  arm. Every other enum and sealed base is as 1.0.0 had it.
 
 ## 1.0.0 - 2026-12-17
 

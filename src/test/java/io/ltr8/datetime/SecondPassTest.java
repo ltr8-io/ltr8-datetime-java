@@ -237,6 +237,63 @@ class SecondPassTest {
     }
 
     /**
+     * Every format's {@code length}, of a read of a text, of a read of octets and of a write of a text, counts code
+     * points: two characters outside the Basic Multilingual Plane, four UTF-16 units and eight octets, count 2.
+     */
+    @Test
+    void everyLengthIsCountedInCodePoints() {
+        String text = "\uD83D\uDE00\uD83D\uDE00";
+        byte[] octets = text.getBytes(StandardCharsets.UTF_8);
+        StringBuilder sink = new StringBuilder();
+        DurationFormat duration = DurationFormat.builder().minLength(3)
+                .readRefusal(got(DurationFormat.ReadRefusal.class)).writeRefusal(got(DurationFormat.WriteRefusal.class))
+                .build();
+        PeriodFormat period = PeriodFormat.builder().minLength(3).readRefusal(got(PeriodFormat.ReadRefusal.class))
+                .writeRefusal(got(PeriodFormat.WriteRefusal.class)).build();
+        EpochSecondsFormat count = EpochSecondsFormat.builder().minLength(3)
+                .readRefusal(got(EpochSecondsFormat.ReadRefusal.class))
+                .writeRefusal(got(EpochSecondsFormat.WriteRefusal.class)).build();
+        List<Executable> reads = List.of(() -> duration.readDuration(text), () -> duration.readDuration(octets, 0, 8),
+                () -> period.readPeriod(text), () -> period.readPeriod(octets, 0, 8), () -> count.readLong(text),
+                () -> count.readLong(octets, 0, 8));
+        for (Executable read : reads) {
+            Got got = refused(read);
+            assertEquals("length", got.getMessage());
+            assertEquals(List.of(2L, 3L), List.of(got.arguments).subList(5, 7));
+        }
+        List<Executable> writes = List.of(() -> duration.write(sink, text), () -> period.write(sink, text),
+                () -> count.write(sink, text));
+        for (Executable write : writes) {
+            Got got = refused(write);
+            assertEquals("length", got.getMessage());
+            assertEquals(List.of(2L, 3L), List.of(got.arguments).subList(2, 4));
+        }
+    }
+
+    /**
+     * A write of a duration under {@code minLength}, of a value, of nanoseconds and by parts, is handed
+     * {@code minLength} as its bound, and one over {@code maxLength} is handed {@code maxLength}.
+     */
+    @Test
+    void aDurationWritesLengthIsHandedTheBoundItBroke() {
+        StringBuilder sink = new StringBuilder();
+        DurationFormat longer = DurationFormat.builder().minLength(6)
+                .writeRefusal(got(DurationFormat.WriteRefusal.class)).build();
+        List<Object> under = List.of(longer, DurationConstraintException.Constraint.MIN_LENGTH, 4L, 6L);
+        assertEquals(under, List.of(refused(() -> longer.write(sink, Duration.ofHours(1))).arguments));
+        assertEquals(under, List.of(refused(() -> longer.write(sink, 3_600_000_000_000L)).arguments));
+        assertEquals(under, List.of(refused(() -> longer.write(sink, 3600, 0)).arguments));
+        assertEquals(under, List.of(refused(() -> longer.write(new byte[32], 0, 3600, 0)).arguments));
+        DurationFormat shorter = DurationFormat.builder().maxLength(3)
+                .writeRefusal(got(DurationFormat.WriteRefusal.class)).build();
+        List<Object> over = List.of(shorter, DurationConstraintException.Constraint.MAX_LENGTH, 4L, 3L);
+        assertEquals(over, List.of(refused(() -> shorter.write(sink, Duration.ofHours(1))).arguments));
+        assertEquals(over, List.of(refused(() -> shorter.write(sink, 3_600_000_000_000L)).arguments));
+        assertEquals(over, List.of(refused(() -> shorter.write(sink, 3600, 0)).arguments));
+        assertEquals("", sink.toString());
+    }
+
+    /**
      * A write by parts is checked in one order: a part no value has is the caller's error; then a value the form
      * cannot spell goes to {@code unwritable}; then the options, in judging order.
      */

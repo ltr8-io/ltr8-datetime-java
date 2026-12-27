@@ -24,6 +24,7 @@ import io.ltr8.datetime.ZeroOffset;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,19 +33,24 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
  * A caller shaped as TSON's tie: a type's facets, as TSON's temporal records hold them, made into one configured
  * format, and a field's Java type bound to method handles on it, {@code (CharSequence)T} and
- * {@code (StringBuilder,T)void}, by rule and with no table: the read is {@code read} and the type's simple name, so
- * {@code readLocalDate}, {@code readLong} and {@code readString}; the write is {@code write} of the type. A type of the
- * caller's own is read through {@code readValue} with its value function inserted when the tie is made, and written
- * through the write of its parts, the record's components, in order. No part of it is the library's; the records copy
- * the shape of TSON's {@code DateType}, {@code TimeType}, {@code DateTimeType}, {@code DurationType} and
- * {@code PeriodType}, and nothing of TSON is used. TSON has no type of a count of seconds; {@code EpochSecondsType} is
- * this test's, of the same shape.
+ * {@code (StringBuilder,T)void}, by their shape and with no table or name: the one public method of the shape
+ * {@code (CharSequence)T}, checks and try reads left out, is the read, and the one of the shape
+ * {@code (StringBuilder,T)void} the write. A type of the caller's own is read through {@code readValue} with its value
+ * function inserted when the tie is made, and written through the write of its parts, the record's components, in
+ * order. No part of it is the library's; the records copy the shape of TSON's {@code DateType}, {@code TimeType},
+ * {@code DateTimeType}, {@code DurationType} and {@code PeriodType}, and nothing of TSON is used. TSON has no type of a
+ * count of seconds; {@code EpochSecondsType} is this test's, of the same shape.
  */
 class TsonTieTest {
 
@@ -152,22 +158,50 @@ class TsonTieTest {
 
     private static final MethodHandles.Lookup PUBLIC = MethodHandles.publicLookup();
 
-    /** The name of the read of {@code type}, by the one rule: {@code read} and the type's simple name. */
-    private static String readOf(Class<?> type) {
-        String name = type.getSimpleName();
-        return "read" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    /**
+     * Whether {@code method} is a check or a try read, which a tie leaves out of the shapes it binds: {@code isValid},
+     * {@code isWritable} and {@code tryRead…} are told apart from a read and a write by name.
+     */
+    private static boolean leftOut(Method method) {
+        String name = method.getName();
+        return name.startsWith("tryRead") || name.equals("isValid") || name.equals("isWritable");
     }
 
     /**
-     * The read and the write of {@code type} on {@code format}, found by name and type alone, and nothing inserted: a
-     * time's and a date-time's zero offset is the format's. A type the format does not read is refused here, at
-     * configuration, and not at a read.
+     * The public methods of {@code of} of the shape {@code returns(parameters)}, an instance method's, but those
+     * {@link #leftOut}: a tie finds a read and a write by its signature, and not by its name.
+     */
+    static List<Method> ofShape(Class<?> of, Class<?> returns, Class<?>... parameters) {
+        List<Method> found = new ArrayList<>();
+        for (Method method : of.getMethods()) {
+            if (!Modifier.isStatic(method.getModifiers()) && !leftOut(method) && method.getReturnType() == returns
+                    && Arrays.equals(method.getParameterTypes(), parameters)) {
+                found.add(method);
+            }
+        }
+        return found;
+    }
+
+    /** The one method of {@code of} of the shape, or {@link NoSuchMethodException} where it has none. */
+    private static Method theOne(Class<?> of, Class<?> returns, Class<?>... parameters) throws NoSuchMethodException {
+        List<Method> found = ofShape(of, returns, parameters);
+        if (found.isEmpty()) {
+            throw new NoSuchMethodException(of.getSimpleName() + " has no " + returns.getSimpleName()
+                    + Arrays.toString(parameters));
+        }
+        assertEquals(1, found.size(), () -> of.getSimpleName() + " has more than one of a shape: " + found);
+        return found.get(0);
+    }
+
+    /**
+     * The read and the write of {@code type} on {@code format}, found by their shape alone, {@code (CharSequence)T}
+     * and {@code (StringBuilder, T)void}, and nothing inserted: a time's and a date-time's zero offset is the
+     * format's. A type the format does not read is refused here, at configuration, and not at a read.
      */
     static Tie tie(Object format, Class<?> type) throws ReflectiveOperationException {
         Class<?> of = format.getClass();
-        MethodHandle read = PUBLIC.findVirtual(of, readOf(type), methodType(type, CharSequence.class)).bindTo(format);
-        MethodHandle write = PUBLIC.findVirtual(of, "write", methodType(void.class, StringBuilder.class, type))
-                .bindTo(format);
+        MethodHandle read = PUBLIC.unreflect(theOne(of, type, CharSequence.class)).bindTo(format);
+        MethodHandle write = PUBLIC.unreflect(theOne(of, void.class, StringBuilder.class, type)).bindTo(format);
         return new Tie(read, write);
     }
 
@@ -235,6 +269,37 @@ class TsonTieTest {
         assertThrows(NoSuchMethodException.class, () -> tie(configure(ANY_DATE), OffsetTime.class),
                 "a type the format does not read is refused at configuration");
         assertThrows(NoSuchMethodException.class, () -> tie(EpochSecondsFormat.STANDARD, int.class));
+    }
+
+    /**
+     * Each format has, of each host type, exactly one read of the shape {@code (CharSequence)T} and one write of the
+     * shape {@code (StringBuilder, T)void}, checks and try reads left out, so that a tie by shape finds one of each.
+     */
+    @Test
+    void eachHostTypeHasExactlyOneReadAndOneWriteByShape() {
+        for (Class<?> of : List.of(DateFormat.class, TimeFormat.class, DateTimeFormat.class, DurationFormat.class,
+                PeriodFormat.class, EpochSecondsFormat.class)) {
+            Map<Class<?>, Integer> reads = new HashMap<>();
+            Map<Class<?>, Integer> writes = new HashMap<>();
+            for (Method method : of.getMethods()) {
+                if (Modifier.isStatic(method.getModifiers()) || leftOut(method)) {
+                    continue;
+                }
+                Class<?>[] parameters = method.getParameterTypes();
+                if (Arrays.equals(parameters, new Class<?>[] {CharSequence.class})) {
+                    reads.merge(method.getReturnType(), 1, Integer::sum);
+                }
+                if (parameters.length == 2 && parameters[0] == StringBuilder.class
+                        && method.getReturnType() == void.class) {
+                    writes.merge(parameters[1], 1, Integer::sum);
+                }
+            }
+            for (Map.Entry<Class<?>, Integer> read : reads.entrySet()) {
+                assertEquals(1, read.getValue(), of.getSimpleName() + " reads " + read.getKey());
+                assertEquals(1, writes.getOrDefault(read.getKey(), 0), of.getSimpleName() + " writes " + read.getKey());
+            }
+            assertEquals(reads.keySet(), writes.keySet(), of.getSimpleName());
+        }
     }
 
     @Test

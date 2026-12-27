@@ -225,15 +225,16 @@ Each is easy to break silently; the test that holds it is named.
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
   `SpanEquivalenceTest`).
-- The write rule: a value a format's read answers, its write writes, on every host type and of the parts, and the
-  text reads back equal; but where a bound on the text's length refuses the one spelling a write makes (`P1D` is
-  written `PT24H`), and where a date-time read past ±18:00 is held at UTC in a year outside 0000 to 9999, which is
-  refused `YEAR` as the hub's `choice-writing.date-time.6` asks (`WriteRuleTest`, held to exactly those cases; the
-  suite's runners hold it of every value read). A period a caller makes is written by its months and reads back as
-  its `normalized()` value; each fraction is in the fewest digits, and a value the form has no text for is refused
-  (`TextTest`, `SpanTextTest`). A write of parts refuses fields no read gives, and a `byte[]`
-  too short, before it writes anything, and writes into a `byte[]` what it appends to a `StringBuilder`
-  (`CallerFunctionsTest`, `FormatTest.aWriteIntoOctetsIsTheWriteOfTheSamePartsUnderTheSameRefusals`).
+- The write rule: a value a format's read answers, its write writes, on every host type and of the parts, and the text
+  reads back equal, with three exceptions: where a bound on the text's length refuses the one spelling a write makes
+  (`P1D` is written `PT24H`); where a date-time read past ±18:00 is held at UTC in a year outside 0000 to 9999, which is
+  refused `YEAR` as the hub's `choice-writing.date-time.6` asks; and where `readInstant`, at any offset, answers an
+  instant whose year at UTC is outside 0000 to 9999, as `0000-01-01T00:00:00+00:01`'s is, whose write is refused `YEAR`
+  (`WriteRuleTest`, held to exactly those cases; the suite's runners hold it of every value read). A period a caller
+  makes is written by its months and reads back as its `normalized()` value; each fraction is in the fewest digits, and
+  a value the form has no text for is refused (`TextTest`, `SpanTextTest`). A write of parts refuses fields no read
+  gives, and a `byte[]` too short, before it writes anything, and writes into a `byte[]` what it appends to a
+  `StringBuilder` (`CallerFunctionsTest`, `FormatTest.aWriteIntoOctetsIsTheWriteOfTheSamePartsUnderTheSameRefusals`).
 - A format's write appends what the same format's read gives back as the same value, and refuses where that read
   would refuse, a text outside its lengths and a count past its bounds among it; a refused write appends nothing, a
   `String` written is appended as given, and a part no read hands a value function is an `IllegalArgumentException`

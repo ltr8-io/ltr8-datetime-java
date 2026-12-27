@@ -30,8 +30,9 @@ import java.util.OptionalLong;
  * {@code 253402300799}, and a text naming one outside is refused by an {@link EpochSecondsConstraintException},
  * {@code MIN} or {@code MAX}: {@link EpochSecondsFormat#builder()} makes a format of other bounds, to
  * {@code -999999999999999} and {@code 999999999999999} seconds, the fifteen digits of RFC 9651's {@code sf-integer},
- * some 31.7 million years either side. A count of more digits is refused for its bound whatever its digits are, and
- * never wraps.
+ * some 31.7 million years either side. A count of more digits than a bound reaches is refused for that bound,
+ * whatever its digits are, and never wraps; but where {@code maxDigits} is set, a digit past it is refused first, for
+ * {@link DateTimeSyntaxException.Reason#DIGIT} at its place, before the bounds are judged.
  *
  * <p><b>A text has at most 64 code points</b>, and a longer one is refused whatever it spells, by an
  * {@link EpochSecondsConstraintException}: leading zeros, where a format allows them, leave a count's text of any

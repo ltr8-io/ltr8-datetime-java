@@ -27,9 +27,10 @@ import java.util.OptionalLong;
  * format's {@link ZReading} says which offset of zero is the unknown offset, a caller's {@link DateTimeValue} is told
  * it as {@code unknownOffset}, and a write of the fields writes it back; a write of an {@link OffsetDateTime} takes the
  * format's {@link #zeroOffset()}, or the one given, for what a zero offset means ({@link ZeroOffset}). An
- * {@link Instant} names no offset, and is the unknown offset, as the hub's rule has a bare instant:
- * {@link #readInstant} answers the instant the text names at any offset, and {@link #write(StringBuilder, Instant)}
- * writes it at UTC as the unknown offset, whatever the format's {@code zeroOffset}.
+ * {@link Instant} names no offset: {@link #readInstant} answers the instant the text names at any offset, and
+ * {@link #write(StringBuilder, Instant)} writes it at UTC at the format's {@link #zeroOffset()}, which is
+ * {@link ZeroOffset#UNKNOWN}, the hub's rule for a bare instant, unless set: {@code Z} under {@code RFC_9557} and
+ * {@code -00:00} under {@code RFC_3339}, and under {@link ZeroOffset#KNOWN} {@code +00:00} and {@code Z}.
  *
  * <p>A read takes a whole text, a range {@code [from, to)} of one, or a range of the octets of a {@code byte[]}, as
  * ASCII or UTF-8. It reads the form strictly, as above, then judges the date-time against
@@ -44,11 +45,13 @@ import java.util.OptionalLong;
  *
  * <p><b>The write rule: a value a read of this format answers, its write writes</b>, on its host type and of the parts
  * its value function is handed, and the text reads back to an equal value; and {@link #readString}, given to
- * {@code write(String)}, is written as read. The one exception is the JDK's: a date-time read at an offset past ±18:00
- * is held at UTC, and where its year at UTC is outside 0000 to 9999, as {@code 0000-01-01T00:00:00+20:00}'s is, its
- * write is refused; its fields are written as read. An {@link Instant} keeps no offset, so of {@link #readInstant}
- * the exception is every text whose instant's year at UTC is outside 0000 to 9999, at any offset:
- * {@code 0000-01-01T00:00:00+00:01} is an instant of the year -1, and its write as the unknown offset is refused.
+ * {@code write(String)}, is written as read. A date-time has no bound on its text's length, the rule's exception in a
+ * duration, a period and a count. Its two exceptions are the JDK's. A date-time read at an offset past ±18:00 is held
+ * at UTC, and where its year at UTC is outside 0000 to 9999, as {@code 0000-01-01T00:00:00+20:00}'s is, its write is
+ * refused {@code YEAR}; its fields are written as read. And an {@link Instant} keeps no offset, so of
+ * {@link #readInstant} the exception is every text whose instant's year at UTC is outside 0000 to 9999, at any
+ * offset: {@code 0000-01-01T00:00:00+00:01} reads as an instant of the year -1, and its write is refused
+ * {@code YEAR}.
  *
  * <p>A write appends to a {@link StringBuilder} the text that a read of this format gives back as the same value: the
  * date, {@code T}, and the time: the seconds always, a fraction in the fewest digits that state it and none for a whole
