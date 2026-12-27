@@ -3,6 +3,7 @@ package io.ltr8.datetime.tie;
 import static java.lang.invoke.MethodType.methodType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.ltr8.datetime.DateConstraintException;
 import io.ltr8.datetime.DateFormat;
@@ -39,6 +40,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -274,6 +277,9 @@ class TsonTieTest {
     /**
      * Each format has, of each host type, exactly one read of the shape {@code (CharSequence)T} and one write of the
      * shape {@code (StringBuilder, T)void}, checks and try reads left out, so that a tie by shape finds one of each.
+     * What is left out is counted: one {@code tryRead…(CharSequence)} beside each read, answering an {@code Optional},
+     * an {@code OptionalLong} or an {@code OptionalInt}, so that no read is hidden by a name that begins
+     * {@code tryRead}.
      */
     @Test
     void eachHostTypeHasExactlyOneReadAndOneWriteByShape() {
@@ -281,11 +287,21 @@ class TsonTieTest {
                 PeriodFormat.class, EpochSecondsFormat.class)) {
             Map<Class<?>, Integer> reads = new HashMap<>();
             Map<Class<?>, Integer> writes = new HashMap<>();
+            int tries = 0;
             for (Method method : of.getMethods()) {
-                if (Modifier.isStatic(method.getModifiers()) || leftOut(method)) {
+                if (Modifier.isStatic(method.getModifiers())) {
                     continue;
                 }
                 Class<?>[] parameters = method.getParameterTypes();
+                if (method.getName().startsWith("tryRead") && Arrays.equals(parameters,
+                        new Class<?>[] {CharSequence.class})) {
+                    tries++;
+                    assertTrue(List.of(Optional.class, OptionalLong.class, OptionalInt.class)
+                            .contains(method.getReturnType()), method.toString());
+                }
+                if (leftOut(method)) {
+                    continue;
+                }
                 if (Arrays.equals(parameters, new Class<?>[] {CharSequence.class})) {
                     reads.merge(method.getReturnType(), 1, Integer::sum);
                 }
@@ -299,6 +315,7 @@ class TsonTieTest {
                 assertEquals(1, writes.getOrDefault(read.getKey(), 0), of.getSimpleName() + " writes " + read.getKey());
             }
             assertEquals(reads.keySet(), writes.keySet(), of.getSimpleName());
+            assertEquals(reads.size(), tries, of.getSimpleName() + ": a tryRead of a text beside each read");
         }
     }
 

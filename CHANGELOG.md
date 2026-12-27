@@ -9,18 +9,20 @@ What changed since 1.0.0, an experiment for ltr8-io/ltr8-io-standards#99. No cal
 parsers or the static helpers' reads and writes compiles against it.
 
 - **Formats replace the parsers.** `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`
-  each read a type's text and write it under one set of options, from a builder of 1.0.0's parser's options, of the same
-  names. `STANDARD` of each is the format of no option, where 1.0.0 had a parser's `ANY`. A format reads by `read` and
-  the type's name (`readLocalDate`, `readOffsetTime`, `readOffsetDateTime`, `readDuration`, `readPeriod`), `readString`,
-  the text as given, and `readValue`, through a value function given at the read; each has a `tryRead…` beside it, and
-  `isValid` answers a boolean. Each read, its `tryRead…` and `isValid` take a whole text, a range of one and a range of
-  a `byte[]`, where 1.0.0's parsers had no try parse of a `byte[]`. A format writes to a `StringBuilder` the value, its
-  parts and a `String`, appending what the same format reads back and refusing where it would refuse, and writes the
-  parts into a `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. `isWritable`, of a
-  value, of the parts and of a text, answers whether a write would succeed; it replaces a parser's `violation`. A time's
-  and a date-time's builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A
-  value function's null is a `NullPointerException`, "the value function returned null", from `readValue` and
-  `tryReadValue`, where 1.0.0's parser answered the null and its try parse answered empty.
+  each read a type's text and write it under one set of options, from `builder()`, a builder of 1.0.0's parser's
+  options, of the same names, and answer each option by an accessor of its name, as a parser did; a time's and a
+  date-time's `zeroOffset()` answers the one option a parser had not. `STANDARD` of each is the format of no option,
+  where 1.0.0 had a parser's `ANY`. A format reads by `read` and the type's name (`readLocalDate`, `readOffsetTime`,
+  `readOffsetDateTime`, `readDuration`, `readPeriod`), `readString`, the text as given, and `readValue`, through a value
+  function given at the read; each has a `tryRead…` beside it, and `isValid` answers a boolean. Each read, its
+  `tryRead…` and `isValid` take a whole text, a range of one and a range of a `byte[]`, where 1.0.0's parsers had no try
+  parse of a `byte[]`. A format writes to a `StringBuilder` the value, its parts and a `String`, appending what the same
+  format reads back and refusing where it would refuse, and writes the parts into a `byte[]`, `write(destination,
+  offset, parts…)`, answering the index after the text. `isWritable`, of a value, of the parts and of a text, answers
+  whether a write would succeed; it replaces a parser's `violation`. A time's and a date-time's builder takes
+  `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A value function's null is a
+  `NullPointerException`, "the value function returned null", from `readValue` and `tryReadValue`, where 1.0.0's parser
+  answered the null and its try parse answered empty.
 - **The parsers are removed.** `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`,
   their builders and `reading(value, refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal` and their
   `of(...)`, and the facades' `parser()` are gone. A caller builds a format, gives its value function to
@@ -62,27 +64,29 @@ parsers or the static helpers' reads and writes compiles against it.
   constraint refusal, and a time's and a date-time's limit refusal, allocate 8 bytes more for it.
 - **More hosts are read and written.** `DateTimeFormat` reads an `Instant`, `readInstant` and `tryReadInstant`, the
   instant the text names at every offset, and writes one, `write(sink, Instant)` and `isWritable(Instant)`, at UTC at
-  the format's `zeroOffset`: `Z` under `RFC_9557` and `-00:00` under `RFC_3339` by default, and `+00:00` and `Z`
-  under `ZeroOffset.KNOWN`. `TimeFormat` reads the time of day at UTC, `readLocalTime` and `tryReadLocalTime`, and
-  writes it, `write(sink, LocalTime)` and `isWritable(LocalTime)`, at an offset of zero. `DurationFormat` reads a
-  duration's nanoseconds, `readLong` and `tryReadLong`, and writes them, `write(sink, long)` and `isWritable(long)`;
-  `PeriodFormat` reads a period's months, `readInt` and `tryReadInt`. A duration's `readLong` and a period's `readInt`
-  allocate nothing.
+  the format's `zeroOffset`: `Z` under `RFC_9557` and `-00:00` under `RFC_3339` by default, and `+00:00` and `Z` under
+  `ZeroOffset.KNOWN`. `TimeFormat` reads the time of day at UTC, `readLocalTime` and `tryReadLocalTime`, and writes it,
+  `write(sink, LocalTime)` and `isWritable(LocalTime)`, at an offset of zero. `DurationFormat` reads a duration's
+  nanoseconds, `readLong` and `tryReadLong`, and writes them, `write(sink, long)` and `isWritable(long)`; `PeriodFormat`
+  reads a period's months, `readInt` and `tryReadInt`, and writes them, `write(sink, int)` and `isWritable(int)`, its
+  write and its check of the parts. A duration's `readLong` and a period's `readInt` allocate nothing.
 - **A count of seconds from the epoch** (ltr8-io/ltr8-datetime#58). `EpochSecondsFormat` reads `["-"] 1*DIGIT`, the
-  seconds from 1970-01-01T00:00:00Z, leap seconds not counted, by `readInstant`, `readLong`, which allocates
-  nothing, `readString` and `readValue`, through an `EpochSecondsValue`, each with its `tryRead…` and range forms,
-  and `isValid` beside them, and writes a count within its bounds. Its options are `allowLeadingZeros`, off unless
-  set; `minLength` and `maxLength`, 0 and 64 unless set and 512 at most; `maxDigits`, unset unless given and 1 to
-  512, which holds a count's text to that many digits as written, leading zeros among them and the sign not, as
-  RFC 9651 counts an Integer's, and which `maxDigits()` answers as an `OptionalLong`; and `min`, `exclusiveMin`, `max`
-  and `exclusiveMax`, which are the years 0000 to 9999 where no bound of a side is set, and may be set to
-  ±999,999,999,999,999 and no further. A text not of the form, and a digit past `maxDigits`, are refused for
-  `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
-  `EpochSecondsConstraintException`. A format of `allowLeadingZeros(true)`, `maxDigits(15)` and the widest bounds
-  reads RFC 9651's Date after its `@`. `EpochSeconds.text` and `writeText` write any count, `EpochSeconds.dateTime`
-  makes the `OffsetDateTime` of a count at UTC, and a write of an `Instant` with a fraction of a second is refused by
-  the new `EpochSecondsTextException`, of `Reason.FRACTION`, through the write refusal's `unwritable`, and by
-  `EpochSeconds.text(Instant)`.
+  seconds from 1970-01-01T00:00:00Z, leap seconds not counted, by `readInstant`, `readLong`, which allocates nothing,
+  `readString` and `readValue`, through an `EpochSecondsValue`, each with its `tryRead…` and range forms, and `isValid`
+  beside them, and writes a count within its bounds, `write(sink, long)`, `write(sink, Instant)`, `write(sink, String)`
+  and `write(destination, offset, long)`, with `isWritable` of each but the last. Its options, each answered by an
+  accessor of its name, are `allowLeadingZeros`, off unless set; `minLength` and `maxLength`, 0 and 64 unless set and
+  512 at most; `maxDigits`, unset unless given and 1 to 512, which holds a count's text to that many digits as written,
+  leading zeros among them and the sign not, as RFC 9651 counts an Integer's, and which `maxDigits()` answers as an
+  `OptionalLong`; and `min`, `exclusiveMin`, `max` and `exclusiveMax`, which are the years 0000 to 9999 where no bound
+  of a side is set, and may be set to ±999,999,999,999,999 and no further. A text not of the form, and a digit past
+  `maxDigits`, are refused for `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
+  `EpochSecondsConstraintException`, whose `constraint()` is of its own `Constraint`, `MIN_LENGTH`, `MAX_LENGTH`, `MIN`,
+  `EXCLUSIVE_MIN`, `MAX` and `EXCLUSIVE_MAX`, and whose `bound()` is a `long`. A format of `allowLeadingZeros(true)`,
+  `maxDigits(15)` and the widest bounds reads RFC 9651's Date after its `@`. `EpochSeconds.text(long)` and
+  `writeText(long, destination, offset)` write any count, `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count
+  at UTC, and a write of an `Instant` with a fraction of a second is refused by the new `EpochSecondsTextException`, of
+  `Reason.FRACTION`, through the write refusal's `unwritable`, and by `EpochSeconds.text(Instant)`.
 - **The write rule, stated.** A value a format's read answers is a value its write writes, and the text reads back
   equal, with three exceptions: where a bound on the text's length refuses the one spelling a write makes (`P1D`
   under `maxLength(3)` is written `PT24H`); where a date-time read at an offset past ±18:00 is held at UTC in a year

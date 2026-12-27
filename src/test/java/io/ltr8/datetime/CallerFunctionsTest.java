@@ -791,4 +791,45 @@ class CallerFunctionsTest {
             assertEquals((long) longest.length(), handed(() -> format.readPeriod(octets, 0, octets.length)));
         }
     }
+
+    /**
+     * A null value function is a {@code NullPointerException} from every {@code readValue} and {@code tryReadValue},
+     * of a whole text, of a range and of a range of octets, on a refused text as on an admitted one: a try read never
+     * answers empty for a function it was not given.
+     */
+    @Test
+    void aNullValueFunctionIsRefusedBeforeTheText() throws Exception {
+        record Texts(Object format, String admitted, String refused) {
+        }
+        List<Texts> all = List.of(new Texts(DateFormat.STANDARD, "2026-01-31", "2026-02-30"),
+                new Texts(TimeFormat.STANDARD, "10:15:30Z", "10:15:61Z"),
+                new Texts(DateTimeFormat.STANDARD, "2026-01-31T10:15:30Z", "2026-01-31T10:15:30"),
+                new Texts(DurationFormat.STANDARD, "PT1H", "PT1"), new Texts(PeriodFormat.STANDARD, "P1Y", "P1"),
+                new Texts(EpochSecondsFormat.STANDARD, "1659578233", "1.5"));
+        int calls = 0;
+        for (Texts texts : all) {
+            for (java.lang.reflect.Method method : texts.format().getClass().getMethods()) {
+                if (!method.getName().equals("readValue") && !method.getName().equals("tryReadValue")) {
+                    continue;
+                }
+                Class<?>[] parameters = method.getParameterTypes();
+                for (String text : List.of(texts.admitted(), texts.refused())) {
+                    Object[] arguments = new Object[parameters.length];
+                    arguments[0] = parameters[0] == byte[].class ? text.getBytes(StandardCharsets.US_ASCII) : text;
+                    if (parameters.length == 4) {
+                        arguments[1] = 0;
+                        arguments[2] = text.length();
+                    }
+                    String name = method + " of " + text;
+                    java.lang.reflect.InvocationTargetException thrown = assertThrows(
+                            java.lang.reflect.InvocationTargetException.class,
+                            () -> method.invoke(texts.format(), arguments), name);
+                    assertEquals(NullPointerException.class, thrown.getCause().getClass(), name);
+                    assertEquals("value", thrown.getCause().getMessage(), name);
+                    calls++;
+                }
+            }
+        }
+        assertEquals(6 * 6 * 2, calls, "readValue and tryReadValue, each whole, of a range and of octets, of six formats");
+    }
 }
