@@ -55,11 +55,11 @@ import java.util.OptionalLong;
  * {@code allowLeadingZeros} and {@code minLength(3)}, and its write, {@code 7}, is refused for {@code MIN_LENGTH}.
  *
  * <p>A write appends to a {@link StringBuilder} the count's text, {@code -} before a negative count and its digits with
- * no leading zero, which a read of this format gives back as the same count. It refuses where that read would refuse
- * the text, its length and its digits among it, and an instant with a fraction of a second, which the form has no text
- * for, through the format's {@link WriteRefusal}, and the sink is then as it was. A write of a {@code String} appends
- * it as given, where a read of it would succeed. A write of the parts also writes into a {@code byte[]}, from an
- * offset, and answers the index after the text, under the same refusals.
+ * no leading zero, which a read of this format gives back as the same count. It refuses an instant with a fraction of
+ * a second first, which the form has no text for, whatever its count; then where that read would refuse the text, its
+ * length and its digits among it, through the format's {@link WriteRefusal}, and the sink is then as it was. A write
+ * of a {@code String} appends it as given, where a read of it would succeed. A write of the parts also writes into a
+ * {@code byte[]}, from an offset, and answers the index after the text, under the same refusals.
  *
  * <p>Text must not change during a call, and nothing retains it after the call returns.
  */
@@ -439,9 +439,9 @@ public final class EpochSecondsFormat {
     /**
      * Refuses a count the options refuse: its length, handed the count of its text and no text; then its digits or its
      * bounds, handing the refusal the text the write would have appended, which is spelt only here, where it is
-     * refused.
+     * refused. {@link EpochSeconds}' writes are {@link #STANDARD}'s through it.
      */
-    private void check(long seconds) {
+    void check(long seconds) {
         int length = EpochSecondsGrammar.length(seconds);
         int sign = seconds < 0 ? 1 : 0;
         Constraint broken = length < minLength ? Constraint.MIN_LENGTH

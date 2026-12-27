@@ -83,8 +83,11 @@ parsers or the static helpers' reads and writes compiles against it.
   `maxDigits`, are refused for `DateTimeSyntaxException.Reason.DIGIT`; a length or a count the options refuse by the new
   `EpochSecondsConstraintException`, whose `constraint()` is of its own `Constraint`, `MIN_LENGTH`, `MAX_LENGTH`, `MIN`,
   `EXCLUSIVE_MIN`, `MAX` and `EXCLUSIVE_MAX`, and whose `bound()` is a `long`. A format of `allowLeadingZeros(true)`,
-  `maxDigits(15)` and the widest bounds reads RFC 9651's Date after its `@`. `EpochSeconds.text(long)` and
-  `writeText(long, destination, offset)` write any count, `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count
+  `maxDigits(15)` and the widest bounds reads RFC 9651's Date after its `@`. `EpochSeconds.text(long)`,
+  `EpochSeconds.text(Instant)` and `writeText(long, destination, offset)` write as `EpochSecondsFormat.STANDARD.write`
+  does, a count in the years 0000 to 9999, and refuse any other for `MIN` or `MAX` with nothing written, as the hub's
+  `epoch-seconds-writing.written.9` to `.14`, `.17` and `.18` state; a format of wider bounds writes the rest. Before
+  the hub's suite at version 3 these three wrote any count. `EpochSeconds.dateTime` makes the `OffsetDateTime` of a count
   at UTC, and a write of an `Instant` with a fraction of a second is refused by the new `EpochSecondsTextException`, of
   `Reason.FRACTION`, through the write refusal's `unwritable`, and by `EpochSeconds.text(Instant)`.
 - **The write rule, stated.** A value a format's read answers is a value its write writes, and the text reads back
@@ -96,6 +99,16 @@ parsers or the static helpers' reads and writes compiles against it.
   `EpochSecondsConstraintException`. A caller's `switch` expression over it with no `default` fails to compile, for
   "does not cover all possible input values", and adds an arm for `EpochSecondsConstraintException` or a `default`
   arm. Every other enum and sealed base is as 1.0.0 had it.
+- **A refusal for a length carries its text's count.** `DurationConstraintException`, `PeriodConstraintException` and
+  `EpochSecondsConstraintException` have `count()`, the code points of the text a `MIN_LENGTH` or `MAX_LENGTH` was
+  held to: of the text read, or of the text a write would have written; and -1 for every other constraint. It is the
+  `count` the write refusal's `length(format, constraint, count, bound)` is handed, and the hub's suite at version 3
+  states it beside each refusal for a length. Each of the three exceptions allocates 8 bytes more for it: 2,816 bytes
+  for a duration's and a period's, and 2,808 for a count's, in the interpreter.
+- **The conformance suite is at version 3 of the case format.** The tests read the hub at
+  `4d32858912874f189a9810ba309bdf11d41ce7da`, 6,930 cases in 34 files, and pass every one, skipping none: a value is
+  written under the options the case sets, through every write and check of each format, and a refusal's reason or
+  constraint and the count of a length are compared, of a read and of a write.
 
 ## 1.0.0 - 2026-12-17
 

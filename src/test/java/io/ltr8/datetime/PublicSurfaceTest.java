@@ -151,11 +151,11 @@ class PublicSurfaceTest {
         assertEquals(Set.of("constraint()", "bound()"), publicMembers(DateConstraintException.class));
         assertEquals(Set.of("constraint()", "bound()"), publicMembers(TimeConstraintException.class));
         assertEquals(Set.of("constraint()", "bound()"), publicMembers(DateTimeConstraintException.class));
-        assertEquals(Set.of("constraint()", "bound()"), publicMembers(EpochSecondsConstraintException.class));
+        assertEquals(Set.of("constraint()", "bound()", "count()"), publicMembers(EpochSecondsConstraintException.class));
         assertEquals(Set.of("reason()"), publicMembers(DateTimeTextException.class));
         assertEquals(Set.of("reason()", "index()", "detail()"), publicMembers(SpanSyntaxException.class));
-        assertEquals(Set.of("constraint()", "bound()"), publicMembers(DurationConstraintException.class));
-        assertEquals(Set.of("constraint()", "bound()"), publicMembers(PeriodConstraintException.class));
+        assertEquals(Set.of("constraint()", "bound()", "count()"), publicMembers(DurationConstraintException.class));
+        assertEquals(Set.of("constraint()", "bound()", "count()"), publicMembers(PeriodConstraintException.class));
         assertEquals(Set.of("reason()"), publicMembers(SpanTextException.class));
         assertEquals(Set.of("limit()", "bound()", "index()"), publicMembers(DateTimeLimitException.class));
         assertEquals(Set.of("limit()", "bound()", "index()"), publicMembers(SpanLimitException.class));

@@ -248,7 +248,7 @@ class FormatTest {
             long within = random.nextLong(EpochSecondsGrammar.LEAST_DEFAULT, EpochSecondsGrammar.GREATEST_DEFAULT + 1);
             for (EpochSecondsFormat f : List.of(widest, padded)) {
                 String text = written(s -> f.write(s, seconds));
-                assertEquals(EpochSeconds.text(seconds), text);
+                assertEquals(Long.toString(seconds), text);
                 assertEquals(seconds, f.readLong(text));
                 assertEquals(Instant.ofEpochSecond(seconds), f.readInstant(text));
                 assertEquals(text, written(s -> f.write(s, Instant.ofEpochSecond(seconds))));

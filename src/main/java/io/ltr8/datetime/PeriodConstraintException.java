@@ -6,9 +6,9 @@ import java.time.Period;
  * Thrown by a read of {@link PeriodFormat} when the format's options refuse a text for its length, or the period it is,
  * and by its write of a period they refuse, or whose text is outside its lengths: a different type from {@link
  * SpanSyntaxException}, so that text not of the form and what is outside the options are told apart. {@link
- * #constraint()} names the option, and {@link #bound()} the figure a length was held to. The message states the option
- * and its value, the format's own, and nothing of the text or the period refused, so that a refusal is safe to log; it
- * is for reading, and may change.
+ * #constraint()} names the option, and {@link #bound()} the figure a length was held to and {@link #count()} the text's
+ * code points. The message states the option and its value, the format's own, and nothing of the text or the period
+ * refused, so that a refusal is safe to log; it is for reading, and may change.
  */
 public final class PeriodConstraintException extends SpanParserException {
 
@@ -44,12 +44,19 @@ public final class PeriodConstraintException extends SpanParserException {
     private final Constraint constraint;
     /** The option's figure, a length; or 0, where the option is a {@code Period}. */
     private final long figure;
+    /** The code points of the text a length was held to, or -1. */
+    private final long count;
     private final Period value;
 
     PeriodConstraintException(Constraint constraint, long figure) {
+        this(constraint, figure, -1);
+    }
+
+    PeriodConstraintException(Constraint constraint, long figure, long count) {
         super(null);
         this.constraint = constraint;
         this.figure = figure;
+        this.count = count;
         this.value = null;
     }
 
@@ -57,6 +64,7 @@ public final class PeriodConstraintException extends SpanParserException {
         super(null);
         this.constraint = constraint;
         this.figure = 0;
+        this.count = -1;
         this.value = value;
     }
 
@@ -78,5 +86,14 @@ public final class PeriodConstraintException extends SpanParserException {
      */
     public long bound() {
         return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;
+    }
+
+    /**
+     * The code points of the text {@link #constraint()} held to {@link #bound()}, for {@link Constraint#MIN_LENGTH}
+     * and {@link Constraint#MAX_LENGTH}: of the text read, or of the text a write would have written; and -1 for any
+     * other constraint.
+     */
+    public long count() {
+        return count;
     }
 }

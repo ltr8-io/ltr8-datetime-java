@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 
@@ -42,15 +43,17 @@ final class HubEpochSeconds {
     private HubEpochSeconds() {
     }
 
-    /** The format as the suite's README lists it: its options, its two reasons, and the constraints held by default. */
+    /**
+     * The format as the suite's README lists it: its options, its one reason of a read, and the constraints held by
+     * default. Its writer's reason, {@code FRACTION}, is given it with every format's.
+     */
     static Format format() {
         Set<String> constraints = new HashSet<>(BOUNDS);
         constraints.addAll(LENGTHS);
         Set<String> options = new HashSet<>(constraints);
         options.add("allow_leading_zeros");
         options.add("max_digits");
-        return new Format(options, Map.of("DIGIT", true, "FRACTION", false), constraints,
-                Set.of("min", "max", "max_length"));
+        return new Format(options, Map.of("DIGIT", true), constraints, Set.of("min", "max", "max_length"));
     }
 
     /**
@@ -90,7 +93,8 @@ final class HubEpochSeconds {
         if (c.value() != null) {
             written(c, q);
             boolean whole = HubSuite.integer(fields(c.value()).get("nanosecond")) == 0;
-            return q.end(whole && c.written() != null ? Set.of("written", "written of the count") : Set.of("written"));
+            return q.end(whole ? Set.of("writable", "written of the instant", "written of the count")
+                    : Set.of("writable", "written of the instant"));
         }
         EpochSecondsFormat f;
         EpochSecondsFormat fr;
@@ -138,15 +142,15 @@ final class HubEpochSeconds {
         strings(c, q, f);
         triesOfOctets(c, q, c.options() == null ? List.of(f, EpochSecondsFormat.STANDARD) : List.of(f));
         if (c.accepted() != null) {
-            accepted(c, q, f, seconds);
-            formatWrites(c, q, f, seconds);
+            accepted(c, q, seconds);
+            formatWrites(c, q, seconds);
         } else if (c.refused().constraint() != null && BOUNDS.contains(c.refused().constraint())) {
-            judged(c, q, f);
+            judged(c, q);
         }
         Set<String> required = new HashSet<>(Set.of("options", "instant", "long", "text", "valid", "caller",
                 "string"));
         if (c.accepted() != null) {
-            required.addAll(Set.of("writable", "written", "written of the instant"));
+            required.addAll(Set.of("writable", "written of the count", "written of the instant"));
             if (fields(c.accepted()).containsKey("date_time")) {
                 required.add("date_time");
             }
@@ -156,6 +160,11 @@ final class HubEpochSeconds {
 
     /** The format of the case's options; {@code bounds} false leaves its bounds out, for the widest in their place. */
     private static EpochSecondsFormat.Builder formatBuilder(Case c, boolean bounds) {
+        return formatBuilder(c.options(), bounds);
+    }
+
+    private static EpochSecondsFormat.Builder formatBuilder(Map<String, Object> options, boolean bounds) {
+        Case c = new Case("", "", options, null, null, null, null, null, null);
         EpochSecondsFormat.Builder b = EpochSecondsFormat.builder().writeRefusal(HandedWrites.EPOCH_SECONDS);
         if (c.option("allow_leading_zeros") != null) {
             b.allowLeadingZeros((Boolean) c.option("allow_leading_zeros"));
@@ -299,7 +308,7 @@ final class HubEpochSeconds {
 
     private static String written(EpochSecondsFormat f, long seconds) {
         StringBuilder sink = new StringBuilder();
-        HandedWrites.writingValue(s -> s.append(EpochSeconds.text(seconds)), () -> f.write(sink, seconds));
+        HandedWrites.writingValue(s -> s.append(EpochSecondsGrammar.text(seconds)), () -> f.write(sink, seconds));
         return sink.toString();
     }
 
@@ -331,8 +340,7 @@ final class HubEpochSeconds {
         @Override
         public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
-            return new AnsweredRefusal(new Refusal(null, Math.toIntExact(bound), constraint.name(),
-                    false));
+            return new AnsweredRefusal(new Refusal(null, Math.toIntExact(bound), constraint.name(), false, count));
         }
 
         @Override
@@ -488,12 +496,14 @@ final class HubEpochSeconds {
     private static void refused(Questions q, String name, Refusal refusal, Case c, int offset, IntUnaryOperator units) {
         Refusal expected = c.refused();
         String answered = refusal.reason() != null ? refusal.reason() + " at " + (refusal.index() - offset)
-                : "the constraint " + refusal.constraint();
+                : "the constraint " + refusal.constraint() + (refusal.count() == null ? ""
+                : " of the count " + refusal.count());
         if (expected == null) {
             q.differences.add(name + " refused " + answered + ", expected " + c.accepted());
         } else if (expected.reason() != null ? !expected.reason().equals(refusal.reason())
                 || units.applyAsInt(expected.index()) != refusal.index() - offset
-                : !expected.constraint().toUpperCase(Locale.ROOT).equals(refusal.constraint())) {
+                : !expected.constraint().toUpperCase(Locale.ROOT).equals(refusal.constraint())
+                || expected.count() != null && HubWrites.differs(expected.count(), refusal.count())) {
             q.differences.add(name + " refused " + answered + ", expected " + HubSuite.expected(expected)
                     + (expected.index() == null ? "" : " (" + units.applyAsInt(expected.index()) + " in its units)"));
         } else if (expected.constraint() != null && LENGTHS.contains(expected.constraint())) {
@@ -528,8 +538,9 @@ final class HubEpochSeconds {
 
     /**
      * A format's text as given: {@code readString} and {@code tryReadString} answer the text, or refuse as the read
-     * does, whole and over a range, of text and of octets; and a write of the text appends it as given, or refuses as
-     * the read does and appends nothing.
+     * does, whole and over a range, of text and of octets; and a write of the text, by the format and, where the case
+     * sets no option, by {@code STANDARD}, appends it as given, or refuses as the read does, with its count, and
+     * appends nothing; and the check of that write answers as the read does.
      */
     private static void strings(Case c, Questions q, EpochSecondsFormat f) {
         boolean accepts = c.accepted() != null;
@@ -546,15 +557,23 @@ final class HubEpochSeconds {
             quiet(q, "string", "format.tryReadString(text)", f.tryReadString(text), text, accepts);
             quiet(q, "string", "format.tryReadString(text, from, to)", f.tryReadString(buffer, from, to), text,
                     accepts);
-            StringBuilder sink = new StringBuilder(BEFORE);
-            Object wrote = raising(() -> {
-                HandedWrites.writingText(text, () -> f.write(sink, text));
-                return sink.substring(BEFORE.length());
-            });
-            answer(q, given, "string", "format.write(sink, text)", wrote, text, 0, utf16);
-            if (wrote instanceof Refusal && !sink.toString().equals(BEFORE)) {
-                q.differences.add("format.write(sink, text) refused and appended " + HubSuite.show(sink.toString()));
+            for (EpochSecondsFormat writer : c.options() == null ? List.of(f, EpochSecondsFormat.STANDARD) : List.of(f)) {
+                String name = (writer == f ? "format" : "EpochSecondsFormat.STANDARD") + ".write(sink, text)";
+                StringBuilder sink = new StringBuilder(BEFORE);
+                Object wrote = raising(() -> {
+                    if (writer == f) {
+                        HandedWrites.writingText(text, () -> writer.write(sink, text));
+                    } else {
+                        writer.write(sink, text);
+                    }
+                    return sink.substring(BEFORE.length());
+                });
+                answer(q, given, "string", name, wrote, text, 0, utf16);
+                if (wrote instanceof Refusal && !sink.toString().equals(BEFORE)) {
+                    q.differences.add(name + " refused and appended " + HubSuite.show(sink.toString()));
+                }
             }
+            valid(q, "format.isWritable(text)", f.isWritable(text), accepts);
             if (StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
                 byte[] octets = text.getBytes(StandardCharsets.UTF_8);
                 answer(q, given, "string", "format.readString(byte[], from, to)",
@@ -570,49 +589,39 @@ final class HubEpochSeconds {
     }
 
     /**
-     * An accepted count written by the case's format, as a count and as an instant: the case's {@code written}, or,
-     * where that text is outside the case's lengths, as a text led by zeros may be, refused for the length it breaks,
-     * since a format writes only what its read reads, the one exception to the write rule; and the format's
-     * {@code isWritable} of the count, which is false for that length alone, and true where the count is written.
+     * An accepted count written by every parser the case is asked of, as a count, as an instant and into a
+     * {@code byte[]}, with the check of each: the case's {@code written}, or, where that text breaks a length of the
+     * case, set or by default, a refusal for that length with the code points of {@code written} as its count, and the
+     * parser of the case's options but that length writes {@code written}. Where the case sets no option, the plain
+     * writes are asked too.
      */
-    private static void formatWrites(Case c, Questions q, EpochSecondsFormat f, long seconds) {
-        Object min = c.option("min_length");
-        Object max = c.option("max_length");
-        String broken = lengthBroken(c, c.written());
-        Object expected = broken == null ? c.written() : new Refusal(null, broken.equals("MIN_LENGTH")
-                ? HubSuite.integer(min) : max != null ? HubSuite.integer(max) : MAX_LENGTH, broken, false);
-        q.ask("writable");
-        if (f.isWritable(seconds) != (broken == null)) {
-            q.differences.add(HubSuite.differs("format.isWritable", broken == null, f.isWritable(seconds)));
-        }
-        q.ask("written");
-        Object count = raising(() -> written(f, seconds));
-        if (!expected.equals(count)) {
-            q.differences.add(HubSuite.differs("format.write(sink, long)", expected, count));
-        }
-        q.ask("written of the instant");
-        Object instant = raising(() -> {
-            StringBuilder sink = new StringBuilder();
-            Instant written = Instant.ofEpochSecond(seconds);
-            HandedWrites.writingValue(s -> s.append(EpochSeconds.text(written)), () -> f.write(sink, written));
-            return sink.toString();
-        });
-        if (!expected.equals(instant)) {
-            q.differences.add(HubSuite.differs("format.write(sink, Instant)", expected, instant));
+    private static void formatWrites(Case c, Questions q, long seconds) {
+        String broken = lengthBroken(c.options(), c.written(), true);
+        HubWrites.Answer expected = broken == null ? HubWrites.Answer.written(c.written())
+                : HubWrites.Answer.refused(HubWrites.Kind.CONSTRAINT, broken.toUpperCase(Locale.ROOT),
+                        HubWrites.codePoints(c.written()));
+        asks(c.options(), true, q, new HubWrites.Judged(expected, q.differences), seconds, 0);
+        if (broken != null && c.option(broken) != null) {
+            asks(HubWrites.without(c.options(), Set.of(broken)), false, q,
+                    new HubWrites.Judged(HubWrites.Answer.written(c.written()), q.differences), seconds, 0);
         }
     }
 
-    /** The length the case's options refuse {@code text} for, or null where they admit it. */
-    private static String lengthBroken(Case c, String text) {
-        int length = text.length();
-        Object min = c.option("min_length");
-        Object max = c.option("max_length");
-        return min != null && length < HubSuite.integer(min) ? "MIN_LENGTH"
-                : length > (max != null ? HubSuite.integer(max) : MAX_LENGTH) ? "MAX_LENGTH" : null;
+    /**
+     * The length that {@code text} breaks under {@code options}, set or, where {@code defaults}, by default, as the case
+     * names it, or null.
+     */
+    private static String lengthBroken(Map<String, Object> options, String text, boolean defaults) {
+        long length = HubWrites.codePoints(text);
+        Object min = options == null ? null : options.get("min_length");
+        Object max = options == null ? null : options.get("max_length");
+        return min != null && length < HubSuite.integer(min) ? "min_length"
+                : max != null ? (length > HubSuite.integer(max) ? "max_length" : null)
+                : defaults && length > MAX_LENGTH ? "max_length" : null;
     }
 
-    /** An accepted count: its date-time where the case states one, and its text written. */
-    private static void accepted(Case c, Questions q, EpochSecondsFormat p, long seconds) {
+    /** An accepted count's date-time, where the case states one. */
+    private static void accepted(Case c, Questions q, long seconds) {
         Map<String, Object> accepted = fields(c.accepted());
         if (accepted.get("date_time") instanceof String dateTime) {
             q.ask("date_time");
@@ -621,27 +630,16 @@ final class HubEpochSeconds {
                 q.differences.add(HubSuite.differs("dateTime, as DateTimes.text writes it", dateTime, converted));
             }
         }
-        q.ask("written");
-        String text = EpochSeconds.text(seconds);
-        if (!text.equals(c.written())) {
-            q.differences.add(HubSuite.differs("text(long)", c.written(), text));
-        }
-        String writes = writeText(seconds);
-        if (!writes.equals(c.written())) {
-            q.differences.add(HubSuite.differs("writeText", c.written(), writes));
-        }
-        q.ask("written of the instant");
-        String ofInstant = EpochSeconds.text(Instant.ofEpochSecond(seconds));
-        if (!ofInstant.equals(c.written())) {
-            q.differences.add(HubSuite.differs("text(Instant)", c.written(), ofInstant));
-        }
     }
 
     /**
-     * The value of a case refused for a bound, read again with the widest bounds in place of the case's, which the
-     * case's format answers is outside it for the same constraint. A count past the widest bounds has no value read.
+     * The value of a case refused for a bound, read again with the widest bounds in place of the case's, and written
+     * through every write of every parser the case is asked of: each is refused for the case's bound, or, where the
+     * count's text breaks a length the case sets, for that length, whose count is not compared. A count past the
+     * widest bounds has no value read, and is written by nothing.
      */
-    private static void judged(Case c, Questions q, EpochSecondsFormat p) {
+    private static void judged(Case c, Questions q) {
+        HubWrites.again();
         EpochSecondsFormat widest = formatBuilder(c, false).build();
         OptionalLong read = c.octets() != null
                 ? (widest.isValid(c.octets(), 0, c.octets().length)
@@ -650,93 +648,110 @@ final class HubEpochSeconds {
         if (read.isEmpty()) {
             return;
         }
-        q.ask("writable");
-        if (p.isWritable(read.getAsLong())) {
-            q.differences.add(HubSuite.differs("format.isWritable(" + read.getAsLong() + ")", false, true));
-        }
-        Optional<String> broken = Broken.of(out -> p.write(out, read.getAsLong())).map(Enum::name);
-        // The text a write would make is the shortest, so a length it breaks comes before the bound.
-        if (broken.filter(b -> b.endsWith("_LENGTH")).isPresent()
-                && !broken.equals(Optional.ofNullable(lengthBroken(c, EpochSeconds.text(read.getAsLong()))))) {
-            q.differences.add(HubSuite.differs("format.write(" + read.getAsLong() + ")", "its text's length",
-                    broken));
-        } else if (broken.filter(b -> b.endsWith("_LENGTH")).isEmpty()
-                && !broken.equals(Optional.of(c.refused().constraint().toUpperCase(Locale.ROOT)))) {
-            q.differences.add(HubSuite.differs("format.write(" + read.getAsLong() + ")", c.refused().constraint(),
-                    broken));
-        }
+        String set = lengthBroken(c.options(), EpochSecondsGrammar.text(read.getAsLong()), false);
+        HubWrites.Answer expected = set != null
+                ? HubWrites.Answer.refused(HubWrites.Kind.CONSTRAINT, set.toUpperCase(Locale.ROOT), null)
+                : HubWrites.expected(c.refused(), Set.of("FRACTION"), Set.of());
+        asks(c.options(), true, q, new HubWrites.Judged(expected, q.differences), read.getAsLong(), 0);
     }
 
-    /** A case of a {@code value}: the instant it states written, and where it holds no fraction, the count written. */
+    /** A case of a {@code value}: the instant it states, and where it holds no fraction the count, written. */
     private static void written(Case c, Questions q) {
         Map<String, Object> value = fields(c.value());
         long seconds = HubSuite.longValue(value.get("seconds"));
         int nanosecond = HubSuite.integer(value.get("nanosecond"));
-        q.ask("written");
-        String text;
-        try {
-            text = EpochSeconds.text(Instant.ofEpochSecond(seconds, nanosecond));
-        } catch (EpochSecondsTextException e) {
-            if (c.refused() == null || !e.reason().name().equals(c.refused().reason())) {
-                q.differences.add("text(Instant) refused " + e.reason() + ", expected "
-                        + (c.written() != null ? HubSuite.show(c.written()) : HubSuite.expected(c.refused())));
-            }
-            StringBuilder sink = new StringBuilder("ab");
-            try {
-                Instant written = Instant.ofEpochSecond(seconds, nanosecond);
-                HandedWrites.writingValue(s -> s.append(EpochSeconds.text(written)),
-                        () -> WRITER.write(sink, written));
-                q.differences.add("format.write(sink, Instant) wrote " + HubSuite.show(sink.toString()));
-            } catch (EpochSecondsTextException refused) {
-                if (refused.reason() != e.reason() || !sink.toString().equals("ab")) {
-                    q.differences.add("format.write(sink, Instant) refused " + refused.reason() + " and left "
-                            + HubSuite.show(sink.toString()));
-                }
-            }
-            return;
-        }
-        if (c.written() == null) {
-            q.differences.add("text(Instant) wrote " + HubSuite.show(text) + ", expected "
-                    + HubSuite.expected(c.refused()));
-            return;
-        }
-        if (!text.equals(c.written())) {
-            q.differences.add(HubSuite.differs("text(Instant)", c.written(), text));
-        }
-        // A format writes only what a bound may be, so that a count past the widest bound is refused for it.
-        Object expected = seconds < -WIDEST ? new Refusal(null, null, "MIN", false)
-                : seconds > WIDEST ? new Refusal(null, null, "MAX", false) : c.written();
-        Object ofInstant = raising(() -> {
-            StringBuilder sink = new StringBuilder();
-            Instant written = Instant.ofEpochSecond(seconds, nanosecond);
-            HandedWrites.writingValue(s -> s.append(EpochSeconds.text(written)), () -> WRITER.write(sink, written));
-            return sink.toString();
-        });
-        if (!expected.equals(ofInstant)) {
-            q.differences.add(HubSuite.differs("format.write(sink, Instant)", expected, ofInstant));
-        }
-        if (nanosecond == 0) {
-            q.ask("written of the count");
-            Object written = raising(() -> written(WRITER, seconds));
-            if (!expected.equals(written)) {
-                q.differences.add(HubSuite.differs("format.write(sink, long)", expected, written));
-            }
-            String count = EpochSeconds.text(seconds);
-            if (!count.equals(c.written())) {
-                q.differences.add(HubSuite.differs("text(long)", c.written(), count));
-            }
-            String writes = writeText(seconds);
-            if (!writes.equals(c.written())) {
-                q.differences.add(HubSuite.differs("writeText", c.written(), writes));
-            }
-        }
+        HubWrites.Answer expected = HubWrites.expected(c.written(), c.refused(), Set.of("FRACTION"), Set.of());
+        asks(c.options(), true, q, new HubWrites.Judged(expected, q.differences), seconds, nanosecond);
     }
 
-    private static String writeText(long seconds) {
-        byte[] destination = new byte[32];
-        int at = 3;
-        int end = EpochSeconds.writeText(seconds, destination, at);
-        return new String(destination, at, end - at, StandardCharsets.US_ASCII);
+    /**
+     * Every write of each parser a case is asked of, of {@code seconds} and {@code nanosecond}: the format made with
+     * {@code options}, through the library's refusal, which must be handed the text the write would have appended, and
+     * through a caller's, which answers what it is handed; and, where {@code plain} and no option is set,
+     * {@code STANDARD} and the plain writes, {@code EpochSeconds.text} and {@code writeText}. Each writes the instant,
+     * and, where it holds no fraction, the count, into a sink and into a {@code byte[]}, and checks each.
+     */
+    private static void asks(Map<String, Object> options, boolean plain, Questions q, HubWrites.Judged j, long seconds,
+            int nanosecond) {
+        Instant instant = Instant.ofEpochSecond(seconds, nanosecond);
+        boolean whole = nanosecond == 0;
+        Consumer<StringBuilder> spelling = s -> {
+            if (!whole) {
+                throw new EpochSecondsTextException(EpochSecondsTextException.Reason.FRACTION);
+            }
+            s.append(EpochSecondsGrammar.text(seconds));
+        };
+        List<Object[]> parsers = new ArrayList<>();
+        parsers.add(new Object[] {"format", formatBuilder(options, true).build(), true});
+        parsers.add(new Object[] {"format of a caller's refusal",
+                formatBuilder(options, true).writeRefusal(HubWrites.Answering.EPOCH_SECONDS).build(), false});
+        boolean standard = plain && options == null;
+        if (standard) {
+            parsers.add(new Object[] {"EpochSecondsFormat.STANDARD", EpochSecondsFormat.STANDARD, false});
+        }
+        for (Object[] p : parsers) {
+            String n = (String) p[0];
+            EpochSecondsFormat f = (EpochSecondsFormat) p[1];
+            boolean handed = (Boolean) p[2];
+            Consumer<Runnable> run = write -> {
+                if (handed) {
+                    HandedWrites.writingValue(spelling, write);
+                } else {
+                    write.run();
+                }
+            };
+            if (whole) {
+                q.ask("written of the count");
+                j.write(n + ".write(sink, long)", s -> run.accept(() -> f.write(s, seconds)));
+                j.octets(n + ".write(byte[], offset, long)", o -> {
+                    int[] end = new int[1];
+                    run.accept(() -> end[0] = f.write(o, HubWrites.AT, seconds));
+                    return end[0];
+                });
+                q.ask("writable");
+                j.check(n + ".isWritable(long)", f.isWritable(seconds));
+            }
+            q.ask("written of the instant");
+            j.write(n + ".write(sink, Instant)", s -> run.accept(() -> f.write(s, instant)));
+            q.ask("writable");
+            j.check(n + ".isWritable(Instant)", f.isWritable(instant));
+        }
+        if (standard) {
+            if (whole) {
+                j.write("EpochSeconds.text(long)", s -> s.append(EpochSeconds.text(seconds)));
+                j.octets("EpochSeconds.writeText(long, byte[], offset)",
+                        o -> EpochSeconds.writeText(seconds, o, HubWrites.AT));
+            }
+            j.write("EpochSeconds.text(Instant)", s -> s.append(EpochSeconds.text(instant)));
+        }
+        j.require(required(standard, whole));
+    }
+
+    /**
+     * The entry points {@link #asks} must ask, named apart from the asking, so that a runner which leaves one out
+     * fails: of each parser, the writes of the instant and, where it is whole, of the count, and the check of each;
+     * and the plain writes where no option is set.
+     */
+    private static List<String> required(boolean standard, boolean whole) {
+        List<String> names = new ArrayList<>();
+        List<String> parsers = new ArrayList<>(List.of("format", "format of a caller's refusal"));
+        if (standard) {
+            parsers.add("EpochSecondsFormat.STANDARD");
+        }
+        for (String p : parsers) {
+            names.addAll(List.of(p + ".write(sink, Instant)", p + ".isWritable(Instant)"));
+            if (whole) {
+                names.addAll(List.of(p + ".write(sink, long)", p + ".write(byte[], offset, long)",
+                        p + ".isWritable(long)"));
+            }
+        }
+        if (standard) {
+            names.add("EpochSeconds.text(Instant)");
+            if (whole) {
+                names.addAll(List.of("EpochSeconds.text(long)", "EpochSeconds.writeText(long, byte[], offset)"));
+            }
+        }
+        return names;
     }
 
     @SuppressWarnings("unchecked")
@@ -755,7 +770,7 @@ final class HubEpochSeconds {
             boolean length = e.constraint() == EpochSecondsConstraintException.Constraint.MIN_LENGTH
                     || e.constraint() == EpochSecondsConstraintException.Constraint.MAX_LENGTH;
             return new Refusal(null, length || e.bound() != -1 ? Integer.valueOf(Math.toIntExact(e.bound())) : null,
-                    e.constraint().name(), false);
+                    e.constraint().name(), false, e.count() < 0 ? null : e.count());
         }
     }
 }

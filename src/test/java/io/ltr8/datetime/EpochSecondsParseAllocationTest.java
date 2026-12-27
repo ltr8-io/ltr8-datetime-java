@@ -137,12 +137,12 @@ class EpochSecondsParseAllocationTest {
                 REFUSED));
         ledger.throwsAtMost("EpochSecondsFormat.STANDARD.read outside its bounds \"" + OUTSIDE + "\"",
                 EpochSecondsConstraintException.class, () -> sink = EpochSecondsFormat.STANDARD.readInstant(OUTSIDE),
-                2800);
+                2808);
         ledger.none("EpochSecondsFormat.STANDARD.tryReadLong outside its bounds", () ->
                 sink = EpochSecondsFormat.STANDARD.tryReadLong(OUTSIDE));
         ledger.throwsAtMost("EpochSecondsFormat.STANDARD.read refused for its length",
                 EpochSecondsConstraintException.class,
-                () -> sink = EpochSecondsFormat.STANDARD.readInstant(LONG), 2800);
+                () -> sink = EpochSecondsFormat.STANDARD.readInstant(LONG), 2808);
         ledger.none("EpochSecondsFormat.STANDARD.isValid refused for its length", () ->
                 sink = EpochSecondsFormat.STANDARD.isValid(LONG));
 
@@ -162,7 +162,7 @@ class EpochSecondsParseAllocationTest {
         ledger.noneBeyond("the same, .readInstant", () -> sink = CONFIGURED.readInstant(COUNT_TEXT), instant);
         ledger.none("the same, .isValid", () -> sink = CONFIGURED.isValid(COUNT_TEXT));
         ledger.throwsAtMost("the same, .readInstant outside its bounds", EpochSecondsConstraintException.class,
-                () -> sink = CONFIGURED.readInstant("2000000000"), 2800);
+                () -> sink = CONFIGURED.readInstant("2000000000"), 2808);
         ledger.none("the same, .tryReadLong outside its bounds", () -> sink = CONFIGURED.tryReadLong("2000000000"));
         ledger.none("a configured format reading the caller's functions, outside",
                 answered(() -> sink = CONFIGURED_READING.readValue("2000000000", COUNT)));

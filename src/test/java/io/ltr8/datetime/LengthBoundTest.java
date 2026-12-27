@@ -280,6 +280,55 @@ class LengthBoundTest {
                 () -> PeriodFormat.builder().minLength(5).build().readPeriod(octets, 1, 4)).bound());
     }
 
+    /**
+     * A refusal for a length, thrown by a read or a write, carries the count its text was held to: of a read, the text's
+     * code points, a pair one and of octets a maximal subpart one; of a write, the text the write would have written.
+     * A refusal for any other constraint carries -1.
+     */
+    @Test
+    void aLengthRefusalCarriesTheCountOfItsText() {
+        String longest = "P" + "0".repeat(511) + "1D";
+        assertEquals(514, assertThrows(DurationConstraintException.class,
+                () -> DurationFormat.builder().maxLength(512).build().readDuration(longest)).count());
+        assertEquals(514, assertThrows(
+                PeriodConstraintException.class, () -> PeriodFormat.STANDARD.readPeriod(longest)).count());
+        assertEquals(3, assertThrows(DurationConstraintException.class,
+                () -> DurationFormat.builder().minLength(5).build().readDuration("P1D")).count());
+        String pairs = "P" + "\uD83D\uDE00".repeat(64);
+        DurationConstraintException ofPairs = assertThrows(DurationConstraintException.class,
+                () -> DurationFormat.STANDARD.readDuration(pairs));
+        assertEquals(65, ofPairs.count());
+        assertEquals(64, ofPairs.bound());
+        byte[] subparts = new byte[66];
+        java.util.Arrays.fill(subparts, (byte) 0xE2);
+        assertEquals(66, assertThrows(EpochSecondsConstraintException.class,
+                () -> EpochSecondsFormat.STANDARD.readLong(subparts, 0, subparts.length)).count());
+        assertEquals(5, assertThrows(DurationConstraintException.class,
+                () -> written(s -> DurationFormat.builder().maxLength(3).build().write(s, Duration.ofDays(1)))).count());
+        assertEquals(3, assertThrows(PeriodConstraintException.class,
+                () -> written(s -> PeriodFormat.builder().minLength(4).build().write(s, Period.ofMonths(12)))).count());
+        assertEquals(11, assertThrows(EpochSecondsConstraintException.class,
+                () -> written(s -> EpochSecondsFormat.builder().maxLength(10).build().write(s, -1_700_000_000L)))
+                .count());
+        assertEquals(4, assertThrows(DurationConstraintException.class,
+                () -> written(s -> DurationFormat.builder().maxLength(3).build().write(s, "PT1H"))).count());
+        assertEquals(-1, assertThrows(DurationConstraintException.class,
+                () -> DurationFormat.builder().multipleOf(Duration.ofMinutes(15)).build().readDuration("PT10M")).count(
+                ));
+        assertEquals(-1, assertThrows(PeriodConstraintException.class,
+                () -> PeriodFormat.builder().max(Period.ofYears(1)).build().readPeriod("P2Y")).count());
+        assertEquals(-1, assertThrows(EpochSecondsConstraintException.class,
+                () -> EpochSecondsFormat.STANDARD.readLong("253402300800")).count());
+        assertEquals(-1, assertThrows(EpochSecondsConstraintException.class,
+                () -> written(s -> EpochSecondsFormat.STANDARD.write(s, 253_402_300_800L))).count());
+    }
+
+    private static String written(java.util.function.Consumer<StringBuilder> write) {
+        StringBuilder sink = new StringBuilder();
+        write.accept(sink);
+        return sink.toString();
+    }
+
     @Test
     void lengthsThatAdmitNothingOrPastTheGreatestAreRefused() {
         assertEquals(List.of("minLength is negative: -1", "minLength is negative: -1"), refused(-1, 64));

@@ -135,7 +135,8 @@ as given, each with its `tryRead` and the range forms, and `isValid` beside them
 | `readLong` | the count, a `long`, which allocates nothing | `7` |
 | `readString` | the text as given, judged by every option | `"007"` |
 
-The count's own text, `-` and digits with no leading zero, is `EpochSeconds.text(readLong(text))`.
+The count's own text, `-` and digits with no leading zero, is `EpochSeconds.text(readLong(text))` of a count in the
+years 0000 to 9999, and the format's own `write(sink, readLong(text))` of any count it reads.
 
 ```java
 Instant at = EpochSecondsFormat.STANDARD.readInstant("1659578233");    // 2022-08-04T01:57:13Z
@@ -185,8 +186,11 @@ date-time all the same, of a year a format's write refuses for `YEAR`.
 
 **The writer** is the format's `write(sink, long)`, `write(sink, Instant)` and `write(destination, offset, long)`,
 which write a count within the format's bounds and refuse the rest, as its read would. `EpochSeconds.text(long)`,
-`EpochSeconds.text(Instant)` and `EpochSeconds.writeText(long, byte[], int)` write every count, those past the widest
-bounds among them, which no format writes. An `Instant` with a fraction of a second is refused, an
+`EpochSeconds.text(Instant)` and `EpochSeconds.writeText(long, byte[], int)` write as `EpochSecondsFormat.STANDARD`
+does: a count in the years 0000 to 9999, -62,167,219,200 to 253,402,300,799, and an
+`EpochSecondsConstraintException` for `MIN` or `MAX` of any other, with nothing written. A count past those years is
+written by a format of wider bounds, `-999999999999999` to `999999999999999` at the widest. An `Instant` with a
+fraction of a second is refused first, whatever its count, an
 `EpochSecondsTextException` for `Reason.FRACTION`, and not cut to whole seconds. It is the count's own exception, so
 that a caller of RFC 3339 switches over `DateTimeTextException`'s `YEAR` and `OFFSET_SECONDS` and no reason its writes
 cannot give.
@@ -279,9 +283,12 @@ grow with the text. The refusal
 is a `DurationConstraintException`, a `PeriodConstraintException` or an `EpochSecondsConstraintException`, and no
 syntax refusal. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, its `bound()` is the figure, and its message states
-it, as `the text is longer than maxLength, 64 code points`. A text over a `maxLength` of 512, the most it may be set to,
-can be moved no further: its receiver tells so by `bound()`. Every other constraint refusal, of a value and not a text's
-length, answers `bound()` with -1, a date's, a time's and a date-time's among them.
+it, as `the text is longer than maxLength, 64 code points`. Its `count()` is the text's length in code points, of the
+text read or, of a write, of the text the write would have written: `PT24H` under a `maxLength` of 3 is refused with
+`bound()` 3 and `count()` 5. A text over a `maxLength` of 512, the most it may be set to, can be moved no further: its
+receiver tells so by `bound()`. Every other constraint refusal, of a value and not a text's length, answers `bound()`
+with -1, a date's, a time's and a date-time's among them, and a duration's, a period's and a count's answer `count()`
+with -1.
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new kind of refusal
 is a change a caller sees too ([Refusals](#refusals)).
 
@@ -619,7 +626,8 @@ parts, are refused through the write refusal's `unwritable`, a `DateTimeTextExce
 | `EpochSeconds.parseLong(text)` / `tryParseLong` | `EpochSecondsFormat.STANDARD.readLong(text)` / `tryReadLong` |
 | `EpochSeconds.parseText(text)` / `tryParseText` | `EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(text))`, or of `tryReadLong` |
 | `EpochSeconds.isValid(text)` | `EpochSecondsFormat.STANDARD.isValid(text)` |
-| `EpochSeconds.text(long)`, `text(Instant)`, `writeText(long, byte[], int)`, `dateTime(long)` | the same; a format's `write` writes a count within its bounds |
+| `EpochSeconds.text(long)`, `text(Instant)`, `writeText(long, byte[], int)` | the same, which now refuse a count outside the years 0000 to 9999 for `MIN` or `MAX`, as `EpochSecondsFormat.STANDARD.write` does; a format of wider bounds writes the rest |
+| `EpochSeconds.dateTime(long)` | the same |
 
 ## What a parse allocates
 
@@ -630,8 +638,9 @@ the value** is what a successful call allocates and drops: its bytes less those 
 everything it allocates. A thrown refusal is the exception, its message and its stack trace, most of it the stack
 trace, which grows with the caller's stack: these were measured with the parse called from a frame 104 deep, as the
 trace counts frames. A constraint exception's message is made when it is asked for, so its refusal is the exception
-and its stack trace: 2,800 bytes for a date and a count, and 2,808 for a time, a date-time, a duration and a period,
-whose exception holds its figure as a `long`.
+and its stack trace: 2,800 bytes for a date, 2,808 for a time and a date-time, whose exception holds its figure as a
+`long`, and for a count, whose holds the count of a length's text as a `long`, and 2,816 for a duration and a period,
+whose holds both.
 
 The text is read by index and never copied short of a refusal, so a whole text, a range `[from, to)`, a
 `CharSequence` that is not a `String` and a range of a `byte[]` cost the same; each is measured, and each gives the
@@ -658,12 +667,12 @@ figure in its row.
 | `DurationFormat.STANDARD.readDuration` | `Duration` (24) | 0 | 2,864 | |
 | `DurationFormat.STANDARD.tryReadDuration` | `Optional<Duration>` | 16 | | 0 |
 | `DurationFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a configured `DurationFormat`, `.readDuration` | `Duration` (24) | 0 | 2,808, off its step | |
+| a configured `DurationFormat`, `.readDuration` | `Duration` (24) | 0 | 2,816, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `PeriodFormat.STANDARD.readPeriod` | `Period` (24) | 0 | 2,952 | |
 | `PeriodFormat.STANDARD.tryReadPeriod` | `Optional<Period>` | 16 | | 0 |
 | `PeriodFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a configured `PeriodFormat`, `.readPeriod` | `Period` (24) | 0 | 2,808, off its step | |
+| a configured `PeriodFormat`, `.readPeriod` | `Period` (24) | 0 | 2,816, off its step | |
 | the same format, `.tryRead…` / `.isValid` | | 16 / 0 | | 0 |
 | `EpochSecondsFormat.STANDARD.readLong` | `long` | 0 | 2,872 | |
 | `EpochSecondsFormat.STANDARD.tryReadLong` | `OptionalLong` | 24: the `OptionalLong` | | 0 |
@@ -671,13 +680,13 @@ figure in its row.
 | `EpochSecondsFormat.STANDARD.tryReadInstant` | `Optional<Instant>` | 16 | | 0 |
 | a format's `readString` of a whole `String` | the same `String` | 0 | | 0 |
 | `EpochSecondsFormat.STANDARD.isValid` | `boolean` | 0 | | 0 |
-| a bounded `EpochSecondsFormat`, `.readInstant` / `.readLong` | | 0 | 2,800, outside its bounds | |
+| a bounded `EpochSecondsFormat`, `.readInstant` / `.readLong` | | 0 | 2,808, outside its bounds | |
 | an `EpochSecondsFormat` of `maxDigits`, `.readInstant` / `.readLong` | | 0 | 2,872, past its digits | |
 | the same format, `.tryReadInstant` / `.tryReadLong` / `.isValid` | | 16 / 24 / 0 | | 0 |
 | any format, `.readValue` of a caller's function, built with a caller's refusal answering an exception made once | what the function returns | 0 | | 0, and 0 for a bound |
 | the same, of a `byte[]` | | 0 | | 16: the view the refusal is handed |
 | the same format, `.tryReadValue` | `Optional` of what the value function returns | 16: the `Optional` | | 0 |
-| a duration, a period or a count of seconds past the bound on its length, by any of these | | | 2,808, and 2,800 for a count | 0, and 16 for a caller's refusal of a `byte[]` |
+| a duration, a period or a count of seconds past the bound on its length, by any of these | | | 2,816, and 2,808 for a count | 0, and 16 for a caller's refusal of a `byte[]` |
 | a time or a date-time past a limit, by a read: a fraction of ten digits | | | 2,976 | 0 |
 | a duration past its magnitude, `P106752D`, by a read | | | 2,944 | 0 |
 | a period past its months, `P2147483648M`, by a read | | | 2,952 | 0 |
@@ -705,8 +714,8 @@ back by the offset. Here the value is counted with its offset already made:
 these. `isWritable` allocates nothing, true or false, of a value and of the parts.
 
 The caller's functions measured capture nothing and build nothing; a caller's refusal answers one exception, made once
-without a stack trace. `EpochSeconds.text` allocates the `String` it returns and nothing beyond it, the `String`
-being the one the count is written in.
+without a stack trace. `EpochSeconds.text` of a count it writes allocates the `String` it returns and nothing beyond
+it, the `String` being the one the count is written in.
 
 Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and class pointers and without compact
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
