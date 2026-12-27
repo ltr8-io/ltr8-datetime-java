@@ -173,7 +173,7 @@ judged first, then the form, then the bounds.
 
 **A format answers through a caller's functions**, as every other format does: `readValue(text, value)` makes its
 value with an `EpochSecondsValue`, `of(long seconds)`, and a format built with `readRefusal` answers a refusal with
-the exception its `EpochSecondsFormat.ReadRefusal` returns, whose `syntax`, `length` and `constraint` take what the
+the exception its `EpochSecondsFormat.ReadRefusal` returns, whose `syntax`, `length` and `bound` take what the
 other formats' do, and whose `maxDigits` is handed a digit past `maxDigits` with the bound and its index, which the
 library's own refusal throws as `DIGIT` at that index. Every read of the format refuses through it, and its `tryRead`
 forms answer a refusal empty.
@@ -390,7 +390,7 @@ period.
 A caller that builds its own value gives a value function at the read, `readValue(text, value)`, and one that answers a
 refusal with its own exception gives the builder a refusal, `readRefusal(refusal)`, and for writes
 `writeRefusal(refusal)`. The value function receives the fields as primitives. A read refusal has a method for each
-kind, told what the text was refused for: `syntax`, the reason and index; `constraint`, the option broken and its
+kind, told what the text was refused for: `syntax`, the reason and index; `bound`, the option broken and its
 value, the bound; a time's, a date-time's and a duration's `fractionDigits`, the digits it was held to; a time's, a
 date-time's, a duration's and a period's `limit`, the limit, its bound and the index; a duration's, a period's and a
 count's `length`, the option, the text's length and the bound; and a count's `maxDigits`, the bound and the index. Each
@@ -423,39 +423,41 @@ refusal where it wants the reason and the index.
 **A write refusal is handed text, and never the value.** A write of a `String` hands the caller's own text, the same
 reference. A write of a value or of parts hands the text the write would have appended had it not been refused: the
 format's spelling applied, its zero offset as `Z` or `-00:00` among it, and its bounds ignored, since the value broke
-one. That text is spelt only when the refusal is called, never by a write that succeeds and never by `isWritable`, so
-a refused write of a value allocates its text and nothing else (below). A value the form has no text for, a year of
-10000, an offset with seconds, a period with days, is handed nothing of the value: `unwritable` is handed the format
-and the reason alone. The library's own refusal holds nothing of what it is handed; a caller whose data may be logged
-words its own message from the text.
+one. That text is spelt only when the refusal is called, never by a write that succeeds and never by `isWritable`, so a
+refused write of a value allocates its text and nothing else (below). A value the form has no text for, a year of 10000,
+an offset with seconds, a period with days, is handed nothing of the value: `unwritable` is handed the format and the
+reason alone. A write's `length` is handed no text, of a `String` or of a value, but the format, the constraint, the
+count and the bound, so a write refused for its length spells nothing. The library's own refusal holds nothing of what
+it is handed; a caller whose data may be logged words its own message from the text.
 
 **Every refusal method is handed the format that refused**, after the text, and the range of a read, and before the
 reason, the constraint or the limit, so that a caller's refusal reads the options back from it. Each format nests its
 own pair, so the argument is typed: a `DurationFormat` to a duration's refusal, never `Object`. **The bound broken is
 handed in its own type**: a `LocalDate`, an `OffsetTime`, an `OffsetDateTime`, a `Duration` or a `Period`, a count's
-`long`, and a figure, a length or the digits, as a `long`. A length has its own method, `length`, on both refusals of a
-duration, a period and a count, handed the constraint, `MIN_LENGTH` or `MAX_LENGTH`, the text's length in code points,
-counted only then, a range of octets as UTF-8, and the bound in force. `fractionDigits` has its own, since its bound is
-a count of digits and not a value; so `constraint` is handed a bound or a step, of the value's type, and never
-`MIN_LENGTH`, `MAX_LENGTH` or `FRACTION_DIGITS`. The read refusal's methods:
+`long`, and a figure, a length or the digits, as a `long`. A value's bound or step goes to `bound`. A length has its own
+method, `length`, on both refusals of a duration, a period and a count, handed the constraint, `MIN_LENGTH` or
+`MAX_LENGTH`, the text's length in code points, counted only then, a range of octets as UTF-8, and the bound in force.
+`fractionDigits` has its own, since its bound is a count of digits and not a value; so `bound` never receives
+`MIN_LENGTH`, `MAX_LENGTH` or `FRACTION_DIGITS`, and no method is left for a constraint with no figure. The read
+refusal's methods:
 
 | Method | Reached by | A caller does with it |
 |---|---|---|
 | `syntax(text, from, to, format, reason, index)` | every read of a text not of the form | says what was wrong and where |
-| `constraint(text, from, to, format, constraint, bound)` | a value outside a bound or off a step | names the bound and its value |
+| `bound(text, from, to, format, constraint, bound)` | a value outside a bound or off a step | names the bound and its value |
 | `fractionDigits(text, from, to, format, bound)` | a time's, a date-time's or a duration's fraction past `fractionDigits` | names the digits allowed |
 | `length(text, from, to, format, constraint, count, bound)` | a duration's, a period's or a count's text outside its lengths | states the length found and the one allowed |
 | `limit(text, from, to, format, limit, bound, index)` | a time, a date-time, a duration or a period past a limit | tells the caller to read with another type |
 | `maxDigits(text, from, to, format, bound, index)` | a count of more digits than `maxDigits` | names the digits allowed, as RFC 9651's fifteen |
 
-The write refusal's, each handed the text described above:
+The write refusal's, each but `length` and `unwritable` handed the text described above:
 
 | Method | Reached by | A caller does with it |
 |---|---|---|
 | `syntax(text, format, reason, index)` | a `String` written, which the read refuses; no write of a value | says what was wrong and where |
-| `constraint(text, format, constraint, bound)` | a `String`, a value or parts outside a bound or off a step | names the field's facet and its value |
+| `bound(text, format, constraint, bound)` | a `String`, a value or parts outside a bound or off a step | names the field's facet and its value |
 | `fractionDigits(text, format, bound)` | the same, past `fractionDigits`: a time's, a date-time's and a duration's | names the digits allowed |
-| `length(text, format, constraint, count, bound)` | a duration's, a period's or a count's text outside its lengths | states the length and the bound; the text is short, at most 40 code points |
+| `length(format, constraint, count, bound)` | a duration's, a period's or a count's `String`, value or parts whose text is outside its lengths; it is handed no text | states the length and the bound |
 | `limit(text, format, limit, bound, index)` | a `String` written past a limit; no write of a value | as the read's |
 | `maxDigits(text, format, bound, index)` | a count, an `Instant` or a `String` of more digits than `maxDigits` | as the read's |
 | `unwritable(format, reason)` | a value, or parts, the form has no text for | says which part has no text; the caller holds the value |
@@ -469,7 +471,7 @@ every case's ranged read).
 
 ```java
 DateFormat.WriteRefusal named = new DateFormat.WriteRefusal() {
-    public RuntimeException constraint(CharSequence text, DateFormat format, DateConstraintException.Constraint c,
+    public RuntimeException bound(CharSequence text, DateFormat format, DateConstraintException.Constraint c,
             LocalDate bound) {
         return new IllegalStateException("the field's date " + text + " breaks " + c + " " + bound);   // its own
     }
@@ -567,7 +569,7 @@ value, or the write is refused through `unwritable`; then the options, in judgin
 
 | A format's write refuses | For |
 |---|---|
-| a value an option refuses | the format's constraint, by `writeRefusal.constraint` or `fractionDigits`, handed the text it would write |
+| a value an option refuses | the format's constraint, by `writeRefusal.bound` or `fractionDigits`, handed the text it would write |
 | a text whose length is outside `minLength` and `maxLength`: `PT24H` under `maxLength(3)`, though `P1D` reads | the same, by `writeRefusal.length` |
 | a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.maxDigits`, handed the text it would write |
 | a `String` the read refuses | the read's reason and index, constraint or limit, each handed the caller's text |
@@ -682,7 +684,7 @@ figure in its row.
 | a format's `write` of the parts into a `byte[]`, and `EpochSeconds.writeText` | the index after it | 0 | | |
 | a format's `write` of a value, its parts or a `String`, into a `StringBuilder` with room | | 0 | | |
 | a duration's `readLong`, a period's `readInt` | `long`, `int` | 0 | | |
-| a format's refused `write` of a `String`, or of a value with no text, through a caller's refusal answering an exception made once | | | | 0 |
+| a format's refused `write` of a `String`, of a value past a length, or of a value with no text, through a caller's refusal answering an exception made once | | | | 0 |
 | a format's refused `write` of a value or its parts, the same | | | | the text it hands: 112 for a date, 136 for a time, 152 for a date-time, 144 for an instant, 128 for a duration, 104 for a period, 48 to 56 for a count |
 
 **A time or a date-time allocates more for some offsets.** An offset of a whole number of quarter hours, as the

@@ -260,12 +260,13 @@ Each is easy to break silently; the test that holds it is named.
   (`RefusalHoldsNothingOfTheTextTest`).
 - No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do, and
   every method answers an exception, never a value (`FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
-- A write refusal is handed text and never the value: a write of a `String` the caller's own text, the same
-  reference, and a write of a value or of parts the text it would have appended, under the format's spelling and its
-  zero offset, its bounds ignored, spelt only when the refusal is called; `unwritable` is handed nothing of the value
-  (`SecondPassTest`, `FormatTest`; the suite's runners hold it of every refused write, through `HandedWrites`). One
-  method is left of each kind. A refused write of a text, or of a value with no text, through a refusal answering an
-  exception made once allocates nothing, and one of a value or of parts allocates the text it hands and nothing else
+- A write refusal is handed text and never the value: a write of a `String` the caller's own text, the same reference,
+  and a write of a value or of parts the text it would have appended, under the format's spelling and its zero offset,
+  its bounds ignored, spelt only when the refusal is called; a write's `length` is handed no text but the format, the
+  constraint, the count and the bound; `unwritable` is handed nothing of the value (`SecondPassTest`, `FormatTest`; the
+  suite's runners hold it of every refused write, through `HandedWrites`). One method is left of each kind. A refused
+  write of a text, of a value past a length, or of a value with no text, through a refusal answering an exception made
+  once allocates nothing, and one of a value or of parts allocates the text it hands and nothing else
   (`FormatParseAllocationTest.aRefusedWriteOfATextOrOfNoTextAllocatesNothing`,
   `aRefusedWriteOfAValueAllocatesOnlyTheTextItHands`); the library's own refusal holds nothing of what it is handed
   (`RefusalHoldsNothingOfTheTextTest.noWriteRefusalHoldsWhatItIsHanded`).
@@ -276,7 +277,7 @@ Each is easy to break silently; the test that holds it is named.
   handed in its own type, a step as the bound; a length is `length`, on both refusals of a duration, a period and a
   count, handed the constraint, the text's length in code points, counted only then and a range of octets as UTF-8,
   and the bound in force; `FRACTION_DIGITS` is `fractionDigits` and a count's digit past `maxDigits` is `maxDigits`,
-  so `constraint` never receives `MIN_LENGTH`, `MAX_LENGTH` or `FRACTION_DIGITS`
+  and a value's bound or step is `bound`, so no method is left for a constraint with no figure
   (`RefusalHandedTheFormatTest`, `SecondPassTest`, `FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
 - A write by parts checks in one order: a part no value has is an `IllegalArgumentException`, then a value the form
   cannot spell is `unwritable`, then the options in judging order; `isWritable` judges in the same order

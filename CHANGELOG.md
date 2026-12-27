@@ -16,19 +16,22 @@ port; its patch is this port's own.
   builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, which a write given no `ZeroOffset` spells an offset
   of zero by. `STANDARD` of each is the format of no option.
 - **A write refusal is handed text, and never the value** (the same experiment). Each method of each
-  `XFormat.WriteRefusal` but `unwritable` takes a `CharSequence` first: a write of a `String` hands the caller's own
-  text, the same reference, and a write of a value or of parts the text the write would have appended, its zero offset
-  among it, spelt only when the refusal is called. So a refused write of a value allocates its text, 48 to 152 bytes,
-  and nothing else; a write that succeeds and `isWritable` spell nothing. `unwritable(format, reason)` is handed
-  nothing of a value the form has no text for. The overloads of each method by the value's shape are gone: one method
-  of each kind is left. The library's own refusal, and its exceptions, hold nothing of the text.
-- **A refusal is handed the bound it broke, in the bound's own type** (the same experiment). A read's and a write's
-  `constraint` are handed the bound or the step, a `LocalDate`, an `OffsetTime`, an `OffsetDateTime`, a `Duration`, a
-  `Period` or a count's `long`, where a read's was handed the value's fields; `FRACTION_DIGITS` has a method of its
-  own, `fractionDigits(…, format, long bound)`, on a time's, a date-time's and a duration's refusals, and a count's
-  digit past `maxDigits` has `maxDigits(…, format, long bound, int index)`, which the library's own refusal throws as
-  `DIGIT` at that index, as before. `length` is handed the text's length in code points before the bound,
-  `length(…, format, constraint, long count, long bound)`, counted only when it is called.
+  `XFormat.WriteRefusal` but `length` and `unwritable` takes a `CharSequence` first: a write of a `String` hands the
+  caller's own text, the same reference, and a write of a value or of parts the text the write would have appended, its
+  zero offset among it, spelt only when the refusal is called. So a refused write of a value allocates its text, 48 to
+  152 bytes, and nothing else; a write that succeeds and `isWritable` spell nothing. `unwritable(format, reason)` is
+  handed nothing of a value the form has no text for, and a write's `length(format, constraint, long count, long bound)`
+  no text, of a `String` or of a value, so a write refused for its length spells nothing. The overloads of each method
+  by the value's shape are gone: one method of each kind is left. The library's own refusal, and its exceptions, hold
+  nothing of the text.
+- **A refusal is handed the bound it broke, in the bound's own type, and `constraint` is named `bound`** (the same
+  experiment). A read's and a write's `bound` are handed the bound or the step, a `LocalDate`, an `OffsetTime`, an
+  `OffsetDateTime`, a `Duration`, a `Period` or a count's `long`, where a read's was handed the value's fields;
+  `FRACTION_DIGITS` has a method of its own, `fractionDigits(…, format, long bound)`, on a time's, a date-time's and a
+  duration's refusals, and a count's digit past `maxDigits` has `maxDigits(…, format, long bound, int index)`, which the
+  library's own refusal throws as `DIGIT` at that index, as before. No method is left for a constraint with no figure,
+  so `constraint` is gone. A read's `length` is handed the text's length in code points before the bound, `length(…,
+  format, constraint, long count, long bound)`, counted only when it is called.
 - **A read's refusal is handed the very sequence the read was given** (the same experiment), the same reference, with
   the range; a read of a `byte[]` hands a view of the same array, made only then.
 - **Every format writes a text it can check** (the same experiment): `isWritable(CharSequence)`, which answers as
