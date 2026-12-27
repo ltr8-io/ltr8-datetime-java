@@ -130,7 +130,7 @@ class HubVectorsTest {
             "FRACTION_LENGTH", Set.of(9L));
 
     /** What the suite at {@code SUITE_PIN} comes to: the cases asked, and none skipped. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(6930, Map.of());
+    private static final Counts COUNTS = new Counts(6932, Map.of());
 
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
@@ -371,7 +371,7 @@ class HubVectorsTest {
     }
 
     /** One read's answer, fields or a refusal, against the case's; {@code units} takes the case's index to its own. */
-    private static void same(String name, Object answer, Case c, int offset, IntUnaryOperator units,
+    static void same(String name, Object answer, Case c, int offset, IntUnaryOperator units,
             List<String> differences) {
         if (answer instanceof Refusal refusal) {
             refused(name, refusal, c, offset, units, differences);
@@ -382,7 +382,7 @@ class HubVectorsTest {
         }
     }
 
-    private static void sameHost(String name, Object answer, Case c, Object host, int offset, IntUnaryOperator units,
+    static void sameHost(String name, Object answer, Case c, Object host, int offset, IntUnaryOperator units,
             List<String> differences) {
         if (answer instanceof Refusal refusal) {
             refused(name, refusal, c, offset, units, differences);

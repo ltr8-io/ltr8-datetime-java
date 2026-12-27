@@ -116,6 +116,34 @@ class HubRunnerTest {
         assertFalse(read(accepted, new Refusal("DIGIT", 2, null, false)).isEmpty(), "a refusal of a text accepted");
     }
 
+    /** The differences of a read's answer, the value read or a refusal, against the case's. */
+    private static List<String> answer(Case c, Object answer) {
+        List<String> differences = new ArrayList<>();
+        HubVectorsTest.same("r", answer, c, 0, i -> i, differences);
+        return differences;
+    }
+
+    private static List<String> host(Case c, Object host, Object answer) {
+        List<String> differences = new ArrayList<>();
+        HubVectorsTest.sameHost("r", answer, c, host, 0, i -> i, differences);
+        return differences;
+    }
+
+    @Test
+    void aReadSeesAnotherValueAndAnotherVerdict() {
+        Map<String, Object> fields = Map.of("nanoseconds", "86400000000000");
+        Case accepted = new Case("t.5", "duration", null, "P1D", null, null, null, fields, null);
+        assertEquals(List.of(), answer(accepted, fields));
+        assertFalse(answer(accepted, Map.of("nanoseconds", "86400000000001")).isEmpty(), "another value read");
+        assertFalse(answer(accepted, new Refusal("DIGIT", 1, null, false)).isEmpty(), "a refusal of a text accepted");
+        java.time.Duration day = java.time.Duration.ofDays(1);
+        assertEquals(List.of(), host(accepted, day, day));
+        assertFalse(host(accepted, day, day.plusNanos(1)).isEmpty(), "another host value read");
+        Case refused = refusedCase(null, new Refusal("DIGIT", 1, null, false));
+        assertFalse(answer(refused, fields).isEmpty(), "a value read of a text refused");
+        assertFalse(host(refused, day, day).isEmpty(), "a host value read of a text refused");
+    }
+
     /** The differences of a count's read refusal, which holds a length's bound where a span's holds its index. */
     private static List<String> readCount(Case c, Refusal refusal) {
         HubEpochSeconds.Questions q = new HubEpochSeconds.Questions();

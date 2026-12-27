@@ -106,7 +106,7 @@ parsers or the static helpers' reads and writes compiles against it.
   states it beside each refusal for a length. Each of the three exceptions allocates 8 bytes more for it: 2,816 bytes
   for a duration's and a period's, and 2,808 for a count's, in the interpreter.
 - **The conformance suite is at version 3 of the case format.** The tests read the hub at
-  `4d32858912874f189a9810ba309bdf11d41ce7da`, 6,930 cases in 34 files, and pass every one, skipping none: a value is
+  `5f330a76b0ed13734820553d68e043a0e4144d27`, 6,932 cases in 34 files, and pass every one, skipping none: a value is
   written under the options the case sets, through every write and check of each format, and a refusal's reason or
   constraint and the count and the bound of a length are compared, of a read and of a write.
 
