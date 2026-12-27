@@ -260,16 +260,27 @@ Each is easy to break silently; the test that holds it is named.
   (`RefusalHoldsNothingOfTheTextTest`).
 - No method of a refusal interface has a default, so that a refusal written as lambdas throws only where they do, and
   every method answers an exception, never a value (`FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
-- A write refusal is handed what the write was asked to write, first: a `String`'s text, the value, or the parts, as
-  the write took them, unboxed and with nothing allocated
-  (`FormatSurfaceTest.eachFormatHasExactlyTheMembersTheRuleNames`, `FormatTest`; the suite's runners hold it of every
-  refused write, through `HandedWrites`). A refused write through a refusal answering an exception made once
-  allocates nothing (`FormatParseAllocationTest.aRefusedWriteHandedItsValueAllocatesNothing`), and the library's own
-  refusal holds nothing of what it is handed (`RefusalHoldsNothingOfTheTextTest.noWriteRefusalHoldsWhatItIsHanded`).
-- Every refusal method, read and write, is handed the format that refused, typed as that format, after what was read
-  or written and before the reason, constraint or limit; figures are `long` and indexes `int`; a length is `length`,
-  on both refusals of a duration, a period and a count, handed the constraint and the bound in force
-  (`RefusalHandedTheFormatTest`, `FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
+- A write refusal is handed text and never the value: a write of a `String` the caller's own text, the same
+  reference, and a write of a value or of parts the text it would have appended, under the format's spelling and its
+  zero offset, its bounds ignored, spelt only when the refusal is called; `unwritable` is handed nothing of the value
+  (`SecondPassTest`, `FormatTest`; the suite's runners hold it of every refused write, through `HandedWrites`). One
+  method is left of each kind. A refused write of a text, or of a value with no text, through a refusal answering an
+  exception made once allocates nothing, and one of a value or of parts allocates the text it hands and nothing else
+  (`FormatParseAllocationTest.aRefusedWriteOfATextOrOfNoTextAllocatesNothing`,
+  `aRefusedWriteOfAValueAllocatesOnlyTheTextItHands`); the library's own refusal holds nothing of what it is handed
+  (`RefusalHoldsNothingOfTheTextTest.noWriteRefusalHoldsWhatItIsHanded`).
+- A read's refusal is handed the very sequence the read was given, the same reference, with the range, and a read of
+  a `byte[]` a view of the same array made only then (`SecondPassTest`).
+- Every refusal method, read and write, is handed the format that refused, typed as that format, after the text and
+  the range and before the reason, constraint or limit; figures are `long` and indexes `int`; the bound broken is
+  handed in its own type, a step as the bound; a length is `length`, on both refusals of a duration, a period and a
+  count, handed the constraint, the text's length in code points, counted only then and a range of octets as UTF-8,
+  and the bound in force; `FRACTION_DIGITS` is `fractionDigits` and a count's digit past `maxDigits` is `maxDigits`,
+  so `constraint` never receives `MIN_LENGTH`, `MAX_LENGTH` or `FRACTION_DIGITS`
+  (`RefusalHandedTheFormatTest`, `SecondPassTest`, `FormatSurfaceTest.aFormatIsFinalAndItsRefusalsAnswerAnException`).
+- A write by parts checks in one order: a part no value has is an `IllegalArgumentException`, then a value the form
+  cannot spell is `unwritable`, then the options in judging order; `isWritable` judges in the same order
+  (`SecondPassTest.aWriteByPartsChecksInOneOrder`).
 - The caller's value function is given at the read, `readValue` and `tryReadValue`, and its refusals to the builder;
   there is no parser and no reader (`PublicSurfaceTest.theValueFunctionsHaveExactlyTheSettledMembersAndNoParserIsLeft`).
   Every input hands a refusal one type, a `CharSequence`, octets as a view whose every character is an octet, so that
@@ -281,14 +292,19 @@ Each is easy to break silently; the test that holds it is named.
   answers null and a try read's empty is a refusal alone
   (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
   `isValidAndIsWritableCallNeitherRefusal`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
-- A date-time format reads an `Instant`, the instant the text names at every offset, and writes one at UTC as the
-  unknown offset whatever its `zeroOffset`, refusing a year at UTC outside 0000 to 9999; the date a write counts from
-  the seconds is the JDK's on every day of those years (`DateTimeInstantTest`, `WriteRuleTest`).
+- A date-time format reads an `Instant`, the instant the text names at every offset, and writes one at UTC at its
+  `zeroOffset`, the unknown offset by default, refusing a year at UTC outside 0000 to 9999; the date a write counts
+  from the seconds is the JDK's on every day of those years (`DateTimeInstantTest`, `WriteRuleTest`). A time format
+  reads a `LocalTime`, the time of day at UTC, and writes it at an offset of zero at its `zeroOffset`
+  (`SecondPassTest.aLocalTimeIsTheTimeOfDayAtUtc`). A duration is read as a `long` of nanoseconds and a period as an
+  `int` of months, and neither allocates (`SecondPassTest`,
+  `FormatParseAllocationTest.aReadOfAPrimitiveAllocatesNothing`).
 - Every index a refusal is handed is into the text from its start, not from `from`; a count's value write past
   `maxDigits` is refused at the first digit past them in the text it would make (`IndexFromTheStartTest`). Each host
   type has a read and a write in the plain shapes `(CharSequence)T`, `(CharSequence, int, int)T` and
   `(StringBuilder, T)void` (`FormatSurfaceTest.eachHostTypeHasAReadAndAWriteInThePlainShapes`).
-- A format's `isWritable`, of a value and of the parts, is true exactly where its write succeeds, never throws but
+- A format's `isWritable`, of a value and of the parts, is true exactly where its write succeeds, and of a text
+  answers as `isValid` does, never throws but
   for a null, calls neither refusal and allocates nothing (`FormatTest.isWritableIsTrueExactlyWhereAWriteSucceeds`,
   `FormatParseAllocationTest.isWritableAllocatesNothing`; the suite's runners hold it of every value read).
 - A builder changed after it builds leaves the format as it was, and every field of a format is final

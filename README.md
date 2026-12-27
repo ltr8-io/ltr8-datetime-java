@@ -174,7 +174,9 @@ judged first, then the form, then the bounds.
 **A format answers through a caller's functions**, as every other format does: `readValue(text, value)` makes its
 value with an `EpochSecondsValue`, `of(long seconds)`, and a format built with `readRefusal` answers a refusal with
 the exception its `EpochSecondsFormat.ReadRefusal` returns, whose `syntax`, `length` and `constraint` take what the
-other formats' do. Every read of the format refuses through it, and its `tryRead` forms answer a refusal empty.
+other formats' do, and whose `maxDigits` is handed a digit past `maxDigits` with the bound and its index, which the
+library's own refusal throws as `DIGIT` at that index. Every read of the format refuses through it, and its `tryRead`
+forms answer a refusal empty.
 
 **A count names no offset.** `EpochSeconds.dateTime(seconds)` is the `OffsetDateTime` at `ZoneOffset.UTC`, which is
 the unknown offset, written `Z` by `DateTimeFormat.STANDARD.write(sink, dateTime)`; it is a value function a format's
@@ -326,22 +328,27 @@ days.
 | `OffsetDateTime` | `2026-01-31T10:15:30.25+05:30`; the same | either of the above |
 | `Duration` | `PT25H30M0.5S`: hours carry the days, so `P3W` is `PT504H`; zero is `PT0S` | a magnitude past 2<sup>63</sup> - 1 ns |
 | `Period` | `P1Y6M`: years carry every twelve months; zero is `P0M` | days, or months outside 32 bits |
-| `Instant`, by `DateTimeFormat` | `2026-01-31T04:45:30.25Z`, at UTC as the unknown offset | a year at UTC outside `0000` to `9999` |
+| `Instant`, by `DateTimeFormat` | `2026-01-31T04:45:30.25Z`, at UTC at the format's zero offset, below | a year at UTC outside `0000` to `9999` |
+| `LocalTime`, by `TimeFormat` | `04:45:30.25Z`, the time of day at UTC, at the format's zero offset | none: every time of day has a text |
 | `Instant`, by `EpochSecondsFormat` | `1659578233`, its count of seconds; zero is `0` | a fraction of a second |
 
 **A zero offset of an `OffsetTime` or an `OffsetDateTime` is the format's or the caller's to say**, since the value
 cannot: a write given a `ZeroOffset` takes it, and one given none takes the format's, `zeroOffset`, which is
 `ZeroOffset.UNKNOWN` unless set. Under the default `ZReading`, `RFC_9557`, `ZeroOffset.UNKNOWN` is written `Z` and
 `ZeroOffset.KNOWN` `+00:00`; a value at any other offset names it, and is written so whichever is given. **An `Instant`
-names no offset, and is the unknown offset**, as the hub's rule has a bare instant: `write(sink, instant)` writes it
-at UTC as the unknown offset whatever the format's `zeroOffset`, which says what a 0 of a value that holds an offset
-means. A caller who means a known 0 writes its `OffsetDateTime` at UTC with `ZeroOffset.KNOWN`:
+names no offset, and is written at UTC at the format's `zeroOffset`**: by default `ZeroOffset.UNKNOWN`, as the hub's
+rule has a bare instant, `Z` under `RFC_9557` and `-00:00` under `RFC_3339`; a format of `ZeroOffset.KNOWN` writes
+`+00:00` under the first and `Z` under the second, so a format of RFC 3339 that writes an instant ending `Z` sets
+`zeroOffset(ZeroOffset.KNOWN)`. A time's `LocalTime`, the time of day at UTC, is written the same way. Each reads back
+to the same instant or time:
 
 ```java
 StringBuilder sink = new StringBuilder();
-DateTimeFormat.STANDARD.write(sink, OffsetDateTime.of(2026, 1, 31, 10, 15, 30, 0, ZoneOffset.UTC),
-        ZeroOffset.KNOWN);                                                    // "…30+00:00"
 DateTimeFormat.STANDARD.write(sink, instant);                                // "…30Z"
+DateTimeFormat rfc3339 = DateTimeFormat.builder().zReading(ZReading.RFC_3339).build();
+rfc3339.write(sink, instant);                                                // "…30-00:00"
+DateTimeFormat.builder().zReading(ZReading.RFC_3339).zeroOffset(ZeroOffset.KNOWN).build()
+        .write(sink, instant);                                               // "…30Z"
 ```
 
 A format's write spells a zero offset under its `ZReading`, and so does its write of the fields: the unknown offset
@@ -383,14 +390,18 @@ period.
 A caller that builds its own value gives a value function at the read, `readValue(text, value)`, and one that answers a
 refusal with its own exception gives the builder a refusal, `readRefusal(refusal)`, and for writes
 `writeRefusal(refusal)`. The value function receives the fields as primitives. A read refusal has a method for each
-kind, told what the text was refused for: `syntax`, the reason and index; `constraint`, the option broken, the format
-and the fields; a time's, a date-time's, a duration's and a period's `limit`, the limit, its bound and the index; and a
-duration's, a period's and a count's `length`, the option and its bound. Each answers the exception the read throws,
-and none a value. None has a default, since every one may be called. `throwing()` of each refusal interface is the
-library's, and a kind a caller does not answer itself is passed on to it.
+kind, told what the text was refused for: `syntax`, the reason and index; `constraint`, the option broken and its
+value, the bound; a time's, a date-time's and a duration's `fractionDigits`, the digits it was held to; a time's, a
+date-time's, a duration's and a period's `limit`, the limit, its bound and the index; a duration's, a period's and a
+count's `length`, the option, the text's length and the bound; and a count's `maxDigits`, the bound and the index. Each
+answers the exception the read throws, and none a value. None has a default, since every one may be called.
+`throwing()` of each refusal interface is the library's, and a kind a caller does not answer itself is passed on to
+it.
 
-A read answers through the two, whole, over a range or over a range of a `byte[]`, whose octets the refusal is handed
-as a `CharSequence`, a character an octet, so that an index into it is an index into the array. `tryReadValue` makes
+A read answers through the two, whole, over a range or over a range of a `byte[]`. **A read's refusal is handed the
+very sequence the read was given, the same reference, with the range**, and a read of a `byte[]` hands a view of the
+same array as a `CharSequence`, a character an octet, made only where it is refused, so that an index into it is an
+index into the array (`SecondPassTest` holds both). `tryReadValue` makes
 its value with the value function and answers a refusal empty itself, never calling the refusal; `isValid` and
 `isWritable` call neither. A value function that returns null is a `NullPointerException`, "the value function returned
 null", from `readValue` and `tryReadValue` alike: no read answers null, and a try read's empty is a refusal alone.
@@ -409,48 +420,58 @@ A refusal answers an exception and never a value, so a validating read that says
 refusal, is no longer made of the refusal: a caller asks `isValid` or a `tryRead`, and reads again with the throwing
 refusal where it wants the reason and the index.
 
-**A write refusal is handed what the write was asked to write**, as its first arguments: a write of a `String` hands
-its text, a write of a value the value, and a write of the parts, into a `StringBuilder` or a `byte[]`, the parts,
-each as the write took it; a count is handed as a `long`. Nothing is boxed and nothing is allocated to hand it over,
-so a caller's refusal answering an exception made once allocates nothing. The library's own refusal ignores what it
-is handed and holds nothing of it; a caller whose data may be logged words its own message from it.
+**A write refusal is handed text, and never the value.** A write of a `String` hands the caller's own text, the same
+reference. A write of a value or of parts hands the text the write would have appended had it not been refused: the
+format's spelling applied, its zero offset as `Z` or `-00:00` among it, and its bounds ignored, since the value broke
+one. That text is spelt only when the refusal is called, never by a write that succeeds and never by `isWritable`, so
+a refused write of a value allocates its text and nothing else (below). A value the form has no text for, a year of
+10000, an offset with seconds, a period with days, is handed nothing of the value: `unwritable` is handed the format
+and the reason alone. The library's own refusal holds nothing of what it is handed; a caller whose data may be logged
+words its own message from the text.
 
-**Every refusal method is handed the format that refused**, after what was read or written and before the reason, the
-constraint or the limit, so that a caller's refusal reads the options back from it. Each format nests its own pair,
-so the argument is typed: a `DurationFormat` to a duration's refusal, never `Object`. A figure is a `long` and an
-index an `int`. A length has its own method, `length`, on both refusals of a duration, a period and a count, handed
-the constraint, `MIN_LENGTH` or `MAX_LENGTH`, and the bound in force; it is not handed the text's own length, since a
-text past the bound is read no further than judging needs. The read refusal's methods:
+**Every refusal method is handed the format that refused**, after the text, and the range of a read, and before the
+reason, the constraint or the limit, so that a caller's refusal reads the options back from it. Each format nests its
+own pair, so the argument is typed: a `DurationFormat` to a duration's refusal, never `Object`. **The bound broken is
+handed in its own type**: a `LocalDate`, an `OffsetTime`, an `OffsetDateTime`, a `Duration` or a `Period`, a count's
+`long`, and a figure, a length or the digits, as a `long`. A length has its own method, `length`, on both refusals of a
+duration, a period and a count, handed the constraint, `MIN_LENGTH` or `MAX_LENGTH`, the text's length in code points,
+counted only then, a range of octets as UTF-8, and the bound in force. `fractionDigits` has its own, since its bound is
+a count of digits and not a value; so `constraint` is handed a bound or a step, of the value's type, and never
+`MIN_LENGTH`, `MAX_LENGTH` or `FRACTION_DIGITS`. The read refusal's methods:
 
-| Method | Handed |
-|---|---|
-| `syntax(text, from, to, format, reason, index)` | a text not of the form |
-| `length(text, from, to, format, constraint, bound)` | a duration's, a period's or a count's text past `minLength` or `maxLength` |
-| `constraint(text, from, to, format, constraint, fields…)` | a value an option refuses, with the fields its value function would be handed |
-| `limit(text, from, to, format, limit, bound, index)` | a time, a date-time, a duration or a period past a limit |
+| Method | Reached by | A caller does with it |
+|---|---|---|
+| `syntax(text, from, to, format, reason, index)` | every read of a text not of the form | says what was wrong and where |
+| `constraint(text, from, to, format, constraint, bound)` | a value outside a bound or off a step | names the bound and its value |
+| `fractionDigits(text, from, to, format, bound)` | a time's, a date-time's or a duration's fraction past `fractionDigits` | names the digits allowed |
+| `length(text, from, to, format, constraint, count, bound)` | a duration's, a period's or a count's text outside its lengths | states the length found and the one allowed |
+| `limit(text, from, to, format, limit, bound, index)` | a time, a date-time, a duration or a period past a limit | tells the caller to read with another type |
+| `maxDigits(text, from, to, format, bound, index)` | a count of more digits than `maxDigits` | names the digits allowed, as RFC 9651's fifteen |
 
-The write refusal's:
+The write refusal's, each handed the text described above:
 
-| Method | Handed |
-|---|---|
-| `syntax(text, format, reason, index)` | a `String` written, which the read refuses; a count's `syntax(seconds, …)` and `syntax(instant, …)`, for a digit past `maxDigits` |
-| `length(text, format, constraint, bound)`, and of the value and of the parts | a `String`, a value or parts whose text is past `minLength` or `maxLength`: a duration's, a period's and a count's |
-| `constraint(text, format, constraint)` | a `String` written, whose value an option refuses |
-| `constraint(value, format, constraint)` | a value written: `LocalDate`, `OffsetTime`, `OffsetDateTime`, a date-time's `Instant`, `Duration`, `Period`, a count's `long` or `Instant` |
-| `constraint(parts…, format, constraint)` | the parts written, as `write(sink, parts…)` and `write(destination, offset, parts…)` take them |
-| `limit(text, format, limit, bound, index)` | a `String` written past a limit: a time's, a date-time's, a duration's and a period's |
-| `unwritable(value, format, reason)` and `unwritable(parts…, format, reason)` | a value, or parts, the form has no text for; a period's and a count's parts all have one, so theirs is of the value alone |
+| Method | Reached by | A caller does with it |
+|---|---|---|
+| `syntax(text, format, reason, index)` | a `String` written, which the read refuses; no write of a value | says what was wrong and where |
+| `constraint(text, format, constraint, bound)` | a `String`, a value or parts outside a bound or off a step | names the field's facet and its value |
+| `fractionDigits(text, format, bound)` | the same, past `fractionDigits`: a time's, a date-time's and a duration's | names the digits allowed |
+| `length(text, format, constraint, count, bound)` | a duration's, a period's or a count's text outside its lengths | states the length and the bound; the text is short, at most 40 code points |
+| `limit(text, format, limit, bound, index)` | a `String` written past a limit; no write of a value | as the read's |
+| `maxDigits(text, format, bound, index)` | a count, an `Instant` or a `String` of more digits than `maxDigits` | as the read's |
+| `unwritable(format, reason)` | a value, or parts, the form has no text for | says which part has no text; the caller holds the value |
 
 **Every index is into the text as it was given**, counted from its start and not from `from`: a ranged read of a text
 at 3 of a buffer is refused at the whole read's index and 3, over a `CharSequence` and a `byte[]` alike, and a write of
 a `String` at the whole read's index. A count's write of a `long` or an `Instant` past `maxDigits` is refused at the
-index of the first digit past them in the text the write would make: `-123` under `maxDigits(2)` at 3. No other write
-of a value has an index (`IndexFromTheStartTest`; the suite's runners hold it of every case's ranged read).
+index of the first digit past them in the text it hands its refusal, the text the write would make: `-123` under
+`maxDigits(2)` at 3. No other write of a value has an index (`IndexFromTheStartTest`; the suite's runners hold it of
+every case's ranged read).
 
 ```java
 DateFormat.WriteRefusal named = new DateFormat.WriteRefusal() {
-    public RuntimeException constraint(LocalDate date, DateFormat format, DateConstraintException.Constraint c) {
-        return new IllegalStateException("the field's date " + date + " breaks " + c);   // the caller's own words
+    public RuntimeException constraint(CharSequence text, DateFormat format, DateConstraintException.Constraint c,
+            LocalDate bound) {
+        return new IllegalStateException("the field's date " + text + " breaks " + c + " " + bound);   // its own
     }
     // …each other method, as its own or by DateFormat.WriteRefusal.throwing()
 };
@@ -486,7 +507,12 @@ read. A format is immutable, is not generic, and is safe to share between thread
 Every format has the same reads. `read` and the type's simple name read the type the library answers: `readLocalDate`,
 `readOffsetTime`, `readOffsetDateTime`, `readDuration`, `readPeriod`, and of a count both `readLong`, which allocates
 nothing, and `readInstant`. A date-time format reads an `Instant` too, `readInstant`, the instant the text names at
-every offset it spells, past ±18:00 and outside the years at UTC as well, and writes it. `readString` answers the text
+every offset it spells, past ±18:00 and outside the years at UTC as well, and writes it. A time format reads a
+`LocalTime`, `readLocalTime`, the time of day at UTC the text names, so that `10:15:30+05:30` and `04:45:30Z` read
+equal, and writes it at an offset of zero. **A value that one primitive holds exactly is read as that primitive**, so
+that nothing is boxed: a count's `readLong`, a duration's `readLong`, its nanoseconds, which hold every duration a read
+answers, since its magnitude is at most 2<sup>63</sup> - 1 ns, and a period's `readInt`, its months. Each is written
+back by `write(sink, long)` or `write(sink, int)`, and each allocates nothing. `readString` answers the text
 as given, judged by every option. `readValue` answers what a caller's value function makes of the fields, the function
 given at the read and not to the builder. Each has a form of a range, and each but the try reads a form of a range of a
 `byte[]`; `tryRead…` of each answers empty in place of a refusal, and `isValid` a boolean. Neither calls a refusal, and
@@ -533,20 +559,25 @@ anything is written. A time's and a date-time's zero offset is the format's or t
 a count of more digits than `maxDigits`, and a count past the format's bounds, which are the years 0000 to 9999 unless
 set: a format writes only what it reads. A value the form has no text for is refused with a `…TextException`, a year
 outside 0000 to 9999 given as a part among them, and a part outside what a read hands a value function, a month of 13 or
-an hour of 24, is the caller's error and an `IllegalArgumentException`.
+an hour of 24, is the caller's error and an `IllegalArgumentException`. **A write by parts checks in one order**: first
+each part is one some value has, or the write is the caller's `IllegalArgumentException`; then the form can spell the
+value, or the write is refused through `unwritable`; then the options, in judging order. So
+`DateFormat.STANDARD.write(sink, 10000, 13, 40)` is an `IllegalArgumentException` for the month, and
+`write(sink, 10000, 1, 1)` a `DateTimeTextException` for the year.
 
 | A format's write refuses | For |
 |---|---|
-| a value an option refuses | the format's constraint, by `writeRefusal.constraint`, handed the value or the parts |
-| a text whose length is outside `minLength` and `maxLength`: `PT24H` under `maxLength(3)`, though `P1D` reads | the same |
-| a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.syntax`, handed the count or the instant |
-| a `String` the read refuses | the read's reason and index, constraint or limit, each handed the text |
-| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException`, `EpochSecondsTextException` for a count, or `SpanTextException`, by `writeRefusal.unwritable`, handed the value or the parts |
+| a value an option refuses | the format's constraint, by `writeRefusal.constraint` or `fractionDigits`, handed the text it would write |
+| a text whose length is outside `minLength` and `maxLength`: `PT24H` under `maxLength(3)`, though `P1D` reads | the same, by `writeRefusal.length` |
+| a count of more digits than `maxDigits` | `DateTimeSyntaxException.Reason.DIGIT`, by `writeRefusal.maxDigits`, handed the text it would write |
+| a `String` the read refuses | the read's reason and index, constraint or limit, each handed the caller's text |
+| a year outside `0000` to `9999`, an offset with seconds, a fraction of a count, a magnitude past 2<sup>63</sup> - 1 ns, a period's days or months outside 32 bits | `DateTimeTextException`, `EpochSecondsTextException` for a count, or `SpanTextException`, by `writeRefusal.unwritable`, handed nothing of the value |
 
 **`isWritable` answers whether a write would succeed**, of a value or of the parts: true exactly where the write
 writes, and false where it would refuse, for an option, a length of the text it would make, a value the form has no
 text for, or a part no read gives. It never throws but for a null, calls neither refusal, makes no text and allocates
-nothing. A `String` has none, since `isValid` answers it. A value read is judged as the write of it: `PT05S` reads
+nothing. `isWritable(text)` of a `String` answers as `isValid(text)` does, since a write of a text writes it as given
+where the read reads it. A value read is judged as the write of it: `PT05S` reads
 under `minLength(5)`, and `isWritable` of the value read is false, since a write makes `PT5S`. It replaces 1.0.0's
 `violation`, which answered the constraint broken: a caller who needs it writes, and the write refusal is handed it.
 
@@ -650,6 +681,9 @@ figure in its row.
 | a period past its months, `P2147483648M`, by a read | | | 2,952 | 0 |
 | a format's `write` of the parts into a `byte[]`, and `EpochSeconds.writeText` | the index after it | 0 | | |
 | a format's `write` of a value, its parts or a `String`, into a `StringBuilder` with room | | 0 | | |
+| a duration's `readLong`, a period's `readInt` | `long`, `int` | 0 | | |
+| a format's refused `write` of a `String`, or of a value with no text, through a caller's refusal answering an exception made once | | | | 0 |
+| a format's refused `write` of a value or its parts, the same | | | | the text it hands: 112 for a date, 136 for a time, 152 for a date-time, 144 for an instant, 128 for a duration, 104 for a period, 48 to 56 for a count |
 
 **A time or a date-time allocates more for some offsets.** An offset of a whole number of quarter hours, as the
 table's `+05:30` is, is made once and kept; any other is made on each call. An offset beyond `±18:00`, which
