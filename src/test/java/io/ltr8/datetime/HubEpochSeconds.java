@@ -68,7 +68,7 @@ final class HubEpochSeconds {
     }
 
     /** What one case asked, and what differed. */
-    private static final class Questions {
+    static final class Questions {
         final Set<String> asked = new LinkedHashSet<>();
         final List<String> differences = new ArrayList<>();
         int count;
@@ -493,7 +493,7 @@ final class HubEpochSeconds {
         }
     }
 
-    private static void refused(Questions q, String name, Refusal refusal, Case c, int offset, IntUnaryOperator units) {
+    static void refused(Questions q, String name, Refusal refusal, Case c, int offset, IntUnaryOperator units) {
         Refusal expected = c.refused();
         String answered = refusal.reason() != null ? refusal.reason() + " at " + (refusal.index() - offset)
                 : "the constraint " + refusal.constraint() + (refusal.count() == null ? ""
@@ -600,7 +600,7 @@ final class HubEpochSeconds {
         HubWrites.Answer expected = broken == null ? HubWrites.Answer.written(c.written())
                 : HubWrites.Answer.refused(HubWrites.Kind.CONSTRAINT, broken.toUpperCase(Locale.ROOT),
                         HubWrites.codePoints(c.written()));
-        asks(c.options(), true, q, new HubWrites.Judged(expected, q.differences), seconds, 0);
+        asks(c.options(), true, q, new HubWrites.Judged(expected.bounded(c.options()), q.differences), seconds, 0);
         if (broken != null && c.option(broken) != null) {
             asks(HubWrites.without(c.options(), Set.of(broken)), false, q,
                     new HubWrites.Judged(HubWrites.Answer.written(c.written()), q.differences), seconds, 0);
@@ -639,20 +639,21 @@ final class HubEpochSeconds {
      * widest bounds has no value read, and is written by nothing.
      */
     private static void judged(Case c, Questions q) {
-        HubWrites.again();
         EpochSecondsFormat widest = formatBuilder(c, false).build();
         OptionalLong read = c.octets() != null
                 ? (widest.isValid(c.octets(), 0, c.octets().length)
                         ? OptionalLong.of(widest.readLong(c.octets(), 0, c.octets().length)) : OptionalLong.empty())
                 : widest.tryReadLong(c.input());
         if (read.isEmpty()) {
+            HubWrites.unread();
             return;
         }
         String set = lengthBroken(c.options(), EpochSecondsGrammar.text(read.getAsLong()), false);
         HubWrites.Answer expected = set != null
                 ? HubWrites.Answer.refused(HubWrites.Kind.CONSTRAINT, set.toUpperCase(Locale.ROOT), null)
                 : HubWrites.expected(c.refused(), Set.of("FRACTION"), Set.of());
-        asks(c.options(), true, q, new HubWrites.Judged(expected, q.differences), read.getAsLong(), 0);
+        asks(c.options(), true, q, HubWrites.Judged.again(expected.bounded(c.options()), q.differences),
+                read.getAsLong(), 0);
     }
 
     /** A case of a {@code value}: the instant it states, and where it holds no fraction the count, written. */
@@ -661,7 +662,8 @@ final class HubEpochSeconds {
         long seconds = HubSuite.longValue(value.get("seconds"));
         int nanosecond = HubSuite.integer(value.get("nanosecond"));
         HubWrites.Answer expected = HubWrites.expected(c.written(), c.refused(), Set.of("FRACTION"), Set.of());
-        asks(c.options(), true, q, new HubWrites.Judged(expected, q.differences), seconds, nanosecond);
+        asks(c.options(), true, q, new HubWrites.Judged(expected.bounded(c.options()), q.differences), seconds,
+                nanosecond);
     }
 
     /**

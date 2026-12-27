@@ -108,7 +108,7 @@ parsers or the static helpers' reads and writes compiles against it.
 - **The conformance suite is at version 3 of the case format.** The tests read the hub at
   `4d32858912874f189a9810ba309bdf11d41ce7da`, 6,930 cases in 34 files, and pass every one, skipping none: a value is
   written under the options the case sets, through every write and check of each format, and a refusal's reason or
-  constraint and the count of a length are compared, of a read and of a write.
+  constraint and the count and the bound of a length are compared, of a read and of a write.
 
 ## 1.0.0 - 2026-12-17
 

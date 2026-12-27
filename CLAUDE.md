@@ -190,13 +190,14 @@ Each is easy to break silently; the test that holds it is named.
   suite is at version 3 of the case format: a `value` case is written by the format its options build, through every
   write of the value, its parts and a `byte[]`, the check of each, and the library's and a caller's write refusal, and
   with no option by `STANDARD` and the plain writes too; a text refused for a constraint on the value is read again
-  without it and written; and a refusal's reason or constraint, its kind, and the `count` of a length are compared, of
-  a read and of a write (`HubWrites`). A case left unasked an entry point it names, a count left uncompared, or a text
-  left unwritten again, is a fault of the reader, and the capabilities the README counts are held to what the reader
-  marks (`HubSuite`). A
-  failing case is a defect of the port or of the case, and either is a hub issue; neither `HubVectorsTest` nor the case
-  is bent to pass. Moving the pin is a change like any other, from a hub issue, and moves the count of cases that
-  `HubVectorsTest` asserts.
+  without it and written; and a refusal's reason or constraint, its kind, and the `count` and the bound of a length
+  are compared, of a read and of a write (`HubWrites`). A case left unasked an entry point it names, a count left
+  uncompared, or a text left unwritten again, is a fault of the reader, an index past the end of its text a fault of
+  the case, and the capabilities the README counts are held to what the reader marks (`HubSuite`). A tally cannot see
+  a comparison turned off, so `HubRunnerTest`, `HubSuiteCapabilitiesTest` and `HubSuiteCaseFaultsTest` plant a wrong
+  answer of each kind the runner compares and hold that each is seen. A failing case is a defect of the port or of the
+  case, and either is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a change
+  like any other, from a hub issue, and moves the count of cases that `HubVectorsTest` asserts.
 - A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
   `java.time`'s parsers, which take ISO 8601's wider forms (`EquivalenceTest`, `ReasonTest`).
 - The fast read of the exact form and the scan of one character at a time give one answer, the same verdict, reason,

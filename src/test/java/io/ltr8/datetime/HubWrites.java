@@ -38,27 +38,48 @@ final class HubWrites {
      */
     enum Kind { UNWRITABLE, SYNTAX, LIMIT, CONSTRAINT }
 
-    /** What one write answered: the text it appended, or a refusal of a kind, named, with the count of a length. */
-    record Answer(String text, Kind kind, String name, Long count) {
+    /**
+     * What one write answered: the text it appended, or a refusal of a kind, named, with the count of a length and the
+     * figure the length was held to, its bound.
+     */
+    record Answer(String text, Kind kind, String name, Long count, Long bound) {
 
         static Answer written(String text) {
-            return new Answer(text, null, null, null);
+            return new Answer(text, null, null, null, null);
         }
 
         static Answer refused(Kind kind, String name, Long count) {
-            return new Answer(null, kind, name, count);
+            return new Answer(null, kind, name, count, null);
+        }
+
+        static Answer refused(Kind kind, String name, Long count, Long bound) {
+            return new Answer(null, kind, name, count, bound);
         }
 
         boolean isWritten() {
             return text != null;
         }
 
+        /**
+         * This answer with the bound a refusal for a length is held to under {@code options}, as the contract's A
+         * refusal's figures gives it: the option the constraint names as set, or its default; any other answer as it is.
+         */
+        Answer bounded(Map<String, Object> options) {
+            if (text != null || !(LENGTH_NAMES.contains(name))) {
+                return this;
+            }
+            return refused(kind, name, count, HubVectorsTest.lengthFigure(options, name.toLowerCase(Locale.ROOT)));
+        }
+
         @Override
         public String toString() {
             return text != null ? HubSuite.show(text) : kind.name().toLowerCase(Locale.ROOT) + " " + name
-                    + (count == null ? "" : " of the count " + count);
+                    + (count == null ? "" : " of the count " + count) + (bound == null ? "" : " and the bound " + bound);
         }
     }
+
+    /** The constraints of a length, as a port names them. */
+    private static final Set<String> LENGTH_NAMES = Set.of("MIN_LENGTH", "MAX_LENGTH");
 
     /** Thrown by a caller's write refusal of the runners, holding what it was handed as an answer. */
     static final class Answered extends RuntimeException {
@@ -102,15 +123,36 @@ final class HubWrites {
         final Answer expected;
         final List<String> differences;
         final Set<String> asked = new LinkedHashSet<>();
+        private final boolean again;
 
         Judged(Answer expected, List<String> differences) {
+            this(expected, differences, false);
+        }
+
+        private Judged(Answer expected, List<String> differences, boolean again) {
             this.expected = expected;
             this.differences = differences;
+            this.again = again;
+        }
+
+        /**
+         * The writes of a value read again from a text refused for a constraint on the value, each told to the case's
+         * tally as it is asked, so that a runner which reads the text again and writes nothing is seen.
+         */
+        static Judged again(Answer expected, List<String> differences) {
+            return new Judged(expected, differences, true);
+        }
+
+        private void asking(String name) {
+            asked.add(name);
+            if (again) {
+                COUNTED.get()[1]++;
+            }
         }
 
         /** A write to a sink that holds {@link #BEFORE}. */
         void write(String name, Consumer<StringBuilder> write) {
-            asked.add(name);
+            asking(name);
             StringBuilder sink = new StringBuilder(BEFORE);
             Answer answer = answer(() -> write.accept(sink));
             if (answer == null) {
@@ -124,7 +166,7 @@ final class HubWrites {
 
         /** A write into a {@code byte[]} at {@link #AT}, answering the index after it. */
         void octets(String name, ToIntFunction<byte[]> write) {
-            asked.add(name);
+            asking(name);
             byte[] destination = new byte[1100];
             Arrays.fill(destination, (byte) '#');
             int[] end = {-1};
@@ -150,7 +192,7 @@ final class HubWrites {
 
         /** The check of a write, true exactly where the write succeeds. */
         void check(String name, boolean writable) {
-            asked.add(name);
+            asking(name);
             if (writable != expected.isWritten()) {
                 differences.add(HubSuite.differs(name, expected.isWritten(), writable));
             }
@@ -166,7 +208,8 @@ final class HubWrites {
             } else if (answer.isWritten()) {
                 differences.add(name + " wrote " + answer + ", expected " + expected);
             } else if (answer.kind() != expected.kind() || !answer.name().equals(expected.name())
-                    || expected.count() != null && differs(expected.count(), answer.count())) {
+                    || expected.count() != null && differs(expected.count(), answer.count())
+                    || expected.bound() != null && !expected.bound().equals(answer.bound())) {
                 differences.add(name + " refused, " + answer + ", expected " + expected);
             }
         }
@@ -192,8 +235,11 @@ final class HubWrites {
         COUNTED.get()[1] = 0;
     }
 
-    /** Tells that the case's text, refused for a constraint on the value, was read again to be written. */
-    static void again() {
+    /**
+     * Tells that the case's text, refused for a constraint on the value, is refused when read again without it, so
+     * that no read gives the value and no write is asked of it.
+     */
+    static void unread() {
         COUNTED.get()[1]++;
     }
 
@@ -225,7 +271,7 @@ final class HubWrites {
         boolean due = c.value() == null && refused != null && refused.constraint() != null
                 && !HubSuite.LENGTHS.contains(refused.constraint());
         if (due && COUNTED.get()[1] == 0) {
-            differences.add("fault of the reader: it read no text again to write, of a text refused for "
+            differences.add("fault of the reader: it wrote nothing again of a text refused for "
                     + refused.constraint());
         }
         return differences;
@@ -262,16 +308,18 @@ final class HubWrites {
         } catch (DateTimeConstraintException e) {
             return Answer.refused(Kind.CONSTRAINT, e.constraint().name(), null);
         } catch (DurationConstraintException e) {
-            return Answer.refused(Kind.CONSTRAINT, e.constraint().name(), counted(e.count()));
+            return constraint(e.constraint(), e.count(), e.bound());
         } catch (PeriodConstraintException e) {
-            return Answer.refused(Kind.CONSTRAINT, e.constraint().name(), counted(e.count()));
+            return constraint(e.constraint(), e.count(), e.bound());
         } catch (EpochSecondsConstraintException e) {
-            return Answer.refused(Kind.CONSTRAINT, e.constraint().name(), counted(e.count()));
+            return constraint(e.constraint(), e.count(), e.bound());
         }
     }
 
-    private static Long counted(long count) {
-        return count < 0 ? null : count;
+    /** A constraint refusal, and of a length its count and its bound, which the exception answers for a length alone. */
+    private static Answer constraint(Enum<?> constraint, long count, long bound) {
+        boolean length = LENGTH_NAMES.contains(constraint.name());
+        return Answer.refused(Kind.CONSTRAINT, constraint.name(), count < 0 ? null : count, length ? bound : null);
     }
 
     /** A limit's refusal, named for its limit, and for its figure too where that is not the one the README states. */
@@ -287,6 +335,11 @@ final class HubWrites {
 
     private static RuntimeException answered(Kind kind, Enum<?> name, Long count) {
         return new Answered(Answer.refused(kind, name.name(), count));
+    }
+
+    /** A caller's refusal for a length, handed its count and its bound. */
+    private static RuntimeException length(Enum<?> constraint, long count, long bound) {
+        return new Answered(Answer.refused(Kind.CONSTRAINT, constraint.name(), count, bound));
     }
 
     /** The caller's write refusals: each answers, as an {@link Answered}, the kind it is and what it is handed. */
@@ -383,7 +436,7 @@ final class HubWrites {
             @Override
             public RuntimeException length(DurationFormat format, DurationConstraintException.Constraint constraint,
                     long count, long bound) {
-                return answered(Kind.CONSTRAINT, constraint, count);
+                return HubWrites.length(constraint, count, bound);
             }
 
             @Override
@@ -419,7 +472,7 @@ final class HubWrites {
             @Override
             public RuntimeException length(PeriodFormat format, PeriodConstraintException.Constraint constraint,
                     long count, long bound) {
-                return answered(Kind.CONSTRAINT, constraint, count);
+                return HubWrites.length(constraint, count, bound);
             }
 
             @Override
@@ -455,7 +508,7 @@ final class HubWrites {
             @Override
             public RuntimeException length(EpochSecondsFormat format,
                     EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
-                return answered(Kind.CONSTRAINT, constraint, count);
+                return HubWrites.length(constraint, count, bound);
             }
 
             @Override

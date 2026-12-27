@@ -393,12 +393,13 @@ class HubVectorsTest {
         }
     }
 
-    private static void refused(String name, Refusal refusal, Case c, int offset, IntUnaryOperator units,
+    static void refused(String name, Refusal refusal, Case c, int offset, IntUnaryOperator units,
             List<String> differences) {
         Refusal expected = c.refused();
         String answered = refusal.reason() != null ? refusal.reason() + " at " + (refusal.index() - offset)
                 : "the constraint " + refusal.constraint() + (refusal.count() == null ? ""
-                : " of the count " + refusal.count());
+                : " of the count " + refusal.count()) + (refusal.bound() == null ? "" : " and the bound "
+                + refusal.bound());
         if (expected == null) {
             differences.add(name + " refused " + answered + ", expected " + c.accepted());
         } else if (expected.reason() != null ? !expected.reason().equals(refusal.reason())
@@ -407,7 +408,21 @@ class HubVectorsTest {
                 || expected.count() != null && HubWrites.differs(expected.count(), refusal.count())) {
             differences.add(name + " refused " + answered + ", expected " + HubSuite.expected(expected)
                     + (expected.index() == null ? "" : " (" + units.applyAsInt(expected.index()) + " in its units)"));
+        } else if (expected.constraint() != null && TEXT_CONSTRAINTS.contains(expected.constraint())) {
+            long figure = lengthFigure(c.options(), expected.constraint());
+            if (refusal.bound() == null || refusal.bound() != figure) {
+                differences.add(name + " refused " + answered + ", expected the bound " + figure);
+            }
         }
+    }
+
+    /**
+     * The figure a length was held to, by the contract's A refusal's figures: the option the constraint names as the
+     * case sets it, or its default, 64 code points for a span's {@code max_length} and 0 for {@code min_length}.
+     */
+    static long lengthFigure(Map<String, Object> options, String constraint) {
+        Object set = options == null ? null : options.get(constraint);
+        return set != null ? HubSuite.integer(set) : constraint.equals("max_length") ? MAX_LENGTH : 0;
     }
 
     private static void quiet(String name, Optional<?> read, Object host, boolean accepts, List<String> differences) {
@@ -866,7 +881,7 @@ class HubVectorsTest {
         Answer expected = broken == null ? Answer.written(c.written())
                 : Answer.refused(HubWrites.Kind.CONSTRAINT, broken.toUpperCase(Locale.ROOT),
                         HubWrites.codePoints(c.written()));
-        asks(c.format(), c.options(), true, new Judged(expected, differences), fields, value);
+        asks(c.format(), c.options(), true, new Judged(expected.bounded(c.options()), differences), fields, value);
         if (broken != null && c.option(broken) != null) {
             asks(c.format(), HubWrites.without(c.options(), Set.of(broken)), false,
                     new Judged(Answer.written(c.written()), differences), fields, value);
@@ -894,7 +909,6 @@ class HubVectorsTest {
      * value, no write is asked.
      */
     private static void writtenAgain(Case c, List<String> differences) {
-        HubWrites.again();
         Map<String, Object> left = HubWrites.without(c.options(), VALUE_CONSTRAINTS);
         Case again = new Case(c.id(), c.format(), left, c.input(), c.octets(), null, null, null, null);
         Reads r;
@@ -907,6 +921,7 @@ class HubVectorsTest {
         Object read = c.input() != null ? r.fields().whole(c.input())
                 : r.fieldsOctets().at(c.octets(), 0, c.octets().length);
         if (read instanceof Refusal) {
+            HubWrites.unread();
             return;
         }
         Map<String, Object> fields = fields(read);
@@ -916,7 +931,8 @@ class HubVectorsTest {
         String set = lengthSet(c.options(), spelt);
         Answer expected = set != null ? Answer.refused(HubWrites.Kind.CONSTRAINT, set.toUpperCase(Locale.ROOT), null)
                 : expected(c, null, c.refused());
-        asks(c.format(), c.options(), true, new Judged(expected, differences), fields, exact(fields) ? host : null);
+        asks(c.format(), c.options(), true, Judged.again(expected.bounded(c.options()), differences), fields,
+                exact(fields) ? host : null);
     }
 
     /**
@@ -937,7 +953,7 @@ class HubVectorsTest {
             }
             default -> throw new IllegalStateException(c.format());
         };
-        Judged judged = new Judged(expected(c, c.written(), c.refused()), differences);
+        Judged judged = new Judged(expected(c, c.written(), c.refused()).bounded(c.options()), differences);
         asks(c.format(), c.options(), true, judged, f, value);
         return differences;
     }
@@ -1323,7 +1339,7 @@ class HubVectorsTest {
         @Override
         public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
                 DurationConstraintException.Constraint constraint, long count, long bound) {
-            return answered(HubVectorsTest.length(constraint, count));
+            return answered(HubVectorsTest.length(constraint, count, bound));
         }
 
         @Override
@@ -1354,7 +1370,7 @@ class HubVectorsTest {
         @Override
         public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, long count, long bound) {
-            return answered(HubVectorsTest.length(constraint, count));
+            return answered(HubVectorsTest.length(constraint, count, bound));
         }
 
         @Override
@@ -1480,9 +1496,9 @@ class HubVectorsTest {
         } catch (DateTimeConstraintException e) {
             return constraint(e.constraint());
         } catch (DurationConstraintException e) {
-            return e.count() < 0 ? constraint(e.constraint()) : length(e.constraint(), e.count());
+            return e.count() < 0 ? constraint(e.constraint()) : length(e.constraint(), e.count(), e.bound());
         } catch (PeriodConstraintException e) {
-            return e.count() < 0 ? constraint(e.constraint()) : length(e.constraint(), e.count());
+            return e.count() < 0 ? constraint(e.constraint()) : length(e.constraint(), e.count(), e.bound());
         }
     }
 
@@ -1490,9 +1506,9 @@ class HubVectorsTest {
         return new Refusal(null, null, name(constraint), false);
     }
 
-    /** A refusal for a length, with the count of the text it was held to. */
-    private static Refusal length(Enum<?> constraint, long count) {
-        return new Refusal(null, null, name(constraint), false, count);
+    /** A refusal for a length, with the count of the text it was held to and the figure it was held to. */
+    private static Refusal length(Enum<?> constraint, long count, long bound) {
+        return new Refusal(null, null, name(constraint), false, count, bound);
     }
 
     private static Refusal syntax(Enum<?> reason, int index) {

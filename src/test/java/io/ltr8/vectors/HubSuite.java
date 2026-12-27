@@ -117,12 +117,18 @@ public final class HubSuite {
 
     /**
      * A refusal: exactly one of a reason, with an index or none, a constraint, and the options; and beside a
-     * constraint that bounds a length, {@code count}, the count the bound was held to, null beside any other.
+     * constraint that bounds a length, {@code count}, the count the bound was held to, null beside any other. A
+     * port's refusal for a length holds its {@code bound} too, the figure the length was held to; a case's holds none,
+     * since a case states it by its options or the default.
      */
-    public record Refusal(String reason, Integer index, String constraint, boolean options, Long count) {
+    public record Refusal(String reason, Integer index, String constraint, boolean options, Long count, Long bound) {
 
         public Refusal(String reason, Integer index, String constraint, boolean options) {
-            this(reason, index, constraint, options, null);
+            this(reason, index, constraint, options, null, null);
+        }
+
+        public Refusal(String reason, Integer index, String constraint, boolean options, Long count) {
+            this(reason, index, constraint, options, count, null);
         }
     }
 
@@ -191,10 +197,10 @@ public final class HubSuite {
         }
     }
 
-    private record Marked(Case c, List<String> marks) {
+    record Marked(Case c, List<String> marks) {
     }
 
-    private record SuiteFile(String name, List<String> faults, List<Marked> cases) {
+    record SuiteFile(String name, List<String> faults, List<Marked> cases) {
     }
 
     private static final class Totals {
@@ -464,7 +470,7 @@ public final class HubSuite {
 
     // Reading the shape of a file
 
-    private static SuiteFile read(Path path, Map<String, Format> formats, Function<Case, List<String>> marks,
+    static SuiteFile read(Path path, Map<String, Format> formats, Function<Case, List<String>> marks,
                                   Map<String, String> ids) {
         String name = path.getFileName().toString();
         List<String> faults = new ArrayList<>();
@@ -597,6 +603,11 @@ public final class HubSuite {
                 object.containsKey("value"), where + ": its refused", faults) : null;
         if (refused != null && refused.options() != subjects.isEmpty()) {
             faults.add(where + ": options are refused exactly in a case of no input, octets or value");
+        }
+        // An index counts the code points of the text, or its octets, and the end of the text is its length.
+        long end = input != null ? input.codePointCount(0, input.length()) : octets != null ? octets.length : -1;
+        if (refused != null && refused.index() != null && end >= 0 && refused.index() > end) {
+            faults.add(where + ": its index " + refused.index() + " is past the end of its text, of length " + end);
         }
         String written = object.containsKey("written") ? text(object.get("written"), where + ": its written", faults)
                 : null;

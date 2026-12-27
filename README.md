@@ -639,8 +639,8 @@ everything it allocates. A thrown refusal is the exception, its message and its 
 trace, which grows with the caller's stack: these were measured with the parse called from a frame 104 deep, as the
 trace counts frames. A constraint exception's message is made when it is asked for, so its refusal is the exception
 and its stack trace: 2,800 bytes for a date, 2,808 for a time and a date-time, whose exception holds its figure as a
-`long`, and for a count, whose holds the count of a length's text as a `long`, and 2,816 for a duration and a period,
-whose holds both.
+`long`, and for a count, whose exception holds the count of a length's text as a `long`, and 2,816 for a duration and
+a period, whose exception holds both.
 
 The text is read by index and never copied short of a refusal, so a whole text, a range `[from, to)`, a
 `CharSequence` that is not a `String` and a range of a `byte[]` cost the same; each is measured, and each gives the
