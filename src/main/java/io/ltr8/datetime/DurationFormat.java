@@ -202,6 +202,12 @@ public final class DurationFormat {
         return nanos == NO_NANOS ? OptionalLong.empty() : OptionalLong.of(nanos);
     }
 
+    /** As {@link #tryReadLong(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public OptionalLong tryReadLong(byte[] text, int from, int to) {
+        long nanos = admitted(Formats.checked(text, from, to), from, to, QUIET);
+        return nanos == NO_NANOS ? OptionalLong.empty() : OptionalLong.of(nanos);
+    }
+
     /** As {@link #readValue(CharSequence, int, int, DurationValue)}, of the whole of {@code text}. */
     public <T> T readValue(CharSequence text, DurationValue<T> value) {
         return readValue(text, 0, Formats.length(text), value);
@@ -267,6 +273,11 @@ public final class DurationFormat {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, DURATION, QUIET), REFUSED);
     }
 
+    /** As {@link #tryReadDuration(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<Duration> tryReadDuration(byte[] text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, DURATION, QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadValue(CharSequence, int, int, DurationValue)}, of the whole of {@code text}. */
     public <T> Optional<T> tryReadValue(CharSequence text, DurationValue<T> value) {
         return tryReadValue(text, 0, Formats.length(text), value);
@@ -285,6 +296,14 @@ public final class DurationFormat {
                 "value"), QUIET), REFUSED);
     }
 
+    /**
+     * As {@link #tryReadValue(CharSequence, int, int, DurationValue)}, of the octets {@code [from, to)} of {@code text}.
+     */
+    public <T> Optional<T> tryReadValue(byte[] text, int from, int to, DurationValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<String> tryReadString(CharSequence text) {
         return tryReadString(text, 0, Formats.length(text));
@@ -295,6 +314,12 @@ public final class DurationFormat {
      * refusal is not called.
      */
     public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<String> tryReadString(byte[] text, int from, int to) {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
                 : Optional.of(Formats.string(text, from, to));
     }

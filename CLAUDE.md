@@ -235,15 +235,19 @@ Each is easy to break silently; the test that holds it is named.
   a value the form has no text for is refused (`TextTest`, `SpanTextTest`). A write of parts refuses fields no read
   gives, and a `byte[]` too short, before it writes anything, and writes into a `byte[]` what it appends to a
   `StringBuilder` (`CallerFunctionsTest`, `FormatTest.aWriteIntoOctetsIsTheWriteOfTheSamePartsUnderTheSameRefusals`).
-- A format's write appends what the same format's read gives back as the same value, and refuses where that read
-  would refuse, a text outside its lengths and a count past its bounds among it; a refused write appends nothing, a
-  `String` written is appended as given, and a part no read hands a value function is an `IllegalArgumentException`
-  (`FormatTest`, and every case of the suite in `HubVectorsTest` and `HubEpochSeconds`). A format's refusal answers
-  the exception to throw and is handed what the library's own is; `isValid` and a try read call neither refusal
+- A format's write appends what the same format's read gives back as the same value, and refuses where that read would
+  refuse, a text outside its lengths and a count past its bounds among it; a refused write appends nothing, a `String`
+  written is appended as given, and a part no read hands a value function is an `IllegalArgumentException`
+  (`FormatTest`, and every case of the suite in `HubVectorsTest` and `HubEpochSeconds`). A format's refusal answers the
+  exception to throw and is handed what the library's own is; `isValid` and a try read call neither refusal
   (`FormatTest.isValidAndATryReadCallNeitherRefusal`). A format's members follow one rule, `read` and the type's simple
   name, `readString`, `readValue`, their `tryRead…`, `isValid` and `write` (`FormatSurfaceTest`), and a field's type is
-  tied to its read and its write by that rule alone (`tie.TsonTieTest`). A format's write into a sink with room
-  allocates nothing (`FormatParseAllocationTest`).
+  tied to its read and its write by their shape alone, `(CharSequence)T` and `(StringBuilder,T)void`, one of each a host
+  type (`tie.TsonTieTest`). Beside each read of a range of a `byte[]` is a `tryRead…` of the same range, empty exactly
+  where the read refuses and its answer elsewhere, on every case of the suite and on generated texts
+  (`OctetTryReadTest`, `HubVectorsTest`, `HubEpochSeconds`), and allocating no more than the `tryRead…` of the text, and
+  nothing where it refuses (`OctetTryReadParseAllocationTest`). A format's write into a sink with room allocates nothing
+  (`FormatParseAllocationTest`).
 - A time's bounds judge its time of day in UTC, which wraps at midnight; a date-time's the instant; a period's the
   months (`ConfigurableParserTest`, `SpanConfigurableParserTest`). The fraction is judged before the bounds. A parse
   counts a date-time's seconds itself, as `java.time` counts them for every day of the years 0000 to 9999

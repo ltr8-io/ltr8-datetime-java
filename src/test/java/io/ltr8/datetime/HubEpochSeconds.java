@@ -136,6 +136,7 @@ final class HubEpochSeconds {
             reads(c, q, e, "EpochSecondsFormat.STANDARD", STANDARD, null);
         }
         strings(c, q, f);
+        triesOfOctets(c, q, c.options() == null ? List.of(f, EpochSecondsFormat.STANDARD) : List.of(f));
         if (c.accepted() != null) {
             accepted(c, q, f, seconds);
             formatWrites(c, q, f, seconds);
@@ -187,6 +188,29 @@ final class HubEpochSeconds {
     }
 
     private record Expected(Case c, Instant instant, Long seconds, String text) {
+    }
+
+    /**
+     * Each {@code tryRead…} of octets of each format against its read of octets and its {@code tryRead…} of the text,
+     * over the case's octets, or its text's as UTF-8, in a range of a larger array.
+     */
+    private static void triesOfOctets(Case c, Questions q, List<EpochSecondsFormat> formats) {
+        byte[] octets = c.octets();
+        if (octets == null) {
+            if (!StandardCharsets.UTF_8.newEncoder().canEncode(c.input())) {
+                return;
+            }
+            octets = c.input().getBytes(StandardCharsets.UTF_8);
+        }
+        byte[] buffer = new byte[octets.length + 5];
+        Arrays.fill(buffer, (byte) '0');
+        System.arraycopy(octets, 0, buffer, 3, octets.length);
+        buffer[0] = 'x';
+        buffer[1] = 'y';
+        buffer[2] = 'z';
+        for (EpochSecondsFormat format : formats) {
+            q.differences.addAll(OctetTries.differences(format, buffer, 3, 3 + octets.length));
+        }
     }
 
     /** The reads of a format or of {@code STANDARD}, each answering its value or, by {@link #raising}, a refusal. */

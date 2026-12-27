@@ -191,6 +191,12 @@ public final class PeriodFormat {
         return months == NO_MONTHS ? OptionalInt.empty() : OptionalInt.of((int) months);
     }
 
+    /** As {@link #tryReadInt(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public OptionalInt tryReadInt(byte[] text, int from, int to) {
+        long months = admitted(Formats.checked(text, from, to), from, to, QUIET);
+        return months == NO_MONTHS ? OptionalInt.empty() : OptionalInt.of((int) months);
+    }
+
     /** As {@link #readValue(CharSequence, int, int, PeriodValue)}, of the whole of {@code text}. */
     public <T> T readValue(CharSequence text, PeriodValue<T> value) {
         return readValue(text, 0, Formats.length(text), value);
@@ -256,6 +262,11 @@ public final class PeriodFormat {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, PERIOD, QUIET), REFUSED);
     }
 
+    /** As {@link #tryReadPeriod(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<Period> tryReadPeriod(byte[] text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, PERIOD, QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadValue(CharSequence, int, int, PeriodValue)}, of the whole of {@code text}. */
     public <T> Optional<T> tryReadValue(CharSequence text, PeriodValue<T> value) {
         return tryReadValue(text, 0, Formats.length(text), value);
@@ -274,6 +285,14 @@ public final class PeriodFormat {
                 "value"), QUIET), REFUSED);
     }
 
+    /**
+     * As {@link #tryReadValue(CharSequence, int, int, PeriodValue)}, of the octets {@code [from, to)} of {@code text}.
+     */
+    public <T> Optional<T> tryReadValue(byte[] text, int from, int to, PeriodValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<String> tryReadString(CharSequence text) {
         return tryReadString(text, 0, Formats.length(text));
@@ -284,6 +303,12 @@ public final class PeriodFormat {
      * refusal is not called.
      */
     public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<String> tryReadString(byte[] text, int from, int to) {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
                 : Optional.of(Formats.string(text, from, to));
     }

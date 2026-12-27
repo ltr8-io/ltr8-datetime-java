@@ -239,6 +239,11 @@ public final class DateTimeFormat {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_DATE_TIME, QUIET), REFUSED);
     }
 
+    /** As {@link #tryReadOffsetDateTime(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<OffsetDateTime> tryReadOffsetDateTime(byte[] text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_DATE_TIME, QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadInstant(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<Instant> tryReadInstant(CharSequence text) {
         return tryReadInstant(text, 0, Formats.length(text));
@@ -252,6 +257,11 @@ public final class DateTimeFormat {
      * @throws NullPointerException if {@code text} is null
      */
     public Optional<Instant> tryReadInstant(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, INSTANT, QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadInstant(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<Instant> tryReadInstant(byte[] text, int from, int to) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, INSTANT, QUIET), REFUSED);
     }
 
@@ -273,6 +283,14 @@ public final class DateTimeFormat {
                 "value"), QUIET), REFUSED);
     }
 
+    /**
+     * As {@link #tryReadValue(CharSequence, int, int, DateTimeValue)}, of the octets {@code [from, to)} of {@code text}.
+     */
+    public <T> Optional<T> tryReadValue(byte[] text, int from, int to, DateTimeValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<String> tryReadString(CharSequence text) {
         return tryReadString(text, 0, Formats.length(text));
@@ -283,6 +301,12 @@ public final class DateTimeFormat {
      * refusal is not called.
      */
     public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<String> tryReadString(byte[] text, int from, int to) {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
                 : Optional.of(Formats.string(text, from, to));
     }

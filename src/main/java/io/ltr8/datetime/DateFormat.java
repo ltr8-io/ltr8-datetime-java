@@ -171,6 +171,11 @@ public final class DateFormat {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, LOCAL_DATE, QUIET), REFUSED);
     }
 
+    /** As {@link #tryReadLocalDate(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<LocalDate> tryReadLocalDate(byte[] text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, LOCAL_DATE, QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadValue(CharSequence, int, int, DateValue)}, of the whole of {@code text}. */
     public <T> Optional<T> tryReadValue(CharSequence text, DateValue<T> value) {
         return tryReadValue(text, 0, Formats.length(text), value);
@@ -189,6 +194,14 @@ public final class DateFormat {
                 "value"), QUIET), REFUSED);
     }
 
+    /**
+     * As {@link #tryReadValue(CharSequence, int, int, DateValue)}, of the octets {@code [from, to)} of {@code text}.
+     */
+    public <T> Optional<T> tryReadValue(byte[] text, int from, int to, DateValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<String> tryReadString(CharSequence text) {
         return tryReadString(text, 0, Formats.length(text));
@@ -199,6 +212,12 @@ public final class DateFormat {
      * refusal is not called.
      */
     public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<String> tryReadString(byte[] text, int from, int to) {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
                 : Optional.of(Formats.string(text, from, to));
     }

@@ -9,16 +9,16 @@ What changed since 1.0.0, an experiment for ltr8-io/ltr8-io-standards#99. No cal
 parsers or the static helpers' reads and writes compiles against it.
 
 - **Formats replace the parsers.** `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`
-  each read a type's text and write it under one set of options, from a builder of 1.0.0's parser's options, of the
-  same names. `STANDARD` of each is the format of no option, where 1.0.0 had a parser's `ANY`. A format reads by
-  `read` and the type's name (`readLocalDate`, `readOffsetTime`, `readOffsetDateTime`, `readDuration`,
-  `readPeriod`), `readString`, the text as given, and `readValue`, through a value function given at the read; each
-  has a `tryRead…` beside it, and `isValid` answers a boolean. Each read takes a whole text and a range of one, and,
-  but the try reads, a range of a `byte[]`. A format writes to a `StringBuilder` the value, its parts and a `String`,
-  appending what the same format reads back and refusing where it would refuse, and writes the parts into a
-  `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. `isWritable`, of a value, of
-  the parts and of a text, answers whether a write would succeed; it replaces a parser's `violation`. A time's and a
-  date-time's builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A
+  each read a type's text and write it under one set of options, from a builder of 1.0.0's parser's options, of the same
+  names. `STANDARD` of each is the format of no option, where 1.0.0 had a parser's `ANY`. A format reads by `read` and
+  the type's name (`readLocalDate`, `readOffsetTime`, `readOffsetDateTime`, `readDuration`, `readPeriod`), `readString`,
+  the text as given, and `readValue`, through a value function given at the read; each has a `tryRead…` beside it, and
+  `isValid` answers a boolean. Each read, its `tryRead…` and `isValid` take a whole text, a range of one and a range of
+  a `byte[]`, where 1.0.0's parsers had no try parse of a `byte[]`. A format writes to a `StringBuilder` the value, its
+  parts and a `String`, appending what the same format reads back and refusing where it would refuse, and writes the
+  parts into a `byte[]`, `write(destination, offset, parts…)`, answering the index after the text. `isWritable`, of a
+  value, of the parts and of a text, answers whether a write would succeed; it replaces a parser's `violation`. A time's
+  and a date-time's builder takes `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A
   value function's null is a `NullPointerException`, "the value function returned null", from `readValue` and
   `tryReadValue`, where 1.0.0's parser answered the null and its try parse answered empty.
 - **The parsers are removed.** `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`,

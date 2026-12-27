@@ -249,6 +249,11 @@ public final class TimeFormat {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, QUIET), REFUSED);
     }
 
+    /** As {@link #tryReadOffsetTime(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<OffsetTime> tryReadOffsetTime(byte[] text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, OFFSET_TIME, QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadLocalTime(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<LocalTime> tryReadLocalTime(CharSequence text) {
         return tryReadLocalTime(text, 0, Formats.length(text));
@@ -262,6 +267,11 @@ public final class TimeFormat {
      * @throws NullPointerException if {@code text} is null
      */
     public Optional<LocalTime> tryReadLocalTime(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, LOCAL_TIME_AT_UTC, QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadLocalTime(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<LocalTime> tryReadLocalTime(byte[] text, int from, int to) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, LOCAL_TIME_AT_UTC, QUIET), REFUSED);
     }
 
@@ -283,6 +293,14 @@ public final class TimeFormat {
                 "value"), QUIET), REFUSED);
     }
 
+    /**
+     * As {@link #tryReadValue(CharSequence, int, int, TimeValue)}, of the octets {@code [from, to)} of {@code text}.
+     */
+    public <T> Optional<T> tryReadValue(byte[] text, int from, int to, TimeValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<String> tryReadString(CharSequence text) {
         return tryReadString(text, 0, Formats.length(text));
@@ -293,6 +311,12 @@ public final class TimeFormat {
      * refusal is not called.
      */
     public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<String> tryReadString(byte[] text, int from, int to) {
         return judged(Formats.checked(text, from, to), from, to, ADMITTED, QUIET) == REFUSED ? Optional.empty()
                 : Optional.of(Formats.string(text, from, to));
     }

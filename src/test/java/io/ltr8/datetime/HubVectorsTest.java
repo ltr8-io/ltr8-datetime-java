@@ -206,6 +206,8 @@ class HubVectorsTest {
                 text(r, c, host, differences);
             }
         }
+        triesOfOctets(c, c.options() == null ? List.of(plain(c), standardFormat(c.format())) : List.of(plain(c)),
+                differences);
         Formatted w = formatted(c);
         formatted(c, w, host, differences);
         if (c.accepted() != null) {
@@ -291,6 +293,51 @@ class HubVectorsTest {
         if (StandardCharsets.UTF_8.newEncoder().canEncode(text)) {
             octets(r, c, text.getBytes(StandardCharsets.UTF_8), host, index -> Case.utf8(text, index), differences);
         }
+    }
+
+    /**
+     * Each {@code tryRead…} of octets of each format against its read of octets and its {@code tryRead…} of the text,
+     * over the case's octets, or its text's as UTF-8, in a range of a larger array.
+     */
+    private static void triesOfOctets(Case c, List<Object> formats, List<String> differences) {
+        byte[] octets = c.octets();
+        if (octets == null) {
+            // A text of a lone surrogate has no octets: getBytes answers those of another text.
+            if (!StandardCharsets.UTF_8.newEncoder().canEncode(c.input())) {
+                return;
+            }
+            octets = c.input().getBytes(StandardCharsets.UTF_8);
+        }
+        byte[] buffer = new byte[octets.length + BEFORE.length() + AFTER.length()];
+        System.arraycopy(octets, 0, buffer, BEFORE.length(), octets.length);
+        Arrays.fill(buffer, BEFORE.length() + octets.length, buffer.length, (byte) '0');
+        for (Object format : formats) {
+            differences.addAll(OctetTries.differences(format, buffer, BEFORE.length(),
+                    BEFORE.length() + octets.length));
+        }
+    }
+
+    /** The case's format, with the library's refusal. */
+    private static Object plain(Case c) {
+        return switch (c.format()) {
+            case "date" -> dateFormat(c).build();
+            case "time" -> timeFormat(c).build();
+            case "date-time" -> dateTimeFormat(c).build();
+            case "duration" -> durationFormat(c).build();
+            case "period" -> periodFormat(c).build();
+            default -> throw new IllegalStateException(c.format());
+        };
+    }
+
+    private static Object standardFormat(String format) {
+        return switch (format) {
+            case "date" -> DateFormat.STANDARD;
+            case "time" -> TimeFormat.STANDARD;
+            case "date-time" -> DateTimeFormat.STANDARD;
+            case "duration" -> DurationFormat.STANDARD;
+            case "period" -> PeriodFormat.STANDARD;
+            default -> throw new IllegalStateException(format);
+        };
     }
 
     /** {@code unit} is the octet a case's index is of. */

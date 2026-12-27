@@ -514,10 +514,10 @@ every offset it spells, past ±18:00 and outside the years at UTC as well, and w
 equal, and writes it at an offset of zero. **A value that one primitive holds exactly is read as that primitive**, so
 that nothing is boxed: a count's `readLong`, a duration's `readLong`, its nanoseconds, which hold every duration a read
 answers, since its magnitude is at most 2<sup>63</sup> - 1 ns, and a period's `readInt`, its months. Each is written
-back by `write(sink, long)` or `write(sink, int)`, and each allocates nothing. `readString` answers the text
-as given, judged by every option. `readValue` answers what a caller's value function makes of the fields, the function
-given at the read and not to the builder. Each has a form of a range, and each but the try reads a form of a range of a
-`byte[]`; `tryRead…` of each answers empty in place of a refusal, and `isValid` a boolean. Neither calls a refusal, and
+back by `write(sink, long)` or `write(sink, int)`, and each allocates nothing. `readString` answers the text as given,
+judged by every option. `readValue` answers what a caller's value function makes of the fields, the function given at
+the read and not to the builder. Each has a form of a range and a form of a range of a `byte[]`, and `tryRead…` of each,
+in the same three forms, answers empty in place of a refusal, and `isValid` a boolean. Neither calls a refusal, and
 neither makes an exception.
 
 ```java

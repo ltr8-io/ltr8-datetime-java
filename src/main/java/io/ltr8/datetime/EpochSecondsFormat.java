@@ -238,6 +238,12 @@ public final class EpochSecondsFormat {
         return seconds != NONE ? OptionalLong.of(seconds) : OptionalLong.empty();
     }
 
+    /** As {@link #tryReadLong(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public OptionalLong tryReadLong(byte[] text, int from, int to) {
+        long seconds = admitted(Formats.checked(text, from, to), from, to);
+        return seconds != NONE ? OptionalLong.of(seconds) : OptionalLong.empty();
+    }
+
     /** As {@link #tryReadInstant(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<Instant> tryReadInstant(CharSequence text) {
         return tryReadInstant(text, 0, Formats.length(text));
@@ -245,6 +251,11 @@ public final class EpochSecondsFormat {
 
     /** The instant {@link #readInstant(CharSequence, int, int)} would answer, or empty where it would refuse the text. */
     public Optional<Instant> tryReadInstant(CharSequence text, int from, int to) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, INSTANT, QUIET), REFUSED);
+    }
+
+    /** As {@link #tryReadInstant(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<Instant> tryReadInstant(byte[] text, int from, int to) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, INSTANT, QUIET), REFUSED);
     }
 
@@ -266,6 +277,14 @@ public final class EpochSecondsFormat {
                 "value"), QUIET), REFUSED);
     }
 
+    /**
+     * As {@link #tryReadValue(CharSequence, int, int, EpochSecondsValue)}, of the octets {@code [from, to)} of {@code text}.
+     */
+    public <T> Optional<T> tryReadValue(byte[] text, int from, int to, EpochSecondsValue<T> value) {
+        return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
+                "value"), QUIET), REFUSED);
+    }
+
     /** As {@link #tryReadString(CharSequence, int, int)}, of the whole of {@code text}. */
     public Optional<String> tryReadString(CharSequence text) {
         return tryReadString(text, 0, Formats.length(text));
@@ -276,6 +295,12 @@ public final class EpochSecondsFormat {
      * refusal is not called.
      */
     public Optional<String> tryReadString(CharSequence text, int from, int to) {
+        return admitted(Formats.checked(text, from, to), from, to) == NONE ? Optional.empty()
+                : Optional.of(Formats.string(text, from, to));
+    }
+
+    /** As {@link #tryReadString(CharSequence, int, int)}, of the octets {@code [from, to)} of {@code text}. */
+    public Optional<String> tryReadString(byte[] text, int from, int to) {
         return admitted(Formats.checked(text, from, to), from, to) == NONE ? Optional.empty()
                 : Optional.of(Formats.string(text, from, to));
     }

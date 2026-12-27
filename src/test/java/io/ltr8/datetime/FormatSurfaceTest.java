@@ -150,16 +150,17 @@ class FormatSurfaceTest {
                 "readValue(CharSequence,int,int," + value + ")", "readValue(byte[],int,int," + value + ")",
                 "readString(CharSequence)", "readString(CharSequence,int,int)", "readString(byte[],int,int)",
                 "tryReadValue(CharSequence," + value + ")", "tryReadValue(CharSequence,int,int," + value + ")",
-                "tryReadString(CharSequence)", "tryReadString(CharSequence,int,int)", "isValid(CharSequence)",
+                "tryReadValue(byte[],int,int," + value + ")", "tryReadString(CharSequence)",
+                "tryReadString(CharSequence,int,int)", "tryReadString(byte[],int,int)", "isValid(CharSequence)",
                 "isValid(CharSequence,int,int)", "isValid(byte[],int,int)", "isWritable(CharSequence)",
                 "write(StringBuilder,String)");
     }
 
-    /** The reads of a type the library answers: whole, over a range, and of octets, and the try read of each. */
+    /** The reads of a type the library answers: whole, over a range and of octets, and the try read of each. */
     private static Set<String> host(String host) {
         return Set.of("read" + host + "(CharSequence)", "read" + host + "(CharSequence,int,int)",
                 "read" + host + "(byte[],int,int)", "tryRead" + host + "(CharSequence)",
-                "tryRead" + host + "(CharSequence,int,int)");
+                "tryRead" + host + "(CharSequence,int,int)", "tryRead" + host + "(byte[],int,int)");
     }
 
     @Test
