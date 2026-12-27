@@ -769,18 +769,51 @@ class EpochSecondsTest {
         assertNull(written.getCause());
     }
 
+    /**
+     * The plain writes, {@code EpochSeconds.text} of a count and of an instant and {@code writeText}, write as the
+     * format of no option does: the canonical text of a count in the years 0000 to 9999, and a refusal for {@code MIN}
+     * or {@code MAX} of one outside them, which writes nothing, as {@link EpochSecondsFormat#STANDARD}'s write gives it.
+     * A fraction of a second is refused first, whatever the count.
+     */
     @Test
-    void theWritersWriteTheCanonicalTextOfEveryCount() {
+    void thePlainWritesWriteAsTheFormatOfNoOption() {
         byte[] destination = new byte[24];
         for (long seconds : List.of(0L, 1L, -1L, 9L, -9L, 10L, -10L, 1_659_578_233L, -1_659_578_233L, LEAST, GREATEST,
-                WIDEST, -WIDEST, Long.MAX_VALUE, Long.MIN_VALUE, Long.MIN_VALUE + 1, 1_000_000_000_000_000_000L)) {
+                LEAST - 1, GREATEST + 1, WIDEST, -WIDEST, WIDEST + 1, -WIDEST - 1, Long.MAX_VALUE, Long.MIN_VALUE,
+                Long.MIN_VALUE + 1, 1_000_000_000_000_000_000L)) {
             String expected = Long.toString(seconds);
-            assertEquals(expected, EpochSeconds.text(seconds));
-            if (seconds >= Instant.MIN.getEpochSecond() && seconds <= Instant.MAX.getEpochSecond()) {
+            boolean within = seconds >= LEAST && seconds <= GREATEST;
+            Constraint side = seconds < LEAST ? Constraint.MIN : Constraint.MAX;
+            boolean instant = seconds >= Instant.MIN.getEpochSecond() && seconds <= Instant.MAX.getEpochSecond();
+            if (within) {
+                assertEquals(expected, EpochSeconds.text(seconds));
                 assertEquals(expected, EpochSeconds.text(Instant.ofEpochSecond(seconds)));
+                StringBuilder sink = new StringBuilder();
+                EpochSecondsFormat.STANDARD.write(sink, seconds);
+                assertEquals(sink.toString(), EpochSeconds.text(seconds));
+            } else {
+                assertEquals(side, assertThrows(EpochSecondsConstraintException.class,
+                        () -> EpochSeconds.text(seconds)).constraint());
+                assertEquals(side, assertThrows(EpochSecondsConstraintException.class,
+                        () -> EpochSecondsFormat.STANDARD.write(new StringBuilder(), seconds)).constraint());
+                if (instant) {
+                    assertEquals(side, assertThrows(EpochSecondsConstraintException.class,
+                            () -> EpochSeconds.text(Instant.ofEpochSecond(seconds))).constraint());
+                    assertEquals(EpochSecondsTextException.Reason.FRACTION, assertThrows(
+                            EpochSecondsTextException.class, () -> EpochSeconds.text(Instant.ofEpochSecond(seconds,
+                                    1))).reason());
+                }
             }
             for (int offset : List.of(0, 3)) {
                 java.util.Arrays.fill(destination, (byte) '#');
+                if (!within) {
+                    assertEquals(side, assertThrows(EpochSecondsConstraintException.class,
+                            () -> EpochSeconds.writeText(seconds, destination, offset)).constraint());
+                    byte[] untouched = new byte[destination.length];
+                    java.util.Arrays.fill(untouched, (byte) '#');
+                    assertArrayEquals(untouched, destination);
+                    continue;
+                }
                 int end = EpochSeconds.writeText(seconds, destination, offset);
                 assertEquals(offset + expected.length(), end);
                 assertEquals(expected, new String(destination, offset, expected.length(), StandardCharsets.US_ASCII));
@@ -794,7 +827,10 @@ class EpochSecondsTest {
             }
             if (seconds >= -WIDEST && seconds <= WIDEST) {
                 EpochSecondsFormat widest = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST).build();
-                assertEquals(seconds, widest.readLong(EpochSeconds.text(seconds)));
+                StringBuilder sink = new StringBuilder();
+                widest.write(sink, seconds);
+                assertEquals(expected, sink.toString());
+                assertEquals(seconds, widest.readLong(sink));
             }
         }
         assertThrows(IndexOutOfBoundsException.class, () -> EpochSeconds.writeText(1, new byte[4], -1));

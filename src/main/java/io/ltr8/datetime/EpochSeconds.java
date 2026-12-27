@@ -8,8 +8,9 @@ import java.time.ZoneOffset;
 /**
  * What a count of seconds from the epoch is besides a format's read and write: {@link #dateTime}, an
  * {@link EpochSecondsValue} that {@link EpochSecondsFormat#readValue(CharSequence, EpochSecondsValue)} may be given,
- * and the text of any count, which no format writes past its bounds. A count is read, and written within a format's
- * bounds, by {@link EpochSecondsFormat}, {@link EpochSecondsFormat#STANDARD} where no option is set.
+ * and the plain writes of a count, which write as {@link EpochSecondsFormat#STANDARD}, the format of no option, writes:
+ * a count in the years 0000 to 9999, and no other. A count is read, and written within a format's bounds, by
+ * {@link EpochSecondsFormat}; a format whose bounds are set wider writes a count past those years.
  *
  * <p>Every function refuses a null argument with a {@link NullPointerException} naming it.
  */
@@ -35,38 +36,49 @@ public final class EpochSeconds {
 
     /**
      * The count of {@code seconds} as text: {@code -} before a negative count, then its digits with no leading zero,
-     * and {@code 0} for zero. Every count has a text, and this writes it: a format reads back those within its
-     * bounds, and writes only those, so that a count past {@code 999999999999999}, the widest bound, is written here
-     * alone.
+     * and {@code 0} for zero, as {@link EpochSecondsFormat#STANDARD}'s write appends it. It refuses as that write
+     * does: a count before {@code -62167219200}, {@code 0000-01-01T00:00:00Z}, or after {@code 253402300799},
+     * {@code 9999-12-31T23:59:59Z}. A format whose bounds are set wider writes such a count.
+     *
+     * @throws EpochSecondsConstraintException for {@link EpochSecondsConstraintException.Constraint#MIN} or
+     *         {@link EpochSecondsConstraintException.Constraint#MAX}, if the count is outside the years 0000 to 9999
      */
     public static String text(long seconds) {
+        EpochSecondsFormat.STANDARD.check(seconds);
         return EpochSecondsGrammar.text(seconds);
     }
 
     /**
-     * The count of seconds of {@code instant} as text, as {@link #text(long)} writes it.
+     * The count of seconds of {@code instant} as text, as {@link EpochSecondsFormat#STANDARD}'s write appends it: a
+     * fraction of a second is refused first, then a count as {@link #text(long)} refuses it.
      *
      * @throws EpochSecondsTextException for {@link EpochSecondsTextException.Reason#FRACTION}, if the instant is not a
      *         whole number of seconds, which a count cannot spell: it is refused rather than cut to one
+     * @throws EpochSecondsConstraintException for {@link EpochSecondsConstraintException.Constraint#MIN} or
+     *         {@link EpochSecondsConstraintException.Constraint#MAX}, if the count is outside the years 0000 to 9999
      * @throws NullPointerException if {@code instant} is null
      */
     public static String text(Instant instant) {
         if (instant.getNano() != 0) {
             throw new EpochSecondsTextException(EpochSecondsTextException.Reason.FRACTION);
         }
-        return EpochSecondsGrammar.text(instant.getEpochSecond());
+        return text(instant.getEpochSecond());
     }
 
     /**
      * Writes the text of the count of {@code seconds} into {@code destination} from {@code offset}: ASCII octets,
-     * as {@link #text(long)} writes it.
+     * as {@link #text(long)} writes it, under the same refusal, which
+     * {@link EpochSecondsFormat#write(byte[], int, long)} of {@link EpochSecondsFormat#STANDARD} gives.
      *
      * @return the index after the last octet written
+     * @throws EpochSecondsConstraintException for {@link EpochSecondsConstraintException.Constraint#MIN} or
+     *         {@link EpochSecondsConstraintException.Constraint#MAX}, if the count is outside the years 0000 to 9999,
+     *         before anything is written
      * @throws IndexOutOfBoundsException if {@code destination} holds too few octets from {@code offset}, before
      *         anything is written
      * @throws NullPointerException if {@code destination} is null
      */
     public static int writeText(long seconds, byte[] destination, int offset) {
-        return EpochSecondsGrammar.write(seconds, destination, offset);
+        return EpochSecondsFormat.STANDARD.write(destination, offset, seconds);
     }
 }

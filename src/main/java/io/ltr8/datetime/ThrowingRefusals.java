@@ -181,7 +181,7 @@ final class ThrowingRefusals {
         @Override
         public RuntimeException length(CharSequence text, int from, int to, DurationFormat format,
                 DurationConstraintException.Constraint constraint, long count, long bound) {
-            return new DurationConstraintException(constraint, bound);
+            return new DurationConstraintException(constraint, bound, count);
         }
 
         @Override
@@ -215,7 +215,7 @@ final class ThrowingRefusals {
         @Override
         public RuntimeException length(DurationFormat format, DurationConstraintException.Constraint constraint,
                 long count, long bound) {
-            return new DurationConstraintException(constraint, bound);
+            return new DurationConstraintException(constraint, bound, count);
         }
 
         @Override
@@ -253,7 +253,7 @@ final class ThrowingRefusals {
         @Override
         public RuntimeException length(CharSequence text, int from, int to, PeriodFormat format,
                 PeriodConstraintException.Constraint constraint, long count, long bound) {
-            return new PeriodConstraintException(constraint, bound);
+            return new PeriodConstraintException(constraint, bound, count);
         }
 
         @Override
@@ -281,7 +281,7 @@ final class ThrowingRefusals {
         @Override
         public RuntimeException length(PeriodFormat format, PeriodConstraintException.Constraint constraint,
                 long count, long bound) {
-            return new PeriodConstraintException(constraint, bound);
+            return new PeriodConstraintException(constraint, bound, count);
         }
 
         @Override
@@ -321,7 +321,7 @@ final class ThrowingRefusals {
         @Override
         public RuntimeException length(CharSequence text, int from, int to, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long count, long bound) {
-            return new EpochSecondsConstraintException(constraint, bound);
+            return new EpochSecondsConstraintException(constraint, bound, count);
         }
 
         @Override
@@ -350,7 +350,7 @@ final class ThrowingRefusals {
         @Override
         public RuntimeException length(EpochSecondsFormat format, EpochSecondsConstraintException.Constraint constraint,
                 long count, long bound) {
-            return new EpochSecondsConstraintException(constraint, bound);
+            return new EpochSecondsConstraintException(constraint, bound, count);
         }
 
         @Override

@@ -12,10 +12,10 @@ It reads and writes RFC 3339's `full-date`, `full-time` and `date-time` and the 
 `PeriodFormat`, that reads and writes the type under one set of options and judges bounds, a grid of fractional
 seconds and a span's step; `STANDARD` of each is the format of no option. `EpochSecondsFormat` reads a count of seconds
 from the epoch, `["-"] 1*DIGIT`, to an `Instant` or a `long`, and writes it; `EpochSeconds.text` and `writeText` write
-any count. `Times`, `DateTimes` and `Periods` hold the value functions of the formats' own reads, and no read or
-write. A format's builder takes the options and the caller's refusals, `readRefusal` and
-`writeRefusal`, each answering the exception to throw; a read takes the caller's value function (`readValue`), and
-the format is not generic. What the library answers is settled at the hub.
+as its `STANDARD` does, a count in the years 0000 to 9999. `Times`, `DateTimes` and `Periods` hold the value
+functions of the formats' own reads, and no read or write. A format's builder takes the options and the caller's
+refusals, `readRefusal` and `writeRefusal`, each answering the exception to throw; a read takes the caller's value
+function (`readValue`), and the format is not generic. What the library answers is settled at the hub.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
 of its own.
@@ -186,10 +186,19 @@ Each is easy to break silently; the test that holds it is named.
   format and, with no option, the format's `STANDARD`; the value function, given to `readValue` and `tryReadValue`, the
   `java.time` value and the text as given, `readString`; whole and over a range; as text and as UTF-8 octets; and the
   write of what was read, which must give the read back. A count of seconds is asked for each of its three answers, the
-  `Instant`, the `long` and the text, and a case that leaves a kind of question unasked fails (`HubEpochSeconds`). A
-  failing case is a defect of the port or of the case, and either is a hub issue; neither `HubVectorsTest` nor the case
-  is bent to pass. Moving the pin is a change like any other, from a hub issue, and moves the count of cases that
-  `HubVectorsTest` asserts.
+  `Instant`, the `long` and the text, and a case that leaves a kind of question unasked fails (`HubEpochSeconds`). The
+  suite is at version 3 of the case format: a `value` case is written by the format its options build, through every
+  write of the value, its parts and a `byte[]`, the check of each, and the library's and a caller's write refusal, and
+  with no option by `STANDARD` and the plain writes too; a text refused for a constraint on the value is read again
+  without it and written; and a refusal's reason or constraint, its kind, and the `count` and the bound of a length
+  are compared, of a read and of a write (`HubWrites`). A case left unasked an entry point it names, a count left
+  uncompared, or a text left unwritten again, is a fault of the reader, an index past the end of its text a fault of
+  the case, and the capabilities the README counts are held to what the reader marks (`HubSuite`). A tally cannot see
+  a comparison turned off, so `HubRunnerTest`, `HubSuiteCapabilitiesTest` and `HubSuiteCaseFaultsTest` plant a wrong
+  answer of each kind the runner compares and hold that each is seen, and `HubSuiteEntryTest` holds that the suite's
+  entry point calls each check of the whole suite. A failing case is a defect of the port or of the case, and either
+  is a hub issue; neither `HubVectorsTest` nor the case is bent to pass. Moving the pin is a change like any other,
+  from a hub issue, and moves the count of cases, and of texts read again and refused, that `HubVectorsTest` asserts.
 - A date, a time and a date-time are RFC 3339's form and nothing else, read by the library's own scanner and never by
   `java.time`'s parsers, which take ISO 8601's wider forms (`EquivalenceTest`, `ReasonTest`).
 - The fast read of the exact form and the scan of one character at a time give one answer, the same verdict, reason,
