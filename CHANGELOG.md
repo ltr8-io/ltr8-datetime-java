@@ -109,6 +109,8 @@ parsers or the static helpers' reads and writes compiles against it.
   `0f21483cdab1b4b8ec4ce4b2259fd11254526e36`, 6,932 cases in 34 files, and pass every one, skipping none: a value is
   written under the options the case sets, through every write and check of each format, and a refusal's reason or
   constraint and the count and the bound of a length are compared, of a read and of a write.
+- **The suite's reader reads back each `written`**, by every parser that wrote it, as the value read, and writes a
+  spelling out of bounds of `max_length` at the ceiling of 512.
 
 ## 1.0.0 - 2026-12-17
 

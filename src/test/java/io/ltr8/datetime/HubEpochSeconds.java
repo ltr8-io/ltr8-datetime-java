@@ -151,6 +151,9 @@ final class HubEpochSeconds {
                 "string"));
         if (c.accepted() != null) {
             required.addAll(Set.of("writable", "written of the count", "written of the instant"));
+            if (HubWrites.codePoints(c.written()) <= HubWrites.CEILING) {
+                required.add("read back");
+            }
             if (fields(c.accepted()).containsKey("date_time")) {
                 required.add("date_time");
             }
@@ -592,8 +595,9 @@ final class HubEpochSeconds {
      * An accepted count written by every parser the case is asked of, as a count, as an instant and into a
      * {@code byte[]}, with the check of each: the case's {@code written}, or, where that text breaks a length of the
      * case, set or by default, a refusal for that length with the code points of {@code written} as its count, and the
-     * parser of the case's options but that length writes {@code written}. Where the case sets no option, the plain
-     * writes are asked too.
+     * parser of the case's options with that length lifted ({@link HubWrites#lifted}) writes {@code written}, but where
+     * {@code written} is longer than the ceiling, where the refused write alone is asked. Where the case sets no
+     * option, the plain writes are asked too. Each parser asked to write {@code written} reads it back as the count.
      */
     private static void formatWrites(Case c, Questions q, long seconds) {
         String broken = lengthBroken(c.options(), c.written(), true);
@@ -601,9 +605,44 @@ final class HubEpochSeconds {
                 : HubWrites.Answer.refused(HubWrites.Kind.CONSTRAINT, broken.toUpperCase(Locale.ROOT),
                         HubWrites.codePoints(c.written()));
         asks(c.options(), true, q, new HubWrites.Judged(expected.bounded(c.options()), q.differences), seconds, 0);
-        if (broken != null && c.option(broken) != null) {
-            asks(HubWrites.without(c.options(), Set.of(broken)), false, q,
-                    new HubWrites.Judged(HubWrites.Answer.written(c.written()), q.differences), seconds, 0);
+        if (broken == null) {
+            readBack(c.options(), true, q, c.written(), seconds);
+        } else if (HubWrites.codePoints(c.written()) <= HubWrites.CEILING) {
+            Map<String, Object> lifted = HubWrites.lifted(c.options(), broken);
+            asks(lifted, false, q, new HubWrites.Judged(HubWrites.Answer.written(c.written()), q.differences),
+                    seconds, 0);
+            readBack(lifted, false, q, c.written(), seconds);
+        }
+    }
+
+    /**
+     * {@code written} read back by the parsers of {@code options} that wrote it, as the count and as the instant, and
+     * through a caller's value function; and by {@code STANDARD} where {@code plain} and no option is set. Each reads
+     * the count the case's read gave.
+     */
+    private static void readBack(Map<String, Object> options, boolean plain, Questions q, String written,
+            long seconds) {
+        q.ask("read back");
+        HubWrites.readBack();
+        EpochSecondsFormat f = formatBuilder(options, true).build();
+        EpochSecondsFormat fr = formatBuilder(options, true).readRefusal(CALLER_READ).build();
+        Long count = seconds;
+        Instant instant = Instant.ofEpochSecond(seconds);
+        String shown = " reading back " + HubSuite.show(written);
+        backAs(q, "format.readLong" + shown, count, raising(() -> f.readLong(written)));
+        backAs(q, "format.readInstant" + shown, instant, raising(() -> f.readInstant(written)));
+        backAs(q, "format.readValue" + shown, count, raising(() -> fr.readValue(written, SECONDS)));
+        if (plain && options == null) {
+            backAs(q, "EpochSecondsFormat.STANDARD.readLong" + shown, count,
+                    raising(() -> EpochSecondsFormat.STANDARD.readLong(written)));
+            backAs(q, "EpochSecondsFormat.STANDARD.readInstant" + shown, instant,
+                    raising(() -> EpochSecondsFormat.STANDARD.readInstant(written)));
+        }
+    }
+
+    private static void backAs(Questions q, String name, Object expected, Object read) {
+        if (!expected.equals(read)) {
+            q.differences.add(HubSuite.differs(name, expected, read));
         }
     }
 
