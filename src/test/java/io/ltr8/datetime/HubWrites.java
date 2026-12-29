@@ -31,6 +31,11 @@ final class HubWrites {
     static final String BEFORE = "ab";
     /** Where a write into a {@code byte[]} begins, after octets it must leave alone. */
     static final int AT = 3;
+    /**
+     * The ceiling of a {@code max_length}, of each format that holds one, which the suite's README states in its table
+     * of ceilings: no format is made with more.
+     */
+    static final int CEILING = 512;
 
     /**
      * The kinds of a write's refusal: a writer's reason with the refusal for a value the form cannot write, a reason of
@@ -259,12 +264,30 @@ final class HubWrites {
 
     private static final java.util.concurrent.atomic.AtomicInteger JUDGED = new java.util.concurrent.atomic.AtomicInteger();
 
+    private static final java.util.concurrent.atomic.AtomicInteger READ_BACK =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     /**
-     * Begins the suite's tallies of the texts read again and refused, and of the cases judged with the reader's own
-     * faults ({@link #judged}).
+     * Tells that a case's {@code written}, written by the parsers of one set of options, is read back by them. The
+     * suite's runner holds the number over the whole suite to its own figure at the pin ({@link #readBackSince}), so
+     * that a runner which writes {@code written} and reads nothing back fails.
+     */
+    static void readBack() {
+        READ_BACK.incrementAndGet();
+    }
+
+    /** The texts written read back since {@link #beginUnread}. */
+    static int readBackSince() {
+        return READ_BACK.get();
+    }
+
+    /**
+     * Begins the suite's tallies of the texts read again and refused, of the texts written read back, and of the cases
+     * judged with the reader's own faults ({@link #judged}).
      */
     static void beginUnread() {
         UNREAD.set(0);
+        READ_BACK.set(0);
         JUDGED.set(0);
     }
 
@@ -568,6 +591,20 @@ final class HubWrites {
         Map<String, Object> kept = new java.util.TreeMap<>(options);
         kept.keySet().removeAll(left);
         return kept.isEmpty() ? null : kept;
+    }
+
+    /**
+     * The options of the parser that writes a spelling out of bounds of {@code broken}, a length of the text: a
+     * {@code max_length}, set or held by its default, lifted to the {@link #CEILING}, and a {@code min_length} the case
+     * sets left out. The contract's A spelling out of bounds.
+     */
+    static Map<String, Object> lifted(Map<String, Object> options, String broken) {
+        if (!broken.equals("max_length")) {
+            return without(options, Set.of(broken));
+        }
+        Map<String, Object> lifted = options == null ? new java.util.TreeMap<>() : new java.util.TreeMap<>(options);
+        lifted.put("max_length", java.math.BigInteger.valueOf(CEILING));
+        return lifted;
     }
 
     /** The code points of {@code text}. */

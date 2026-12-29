@@ -138,6 +138,13 @@ class HubVectorsTest {
      */
     private static final int UNREAD = 136;
 
+    /**
+     * The texts written of the suite at the pin that the parsers which wrote them read back: each accepted case's
+     * {@code written}, once by the parsers of its options or of its options with a bound lifted. It moves with the pin,
+     * as {@link #COUNTS} does.
+     */
+    private static final int READ_BACK = 1988;
+
     @TestFactory
     List<DynamicTest> everyCaseOfTheHubsSuiteHolds() {
         HubWrites.beginUnread();
@@ -148,6 +155,8 @@ class HubVectorsTest {
                     "fault of the reader: the cases judged with the reader's own faults, against the cases run");
             assertEquals(UNREAD, HubWrites.unreadSince(), "fault of the reader: the texts read again without the"
                     + " value's constraints and refused, against the suite's at the pin");
+            assertEquals(READ_BACK, HubWrites.readBackSince(), "fault of the reader: the texts written read back,"
+                    + " against the suite's at the pin");
         }));
         return tests;
     }
@@ -200,6 +209,8 @@ class HubVectorsTest {
         assertEquals(byFormat(WRITER_OPTIONS), table(readme, "The writer's options"));
         assertEquals(Map.of("max_digits", Set.of("epoch-seconds")), table(readme, "The bounds of a run of digits"));
         assertTrue(readme.contains("| `max_digits` | `epoch-seconds` | `DIGIT` |"));
+        assertTrue(readme.contains("| `duration`, `period`, `epoch-seconds` | " + MAX_LENGTH + " | " + HubWrites.CEILING
+                + " |"), "the README's table of ceilings is the reader's default and ceiling");
         assertTrue(names(DateTimeTextException.Reason.values()).contains("YEAR"));
         assertTrue(names(SpanTextException.Reason.values()).containsAll(Set.of("MAGNITUDE", "MONTHS_RANGE")));
         assertTrue(names(EpochSecondsTextException.Reason.values()).contains("FRACTION"));
@@ -883,10 +894,12 @@ class HubVectorsTest {
      * An accepted case's value read, written through every write of every parser the case is asked of: each writes
      * {@code written}, but where the case is a spelling out of bounds, a {@code written} that a length of the case
      * breaks, set or by default. Then the write is refused for that length, with the code points of {@code written}
-     * as its count, and where the case sets the length, the parser of the case's options but that one writes
-     * {@code written}. A value read at an offset past 18:00 is held at UTC, whose text is another, so its fields alone
-     * are written, and its host value is held to the write rule: written, or refused {@code YEAR} where UTC moves it
-     * past the years the form spells, as {@code choice-writing.date-time.6} asks.
+     * as its count, and the parser of the case's options with that length lifted ({@link HubWrites#lifted}) writes
+     * {@code written}, but where {@code written} is longer than the ceiling, where the refused write alone is asked.
+     * Each parser asked to write {@code written} reads it back as the value the case's read gave. A value read at an
+     * offset past 18:00 is held at UTC, whose text is another, so its fields alone are written, and its host value is
+     * held to the write rule: written, or refused {@code YEAR} where UTC moves it past the years the form spells, as
+     * {@code choice-writing.date-time.6} asks.
      */
     private static void writtenAsRead(Case c, Formatted w, Object host, List<String> differences) {
         Map<String, Object> fields = fields(c.accepted());
@@ -896,9 +909,12 @@ class HubVectorsTest {
                 : Answer.refused(HubWrites.Kind.CONSTRAINT, broken.toUpperCase(Locale.ROOT),
                         HubWrites.codePoints(c.written()));
         asks(c.format(), c.options(), true, new Judged(expected.bounded(c.options()), differences), fields, value);
-        if (broken != null && c.option(broken) != null) {
-            asks(c.format(), HubWrites.without(c.options(), Set.of(broken)), false,
-                    new Judged(Answer.written(c.written()), differences), fields, value);
+        if (broken == null) {
+            readBack(c, c.options(), true, host, differences);
+        } else if (HubWrites.codePoints(c.written()) <= HubWrites.CEILING) {
+            Map<String, Object> lifted = HubWrites.lifted(c.options(), broken);
+            asks(c.format(), lifted, false, new Judged(Answer.written(c.written()), differences), fields, value);
+            readBack(c, lifted, false, host, differences);
         }
         if (value == null) {
             boolean writable = standard(c.format()).writable().test(host);
@@ -911,6 +927,35 @@ class HubVectorsTest {
             }
             if (!written.isEmpty() && !(written.equals("unwritable YEAR") && pastEighteen(fields))) {
                 differences.add(HubSuite.differs("a write of the value read", "written", written));
+            }
+        }
+    }
+
+    /**
+     * An accepted case's {@code written} read back by the parsers that wrote it: the format of {@code options}, through
+     * its value function, whose fields are the case's {@code accepted}, and as its {@code java.time} value, which is
+     * {@code host}, the value of the case's read; and {@code STANDARD} where {@code plain} and no option is set.
+     */
+    private static void readBack(Case c, Map<String, Object> options, boolean plain, Object host,
+            List<String> differences) {
+        HubWrites.readBack();
+        String written = c.written();
+        List<Reads> readers = new ArrayList<>();
+        readers.add(format(new Case(c.id(), c.format(), options, written, null, null, null, null, null)));
+        if (plain && options == null) {
+            readers.add(standard(c.format()));
+        }
+        for (Reads r : readers) {
+            String name = r.name() + " reading back " + HubSuite.show(written);
+            if (r.fields() != null) {
+                Object read = r.fields().whole(written);
+                if (!c.accepted().equals(read)) {
+                    differences.add(HubSuite.differs(name + ", its fields,", c.accepted(), read));
+                }
+            }
+            Object read = r.host().whole(written);
+            if (!host.equals(read)) {
+                differences.add(HubSuite.differs(name, host, read));
             }
         }
     }
