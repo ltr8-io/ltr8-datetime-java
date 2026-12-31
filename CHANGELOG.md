@@ -118,13 +118,6 @@ static helpers' reads and writes compiles against it.
 - **A format answers its ceiling** (ltr8-io/ltr8-io-standards#118). `DurationFormat`, `PeriodFormat` and
   `EpochSecondsFormat` have `maxLengthCeiling()`, a `long`, 512, the largest `maxLength` the builder takes. A
   `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option.
-- **The conformance suite is at version 3 of the case format.** The tests read the hub at
-  `0f21483cdab1b4b8ec4ce4b2259fd11254526e36`, 6,932 cases in 34 files, and pass every one, skipping none: a value is
-  written under the options the case sets, through every write and check of each format, and a refusal's reason or
-  constraint and the count and the bound of a length are compared, of a read and of a write, and the bound of
-  `fraction_digits` and of a count of seconds' `min`, `exclusive_min`, `max` and `exclusive_max`, of a read.
-- **The suite's reader reads back each `written`**, by every format that wrote it, as the value read, and writes a
-  spelling out of bounds of `max_length` at the ceiling of 512.
 
 ### From 1.0.0's helpers
 
