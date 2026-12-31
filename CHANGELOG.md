@@ -20,9 +20,10 @@ parsers or the static helpers' reads and writes compiles against it.
   format reads back and refusing where it would refuse, and writes the parts into a `byte[]`, `write(destination,
   offset, parts…)`, answering the index after the text. `isWritable`, of a value, of the parts and of a text, answers
   whether a write would succeed; it replaces a parser's `violation`. A time's and a date-time's builder takes
-  `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A value function's null is a
-  `NullPointerException`, "the value function returned null", from `readValue` and `tryReadValue`, where 1.0.0's parser
-  answered the null and its try parse answered empty.
+  `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A value function may not answer
+  null: a read through it, `readValue` and `tryReadValue` alike, throws a `NullPointerException`, "the value function
+  answered null", where 1.0.0's parser answered the null and its try parse answered empty
+  (ltr8-io/ltr8-io-standards#118).
 - **The parsers are removed.** `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`,
   their builders and `reading(value, refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal` and their
   `of(...)`, and the facades' `parser()` are gone. A caller builds a format, gives its value function to
@@ -105,10 +106,23 @@ parsers or the static helpers' reads and writes compiles against it.
   `count` the write refusal's `length(format, constraint, count, bound)` is handed, and the hub's suite at version 3
   states it beside each refusal for a length. Each of the three exceptions allocates 8 bytes more for it: 2,816 bytes
   for a duration's and a period's, and 2,808 for a count's, in the interpreter.
+- **A constraint refusal's `bound()` answers the option's whole number** (ltr8-io/ltr8-io-standards#118), where it
+  answered -1. `TimeConstraintException`, `DateTimeConstraintException` and `DurationConstraintException` answer
+  `fractionDigits` for `FRACTION_DIGITS`, the figure their refusal's `fractionDigits` hook is handed.
+  `EpochSecondsConstraintException` answers for `MIN`, `EXCLUSIVE_MIN`, `MAX` and `EXCLUSIVE_MAX` the bound's count of
+  seconds, the option's or the default's, `-62167219200` or `253402300799`, the figure its `bound` hook is handed; its
+  length's bound is no longer narrowed through an `int`. A bound held in the value's own type, of a date, a time, a
+  date-time, a duration or a period, and a step, answer -1 as before. A caller that told a length from another
+  constraint by `bound() == -1` tells it by `constraint()`. No message changes: each states the option's figure, and
+  none a figure read from the text.
+- **A format answers its ceiling** (ltr8-io/ltr8-io-standards#118). `DurationFormat`, `PeriodFormat` and
+  `EpochSecondsFormat` have `maxLengthCeiling()`, a `long`, 512, the largest `maxLength` the builder takes. A
+  `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option.
 - **The conformance suite is at version 3 of the case format.** The tests read the hub at
   `0f21483cdab1b4b8ec4ce4b2259fd11254526e36`, 6,932 cases in 34 files, and pass every one, skipping none: a value is
   written under the options the case sets, through every write and check of each format, and a refusal's reason or
-  constraint and the count and the bound of a length are compared, of a read and of a write.
+  constraint and the count and the bound of a length are compared, of a read and of a write, and the bound of
+  `fraction_digits` and of a count of seconds' `min`, `exclusive_min`, `max` and `exclusive_max`, of a read.
 - **The suite's reader reads back each `written`**, by every parser that wrote it, as the value read, and writes a
   spelling out of bounds of `max_length` at the ceiling of 512.
 

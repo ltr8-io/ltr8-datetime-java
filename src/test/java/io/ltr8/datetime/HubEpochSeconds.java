@@ -37,6 +37,8 @@ final class HubEpochSeconds {
     private static final String AFTER = "00";
     private static final long WIDEST = 999_999_999_999_999L;
     private static final int MAX_LENGTH = 64;
+    private static final long LEAST = -62_167_219_200L;
+    private static final long GREATEST = 253_402_300_799L;
     private static final Set<String> BOUNDS = Set.of("min", "exclusive_min", "max", "exclusive_max");
     private static final Set<String> LENGTHS = Set.of("min_length", "max_length");
 
@@ -349,7 +351,7 @@ final class HubEpochSeconds {
         @Override
         public RuntimeException bound(CharSequence text, int from, int to, EpochSecondsFormat format,
                 EpochSecondsConstraintException.Constraint constraint, long bound) {
-            return new AnsweredRefusal(new Refusal(null, null, constraint.name(), false));
+            return new AnsweredRefusal(new Refusal(null, null, constraint.name(), false, null, bound));
         }
     };
 
@@ -518,7 +520,15 @@ final class HubEpochSeconds {
                 q.differences.add(name + " held the bound " + refusal.index() + ", expected " + figure);
             }
         } else if (expected.constraint() != null && refusal.index() != null) {
-            q.differences.add(name + " held the bound " + refusal.index() + ", expected none");
+            q.differences.add(name + " held the length " + refusal.index() + ", expected none");
+        } else if (expected.constraint() != null && BOUNDS.contains(expected.constraint())) {
+            // A bound's refusal holds the count of seconds the bound holds: the option's, or the default of its side.
+            Object option = c.option(expected.constraint());
+            long figure = option != null ? HubSuite.longValue(option)
+                    : expected.constraint().contains("min") ? LEAST : GREATEST;
+            if (refusal.bound() == null || refusal.bound() != figure) {
+                q.differences.add(name + " held the bound " + refusal.bound() + ", expected " + figure);
+            }
         }
     }
 
@@ -812,8 +822,8 @@ final class HubEpochSeconds {
         } catch (EpochSecondsConstraintException e) {
             boolean length = e.constraint() == EpochSecondsConstraintException.Constraint.MIN_LENGTH
                     || e.constraint() == EpochSecondsConstraintException.Constraint.MAX_LENGTH;
-            return new Refusal(null, length || e.bound() != -1 ? Integer.valueOf(Math.toIntExact(e.bound())) : null,
-                    e.constraint().name(), false, e.count() < 0 ? null : e.count());
+            return length ? new Refusal(null, Math.toIntExact(e.bound()), e.constraint().name(), false, e.count())
+                    : new Refusal(null, null, e.constraint().name(), false, null, e.bound());
         }
     }
 }

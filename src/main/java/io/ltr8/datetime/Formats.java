@@ -46,7 +46,7 @@ final class Formats {
      * empty answer is a refusal alone.
      */
     static <T> T made(T value) {
-        return Objects.requireNonNull(value, "the value function returned null");
+        return Objects.requireNonNull(value, "the value function answered null");
     }
 
     /** What a quiet read answered, empty where it is {@code refused}. */

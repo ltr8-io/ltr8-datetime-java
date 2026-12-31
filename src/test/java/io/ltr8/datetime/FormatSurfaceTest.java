@@ -131,14 +131,14 @@ class FormatSurfaceTest {
                     writes("DateTimeFormat", "OffsetDateTime", true, false, true)),
             new Shape(DurationFormat.class, "Duration", "DurationValue", "long,int", "Duration",
                     union(union(BOUNDS, "fractionDigits()", "multipleOf()", "minLength()", "maxLength()",
-                            "isWritable(long)", "write(StringBuilder,long)"), host("Long")),
+                            "maxLengthCeiling()", "isWritable(long)", "write(StringBuilder,long)"), host("Long")),
                     bounds("Duration", "fractionDigits(long)", "multipleOf(Duration)", "minLength(long)",
                             "maxLength(long)"),
                     Set.of(syntax("DurationFormat"), length("DurationFormat"), bound("DurationFormat", "Duration"),
                             fractionDigits("DurationFormat"), limit("DurationFormat")),
                     writes("DurationFormat", "Duration", true, true, true)),
             new Shape(PeriodFormat.class, "Period", "PeriodValue", "int", "Period",
-                    union(union(BOUNDS, "multipleOf()", "minLength()", "maxLength()"), host("Int")),
+                    union(union(BOUNDS, "multipleOf()", "minLength()", "maxLength()", "maxLengthCeiling()"), host("Int")),
                     bounds("Period", "multipleOf(Period)", "minLength(long)", "maxLength(long)"),
                     Set.of(syntax("PeriodFormat"), length("PeriodFormat"), bound("PeriodFormat", "Period"),
                             limit("PeriodFormat")),
@@ -226,8 +226,8 @@ class FormatSurfaceTest {
         expected.addAll(Set.of(
                 "isWritable(long)", "isWritable(Instant)", "write(StringBuilder,long)", "write(StringBuilder,Instant)",
                 "write(byte[],int,long)",
-                "allowLeadingZeros()", "minLength()", "maxLength()", "maxDigits()", "min()", "exclusiveMin()", "max()",
-                "exclusiveMax()"));
+                "allowLeadingZeros()", "minLength()", "maxLength()", "maxLengthCeiling()", "maxDigits()", "min()",
+                "exclusiveMin()", "max()", "exclusiveMax()"));
         assertEquals(expected, PublicSurfaceTest.publicMembers(EpochSecondsFormat.class));
         assertEquals(Set.of("allowLeadingZeros(boolean)", "minLength(long)", "maxLength(long)", "maxDigits(long)",
                 "min(long)", "exclusiveMin(long)", "max(long)", "exclusiveMax(long)", "readRefusal(ReadRefusal)",

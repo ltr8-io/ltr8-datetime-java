@@ -104,8 +104,16 @@ class RefusalHoldsNothingOfTheTextTest {
                         ZoneOffset.UTC)), false), "1987-06-15T13:47:58Z"},
                 new Object[] {durations(DurationFormat.builder().multipleOf(Duration.ofMinutes(15)), false),
                     "PT47M"},
-                new Object[] {periods(PeriodFormat.builder().min(Period.ofYears(20)), false), "P13Y6M"});
-        assertEquals(144, refusedByConstraint(refused));
+                new Object[] {periods(PeriodFormat.builder().min(Period.ofYears(20)), false), "P13Y6M"},
+                // A refusal of a whole number's option holds the option's figure, and nothing of the text.
+                new Object[] {dateTimes(DateTimeFormat.builder().fractionDigits(2), false),
+                    "1987-06-15T13:47:58.135Z"},
+                new Object[] {durations(DurationFormat.builder().fractionDigits(2), false), "PT58.135S"},
+                new Object[] {epochSeconds(EpochSecondsFormat.builder().min(2000)), "1357"},
+                new Object[] {epochSeconds(EpochSecondsFormat.builder().exclusiveMax(1000)), "13579"},
+                new Object[] {epochSeconds(EpochSecondsFormat.builder().exclusiveMin(-5)), "-13"},
+                new Object[] {epochSeconds(EpochSecondsFormat.builder()), "999999999999"});
+        assertEquals(144 + 6 * (4 + 4 + 4 * 5), refusedByConstraint(refused));
     }
 
     /** Each text of {@code refused} by each of its paths; every refusal is a constraint exception. */
@@ -401,6 +409,22 @@ class RefusalHoldsNothingOfTheTextTest {
                     ? DurationFormat.STANDARD.readDuration(octets, from, to)
                     : DurationFormat.STANDARD.readDuration((CharSequence) text, from, to));
         }
+        return paths;
+    }
+
+    private static List<Parse> epochSeconds(EpochSecondsFormat.Builder options) {
+        EpochSecondsFormat format = options.build();
+        EpochSecondsValue<String> value = seconds -> "";
+        List<Parse> paths = new ArrayList<>();
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readLong(octets, from, to)
+                : format.readLong((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readInstant(octets, from, to)
+                : format.readInstant((CharSequence) text, from, to));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readValue(octets, from, to, value)
+                : format.readValue((CharSequence) text, from, to, value));
+        paths.add((text, from, to) -> text instanceof byte[] octets ? format.readString(octets, from, to)
+                : format.readString((CharSequence) text, from, to));
+        paths.add((text, from, to) -> written(format::write, text, from, to));
         return paths;
     }
 

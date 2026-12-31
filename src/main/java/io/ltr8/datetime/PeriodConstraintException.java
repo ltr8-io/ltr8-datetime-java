@@ -81,8 +81,9 @@ public final class PeriodConstraintException extends SpanParserException {
     /**
      * The figure {@link #constraint()} held the text to, in code points: the format's {@code minLength} for
      * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}; and -1 for any other
-     * constraint, which judges the period and not its text. A {@code maxLength} of 512, the most it may be set to, is
-     * one no option moves further.
+     * constraint, a bound or {@code MULTIPLE_OF}, each a {@code Period} and no whole number. A
+     * {@link Constraint#MAX_LENGTH} refusal whose {@code bound()} is the format's {@code maxLengthCeiling()} cannot be
+     * moved by raising the option.
      */
     public long bound() {
         return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;

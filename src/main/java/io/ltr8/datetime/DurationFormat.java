@@ -216,11 +216,13 @@ public final class DurationFormat {
     /**
      * What {@code value} makes of the seconds and the nanosecond of the duration {@code [from, to)} of {@code text}
      * names, if the options admit it. The options are judged before {@code value} is called, so a refused duration is
-     * never made; what it returns or throws is the read's, null included.
+     * never made; what it returns or throws is the read's. A value function may not answer null: a read through it,
+     * {@code readValue} and {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function
+     * answered null", so that no read answers null and an empty {@code tryReadValue} is a refusal.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(CharSequence text, int from, int to, DurationValue<T> value) {
@@ -285,11 +287,12 @@ public final class DurationFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, DurationValue)} would answer, or empty where it would refuse the
-     * text. The refusal is not called. A value function that returns null is a {@code NullPointerException}, as at
-     * {@code readValue}.
+     * text. The refusal is not called. A value function may not answer null: a read through it, {@code readValue} and
+     * {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so that no
+     * read answers null and an empty {@code tryReadValue} is a refusal.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
      */
     public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, DurationValue<T> value) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
@@ -396,6 +399,15 @@ public final class DurationFormat {
     /** The greatest length of a text, in code points, in force: the one given, or 64 unless it is set. */
     public long maxLength() {
         return maxLength;
+    }
+
+    /**
+     * The largest {@code maxLength} the builder takes, in code points: 512, eight times the default. A
+     * {@link DurationConstraintException.Constraint#MAX_LENGTH} refusal whose {@code bound()} is the format's
+     * {@code maxLengthCeiling()} cannot be moved by raising the option.
+     */
+    public long maxLengthCeiling() {
+        return Options.GREATEST_MAX_LENGTH;
     }
 
     public Optional<Duration> min() {

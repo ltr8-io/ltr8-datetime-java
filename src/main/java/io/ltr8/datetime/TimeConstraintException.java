@@ -63,10 +63,12 @@ public final class TimeConstraintException extends DateTimeParserException {
     }
 
     /**
-     * The length {@link #constraint()} held the text to, in code points: -1, since no constraint of a time judges the
-     * length of its text. Every constraint refusal answers it, so that a caller reads each alike.
+     * The figure of the option {@link #constraint()} names, where it is a whole number: {@code fractionDigits} for
+     * {@link Constraint#FRACTION_DIGITS}; and -1 for a bound, which is an {@code OffsetTime} and no whole number. No
+     * constraint of a time judges the length of its text. Every constraint refusal answers it, so that a caller reads
+     * each alike.
      */
     public long bound() {
-        return -1;
+        return digits;
     }
 }

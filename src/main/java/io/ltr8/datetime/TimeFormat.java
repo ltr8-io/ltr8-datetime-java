@@ -190,13 +190,15 @@ public final class TimeFormat {
     }
 
     /**
-     * What {@code value} makes of the fields of the time {@code [from, to)} of {@code text} names, if the options
-     * admit it. The options are judged before {@code value} is called, so a refused time is never made; what it
-     * returns or throws is the read's, null included.
+     * What {@code value} makes of the fields of the time {@code [from, to)} of {@code text} names, if the options admit
+     * it. The options are judged before {@code value} is called, so a refused time is never made; what it returns or
+     * throws is the read's. A value function may not answer null: a read through it, {@code readValue} and
+     * {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so that no
+     * read answers null and an empty {@code tryReadValue} is a refusal.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(CharSequence text, int from, int to, TimeValue<T> value) {
@@ -282,11 +284,12 @@ public final class TimeFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, TimeValue)} would answer, or empty where it would refuse the text.
-     * The refusal is not called. A value function that returns null is a {@code NullPointerException}, as at
-     * {@code readValue}.
+     * The refusal is not called. A value function may not answer null: a read through it, {@code readValue} and
+     * {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so that no
+     * read answers null and an empty {@code tryReadValue} is a refusal.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
      */
     public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, TimeValue<T> value) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,

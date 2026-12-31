@@ -43,8 +43,11 @@ class EpochSecondsTest {
     private static final BigInteger PAST = BigInteger.TEN.pow(16);
     private static final Pattern FORM = Pattern.compile("(-?)([0-9]*)");
 
-    /** What the oracle answers: a count, a reason's index, or a constraint and its figure. */
-    private record Answer(BigInteger count, int digitAt, Constraint constraint, int bound) {
+    /**
+     * What the oracle answers: a count, a reason's index, or a constraint and its figure, a length's or the count of
+     * seconds a bound holds.
+     */
+    private record Answer(BigInteger count, int digitAt, Constraint constraint, long bound) {
 
         static Answer count(BigInteger count) {
             return new Answer(count, -1, null, -1);
@@ -54,12 +57,16 @@ class EpochSecondsTest {
             return new Answer(null, index, null, -1);
         }
 
-        static Answer constraint(Constraint constraint, int bound) {
+        static Answer constraint(Constraint constraint, long bound) {
             return new Answer(null, -1, constraint, bound);
         }
 
         boolean accepted() {
             return count != null;
+        }
+
+        boolean length() {
+            return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH;
         }
     }
 
@@ -134,22 +141,22 @@ class EpochSecondsTest {
             BigInteger count = new BigInteger(digits);
             count = sign == 1 ? count.negate() : count;
             if (min != null && count.compareTo(BigInteger.valueOf(min)) < 0) {
-                return Answer.constraint(Constraint.MIN, -1);
+                return Answer.constraint(Constraint.MIN, min);
             }
             if (exclusiveMin != null && count.compareTo(BigInteger.valueOf(exclusiveMin)) <= 0) {
-                return Answer.constraint(Constraint.EXCLUSIVE_MIN, -1);
+                return Answer.constraint(Constraint.EXCLUSIVE_MIN, exclusiveMin);
             }
             if (min == null && exclusiveMin == null && count.compareTo(BigInteger.valueOf(LEAST)) < 0) {
-                return Answer.constraint(Constraint.MIN, -1);
+                return Answer.constraint(Constraint.MIN, LEAST);
             }
             if (max != null && count.compareTo(BigInteger.valueOf(max)) > 0) {
-                return Answer.constraint(Constraint.MAX, -1);
+                return Answer.constraint(Constraint.MAX, max);
             }
             if (exclusiveMax != null && count.compareTo(BigInteger.valueOf(exclusiveMax)) >= 0) {
-                return Answer.constraint(Constraint.EXCLUSIVE_MAX, -1);
+                return Answer.constraint(Constraint.EXCLUSIVE_MAX, exclusiveMax);
             }
             if (max == null && exclusiveMax == null && count.compareTo(BigInteger.valueOf(GREATEST)) > 0) {
-                return Answer.constraint(Constraint.MAX, -1);
+                return Answer.constraint(Constraint.MAX, GREATEST);
             }
             return Answer.count(count);
         }
@@ -320,8 +327,8 @@ class EpochSecondsTest {
         if (expected.accepted()) {
             long count = expected.count().longValueExact();
             assertEquals(written(format, count), Broken.of(out -> format.write(out, count)), text);
-        } else if (expected.constraint() != null && expected.bound() == -1
-                && expected.count() == null && fitsLong(text)) {
+        } else if (expected.constraint() != null && !expected.length() && expected.count() == null
+                && fitsLong(text)) {
             long count = Long.parseLong(text);
             Optional<Constraint> written = written(format, count);
             assertEquals(written, Broken.of(out -> format.write(out, count)), text);
@@ -414,13 +421,14 @@ class EpochSecondsTest {
             assertEquals(expected.count().longValueExact(), answer);
         } else if (expected.constraint() == null) {
             assertEquals(List.of("syntax", DateTimeSyntaxException.Reason.DIGIT, from + expected.digitAt()), answer);
-        } else if (expected.bound() >= 0) {
+        } else if (expected.length()) {
             assertEquals(List.of("length", expected.constraint(), expected.bound()), answer);
         } else {
             @SuppressWarnings("unchecked")
             List<Object> refused = (List<Object>) answer;
             assertEquals(List.of("constraint", expected.constraint()), refused.subList(0, 2));
             assertSame(reading, refused.get(2));
+            assertEquals(expected.bound(), refused.get(3));
         }
     }
 
@@ -436,7 +444,7 @@ class EpochSecondsTest {
         return builder.readRefusal(Handed.epochSeconds(
                 (text, from, to, reason, index) -> List.of("syntax", reason, index),
                 (text, from, to, bound, index) -> List.of("syntax", DateTimeSyntaxException.Reason.DIGIT, index),
-                (text, from, to, constraint, count, bound) -> List.of("length", constraint, (int) bound),
+                (text, from, to, constraint, count, bound) -> List.of("length", constraint, bound),
                 (text, from, to, p, constraint, bound) -> List.of("constraint", constraint, p, bound))).build();
     }
 
@@ -473,9 +481,9 @@ class EpochSecondsTest {
         assertEquals(Instant.ofEpochSecond(1_659_578_233), EpochSecondsFormat.STANDARD.readInstant("1659578233"));
         assertEquals(-1_659_578_233, EpochSecondsFormat.STANDARD.readLong("-1659578233"));
         assertEquals(Instant.parse("9999-12-31T23:59:59Z"), EpochSecondsFormat.STANDARD.readInstant("253402300799"));
-        assertConstraint(Constraint.MAX, () -> EpochSecondsFormat.STANDARD.readInstant("253402300800"));
+        assertConstraint(Constraint.MAX, GREATEST, () -> EpochSecondsFormat.STANDARD.readInstant("253402300800"));
         assertEquals(Instant.parse("0000-01-01T00:00:00Z"), EpochSecondsFormat.STANDARD.readInstant("-62167219200"));
-        assertConstraint(Constraint.MIN, () -> EpochSecondsFormat.STANDARD.readInstant("-62167219201"));
+        assertConstraint(Constraint.MIN, LEAST, () -> EpochSecondsFormat.STANDARD.readInstant("-62167219201"));
         assertDigit(1, () -> EpochSecondsFormat.STANDARD.readInstant("007"));
         EpochSecondsFormat zeros = EpochSecondsFormat.builder().allowLeadingZeros(true).build();
         assertEquals(7, zeros.readLong("007"));
@@ -492,8 +500,8 @@ class EpochSecondsTest {
         assertEquals(WIDEST, widest.readLong("999999999999999"));
         assertEquals(-WIDEST, widest.readLong("-999999999999999"));
         assertEquals(Instant.ofEpochSecond(WIDEST), widest.readInstant("999999999999999"));
-        assertConstraint(Constraint.MAX, () -> widest.readInstant("1000000000000000"));
-        assertConstraint(Constraint.MIN, () -> widest.readInstant("-1000000000000000"));
+        assertConstraint(Constraint.MAX, WIDEST, () -> widest.readInstant("1000000000000000"));
+        assertConstraint(Constraint.MIN, -WIDEST, () -> widest.readInstant("-1000000000000000"));
     }
 
     @Test
@@ -502,20 +510,20 @@ class EpochSecondsTest {
         for (int digits = 16; digits <= 511; digits++) {
             for (char lead = '1'; lead <= '9'; lead += 4) {
                 String text = lead + "0".repeat(digits - 1);
-                assertConstraint(Constraint.MAX, () -> widest.readInstant(text));
-                assertConstraint(Constraint.MIN, () -> widest.readInstant("-" + text));
+                assertConstraint(Constraint.MAX, WIDEST, () -> widest.readInstant(text));
+                assertConstraint(Constraint.MIN, -WIDEST, () -> widest.readInstant("-" + text));
                 String within = text.substring(0, Math.min(64, digits));
-                assertConstraint(Constraint.MAX, () -> EpochSecondsFormat.STANDARD.readInstant(within));
+                assertConstraint(Constraint.MAX, GREATEST, () -> EpochSecondsFormat.STANDARD.readInstant(within));
             }
         }
         // 2^64 and 2^64 + 1 wrap to 0 and 1 in a long, and are past every bound here.
-        assertConstraint(Constraint.MAX, () -> widest.readInstant("18446744073709551616"));
-        assertConstraint(Constraint.MAX, () -> widest.readInstant("18446744073709551617"));
-        assertConstraint(Constraint.MIN, () -> widest.readInstant("-18446744073709551616"));
-        assertConstraint(Constraint.MAX, () -> widest.readInstant("9223372036854775807"));
-        assertConstraint(Constraint.MAX, () -> widest.readInstant("9223372036854775808"));
-        assertConstraint(Constraint.MIN, () -> widest.readInstant("-9223372036854775808"));
-        assertConstraint(Constraint.MIN, () -> widest.readInstant("-9223372036854775809"));
+        assertConstraint(Constraint.MAX, WIDEST, () -> widest.readInstant("18446744073709551616"));
+        assertConstraint(Constraint.MAX, WIDEST, () -> widest.readInstant("18446744073709551617"));
+        assertConstraint(Constraint.MIN, -WIDEST, () -> widest.readInstant("-18446744073709551616"));
+        assertConstraint(Constraint.MAX, WIDEST, () -> widest.readInstant("9223372036854775807"));
+        assertConstraint(Constraint.MAX, WIDEST, () -> widest.readInstant("9223372036854775808"));
+        assertConstraint(Constraint.MIN, -WIDEST, () -> widest.readInstant("-9223372036854775808"));
+        assertConstraint(Constraint.MIN, -WIDEST, () -> widest.readInstant("-9223372036854775809"));
         EpochSecondsFormat handed = EpochSecondsFormat.builder().min(-WIDEST).max(WIDEST).readRefusal(
                 Handed.epochSeconds((t, f, e, r, i) -> fail(), (t, f, e, b, i) -> fail(), (t, f, e, c, n, b) -> fail(),
                         (t, f, e, p, c, bound) -> c + " " + bound)).build();
@@ -529,7 +537,7 @@ class EpochSecondsTest {
         assertConstraint(Constraint.MAX_LENGTH, 64, () -> EpochSecondsFormat.STANDARD.readInstant("x".repeat(65)));
         assertConstraint(Constraint.MAX_LENGTH, 64, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(65)));
         assertDigit(63, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(63) + "x"));
-        assertConstraint(Constraint.MAX, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(64)));
+        assertConstraint(Constraint.MAX, GREATEST, () -> EpochSecondsFormat.STANDARD.readInstant("9".repeat(64)));
         assertConstraint(Constraint.MIN_LENGTH, 3,
                 () -> EpochSecondsFormat.builder().minLength(3).build().readInstant("-x"));
         assertDigit(1, () -> EpochSecondsFormat.builder().minLength(3).build().readInstant("1x99999999999999"));
@@ -566,7 +574,7 @@ class EpochSecondsTest {
         assertDigit(17, () -> date.readInstant("ab" + "1" + "0".repeat(15) + "yz", 2, 18));
         EpochSecondsFormat two = EpochSecondsFormat.builder().maxDigits(2).max(5).build();
         assertDigit(2, () -> two.readInstant("123"));
-        assertConstraint(Constraint.MAX, () -> two.readInstant("12"));
+        assertConstraint(Constraint.MAX, 5, () -> two.readInstant("12"));
         assertDigit(2, () -> Broken.of(out -> two.write(out, 123)));
         assertDigit(3, () -> Broken.of(out -> two.write(out, -123)));
         assertEquals(Optional.of(Constraint.MAX), Broken.of(out -> two.write(out, 12)));
@@ -666,8 +674,8 @@ class EpochSecondsTest {
             builder.build();
         }
         EpochSecondsFormat nothing = EpochSecondsFormat.builder().exclusiveMin(5).exclusiveMax(6).build();
-        assertConstraint(Constraint.EXCLUSIVE_MIN, () -> nothing.readInstant("5"));
-        assertConstraint(Constraint.EXCLUSIVE_MAX, () -> nothing.readInstant("6"));
+        assertConstraint(Constraint.EXCLUSIVE_MIN, 5, () -> nothing.readInstant("5"));
+        assertConstraint(Constraint.EXCLUSIVE_MAX, 6, () -> nothing.readInstant("6"));
         assertEquals(GREATEST, EpochSecondsFormat.builder().exclusiveMin(GREATEST - 1).build().readLong(
                 "253402300799"));
     }
@@ -939,11 +947,7 @@ class EpochSecondsTest {
         assertEquals(index, e.index());
     }
 
-    private static void assertConstraint(Constraint constraint, Read read) {
-        assertConstraint(constraint, -1, read);
-    }
-
-    private static void assertConstraint(Constraint constraint, int bound, Read read) {
+    private static void assertConstraint(Constraint constraint, long bound, Read read) {
         EpochSecondsConstraintException e = assertThrows(EpochSecondsConstraintException.class, read::read);
         assertEquals(constraint, e.constraint());
         assertEquals(bound, e.bound());

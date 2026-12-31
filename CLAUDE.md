@@ -235,7 +235,13 @@ Each is easy to break silently; the test that holds it is named.
   (`LengthBoundTest.everyTextIsHeldToItsCodePoints`, `octetsCountOneACharacterAndOneAMaximalSubpart`,
   `aTextOfUpToItsBoundInUnitsIsNotCounted`, `noCharacterIsReadOfATextOfMoreThanTwiceTheBoundInUnits`,
   `aTextIsCountedNoFurtherThanTells`). The README's table states the default and the greatest bound
-  (`LengthBoundTest.theReadmeStatesTheBounds`). A date, a time and a date-time have no such option.
+  (`LengthBoundTest.theReadmeStatesTheBounds`), which `maxLengthCeiling()` answers and the builder refuses past, from
+  one constant (`RefusalFiguresTest`). A date, a time and a date-time have no such option.
+- A constraint refusal's `bound()` is the broken option's figure where it is a whole number, a length,
+  `fractionDigits` or a count of seconds, and the figure its hook is handed; and -1 where the option is a value of the
+  value's own type. No refusal holds a figure read from the text
+  (`RefusalFiguresTest.everyConstantsBoundIsTheOptionsWholeNumberAndItsHookIsHandedTheSame`,
+  `RefusalHoldsNothingOfTheTextTest.noConstraintRefusalHoldsTheValue`).
 - A duration is `dayTimeDuration`'s cut and a period `yearMonthDuration`'s: `P1M` and `P1DT` are no duration, a
   duration's magnitude is at most 2^63 - 1 nanoseconds, and a period's months lie within 32 bits (`SpanReasonTest`,
   `SpanEquivalenceTest`).
@@ -308,8 +314,8 @@ Each is easy to break silently; the test that holds it is named.
   (`CallerFunctionsTest.theFunctionsReceiveWhatEachInputHandsThem`).
 - Nothing is built for a refused value: the text and the options are judged before the value function is called.
   A try read calls the value function and never the refusal; `isValid` and `isWritable` call neither. A value function
-  that returns null is a `NullPointerException` naming it, from `readValue` and `tryReadValue` alike, so no read
-  answers null and a try read's empty is a refusal alone
+  may not answer null: a read through it, `readValue` and `tryReadValue` alike, throws a `NullPointerException`, "the
+  value function answered null", so that no read answers null and an empty `tryReadValue` is a refusal
   (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
   `isValidAndIsWritableCallNeitherRefusal`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
 - A date-time format reads an `Instant`, the instant the text names at every offset, and writes one at UTC at its

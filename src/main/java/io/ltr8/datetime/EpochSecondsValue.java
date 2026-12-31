@@ -18,8 +18,9 @@ public interface EpochSecondsValue<T> {
 
     /**
      * The value of the count of {@code seconds} from 1970-01-01T00:00:00Z, leap seconds not counted, within the
-     * format's bounds. What it returns, null included, is the read's result, and a {@code tryReadValue} answers a
-     * null empty.
+     * format's bounds. What it returns is the read's result. A value function may not answer null: a read through it,
+     * {@code readValue} and {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function
+     * answered null", so that no read answers null and an empty {@code tryReadValue} is a refusal.
      */
     T of(long seconds);
 }

@@ -186,6 +186,16 @@ class HubRunnerTest {
         assertFalse(read(reason, new Refusal("DESIGNATOR", 2, null, false)).isEmpty(), "another reason");
         Case accepted = new Case("t.2", "duration", null, "P1D", null, null, null, "P1D", null);
         assertFalse(read(accepted, new Refusal("DIGIT", 2, null, false)).isEmpty(), "a refusal of a text accepted");
+        Case digits = refusedCase(Map.of("fraction_digits", BigInteger.TWO),
+                new Refusal(null, null, "fraction_digits", false));
+        assertEquals(List.of(), read(digits, new Refusal(null, null, "FRACTION_DIGITS", false, null, 2L)));
+        assertFalse(read(digits, new Refusal(null, null, "FRACTION_DIGITS", false, null, 3L)).isEmpty(),
+                "another figure of fractionDigits");
+        assertFalse(read(digits, new Refusal(null, null, "FRACTION_DIGITS", false)).isEmpty(), "no figure");
+        Case multiple = refusedCase(Map.of("multiple_of", "PT15M"), new Refusal(null, null, "multiple_of", false));
+        assertEquals(List.of(), read(multiple, new Refusal(null, null, "MULTIPLE_OF", false)));
+        assertFalse(read(multiple, new Refusal(null, null, "MULTIPLE_OF", false, null, 0L)).isEmpty(),
+                "a figure where the option is a duration");
     }
 
     /** The differences of a read's answer, the value read or a refusal, against the case's. */
@@ -233,7 +243,16 @@ class HubRunnerTest {
         assertFalse(readCount(length, new Refusal(null, 65, "MAX_LENGTH", false, 65L)).isEmpty(), "another bound");
         Case bound = new Case("t.4", "epoch-seconds", null, "253402300800", null, null,
                 new Refusal(null, null, "max", false), null, null);
-        assertEquals(List.of(), readCount(bound, new Refusal(null, null, "MAX", false)));
-        assertFalse(readCount(bound, new Refusal(null, null, "EXCLUSIVE_MAX", false)).isEmpty(), "another bound's name");
+        assertEquals(List.of(), readCount(bound, new Refusal(null, null, "MAX", false, null, 253_402_300_799L)));
+        assertFalse(readCount(bound, new Refusal(null, null, "EXCLUSIVE_MAX", false, null, 253_402_300_799L)).isEmpty(),
+                "another bound's name");
+        assertFalse(readCount(bound, new Refusal(null, null, "MAX", false, null, 253_402_300_800L)).isEmpty(),
+                "another bound's figure");
+        assertFalse(readCount(bound, new Refusal(null, null, "MAX", false)).isEmpty(), "no figure");
+        Case set = new Case("t.5", "epoch-seconds", Map.of("exclusive_min", BigInteger.valueOf(-5)), "-13", null, null,
+                new Refusal(null, null, "exclusive_min", false), null, null);
+        assertEquals(List.of(), readCount(set, new Refusal(null, null, "EXCLUSIVE_MIN", false, null, -5L)));
+        assertFalse(readCount(set, new Refusal(null, null, "EXCLUSIVE_MIN", false, null, -13L)).isEmpty(),
+                "the figure read from the text");
     }
 }
