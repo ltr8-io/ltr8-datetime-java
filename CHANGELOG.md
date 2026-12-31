@@ -106,15 +106,14 @@ static helpers' reads and writes compiles against it.
   `count` the write refusal's `length(format, constraint, count, bound)` is handed, and the hub's suite at version 3
   states it beside each refusal for a length. Each of the three exceptions allocates 8 bytes more for it: 2,816 bytes
   for a duration's and a period's, and 2,808 for a count's, in the interpreter.
-- **A constraint refusal's `bound()` answers the option's whole number** (ltr8-io/ltr8-io-standards#118), where it
-  answered -1. `TimeConstraintException`, `DateTimeConstraintException` and `DurationConstraintException` answer
-  `fractionDigits` for `FRACTION_DIGITS`, the figure their refusal's `fractionDigits` hook is handed.
+- **A constraint refusal's `bound()` answers the option's whole number** (ltr8-io/ltr8-io-standards#118).
+  `TimeConstraintException`, `DateTimeConstraintException` and `DurationConstraintException` answer `fractionDigits`
+  for `FRACTION_DIGITS`, the figure their refusal's `fractionDigits` hook is handed, where 1.0.0 answered -1.
   `EpochSecondsConstraintException` answers for `MIN`, `EXCLUSIVE_MIN`, `MAX` and `EXCLUSIVE_MAX` the bound's count of
-  seconds, the option's or the default's, `-62167219200` or `253402300799`, the figure its `bound` hook is handed; its
-  length's bound is no longer narrowed through an `int`. A bound held in the value's own type, of a date, a time, a
-  date-time, a duration or a period, and a step, answer -1 as before. A caller that told a length from another
-  constraint by `bound() == -1` tells it by `constraint()`. No message changes: each states the option's figure, and
-  none a figure read from the text.
+  seconds, the option's or the default's, `-62167219200` or `253402300799`, the figure its `bound` hook is handed. A
+  bound held in the value's own type, of a date, a time, a date-time, a duration or a period, and a step, answer -1.
+  A caller that told a length from another constraint by `bound() == -1` tells it by `constraint()`. No message
+  changes: each states the option's figure, and none a figure read from the text.
 - **A format answers its ceiling** (ltr8-io/ltr8-io-standards#118). `DurationFormat`, `PeriodFormat` and
   `EpochSecondsFormat` have `maxLengthCeiling()`, a `long`, 512, the largest `maxLength` the builder takes. A
   `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option.
