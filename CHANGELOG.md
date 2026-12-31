@@ -5,8 +5,8 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-What changed since 1.0.0, an experiment for ltr8-io/ltr8-io-standards#99. No caller that compiled against 1.0.0's
-parsers or the static helpers' reads and writes compiles against it.
+What changed since 1.0.0, for ltr8-io/ltr8-io-standards#99. No caller that compiled against 1.0.0's parsers or the
+static helpers' reads and writes compiles against it.
 
 - **Formats replace the parsers.** `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`
   each read a type's text and write it under one set of options, from `builder()`, a builder of 1.0.0's parser's
@@ -49,8 +49,8 @@ parsers or the static helpers' reads and writes compiles against it.
   zeroOffset)`. `writeText(parts…, destination, offset)` is `write(destination, offset, parts…)`, the destination
   first, and a time's and a date-time's `writeText(…, zReading, destination, offset)` the same write of a format built
   with that `zReading`. `Dates` and `Durations`, left with nothing, are removed. `Times.of`, `DateTimes.of` and
-  `Periods.of`, the value functions of the formats' own reads, stay. The README's From 1.0.0's helpers lists each call
-  and its replacement.
+  `Periods.of`, the value functions of the formats' own reads, stay. From 1.0.0's helpers, below, lists each call and
+  its replacement.
 - **A write of parts checks in one order.** A part no value has, a month of 13 or an hour of 24, is an
   `IllegalArgumentException`; then a value the form cannot spell, a year outside 0000 to 9999, an offset not of whole
   minutes or a duration past 2<sup>63</sup> - 1 nanoseconds, goes to the write refusal's `unwritable`, a
@@ -123,8 +123,29 @@ parsers or the static helpers' reads and writes compiles against it.
   written under the options the case sets, through every write and check of each format, and a refusal's reason or
   constraint and the count and the bound of a length are compared, of a read and of a write, and the bound of
   `fraction_digits` and of a count of seconds' `min`, `exclusive_min`, `max` and `exclusive_max`, of a read.
-- **The suite's reader reads back each `written`**, by every parser that wrote it, as the value read, and writes a
+- **The suite's reader reads back each `written`**, by every format that wrote it, as the value read, and writes a
   spelling out of bounds of `max_length` at the ceiling of 512.
+
+### From 1.0.0's helpers
+
+`X` is `Date`, `Time`, `DateTime`, `Duration` or `Period`, and `Host` its value's type: `LocalDate`, `OffsetTime`,
+`OffsetDateTime`, `Duration` or `Period`.
+
+| 1.0.0 | Now |
+|---|---|
+| `Xs.parse(text)`, and of a range or a `byte[]` | `XFormat.STANDARD.readHost(text)`, the same arguments: `DateFormat.STANDARD.readLocalDate(text)` |
+| `Xs.tryParse(text)`, and of a range | `XFormat.STANDARD.tryReadHost(text)`, the same arguments |
+| `Xs.isValid(text)`, and of a range or a `byte[]` | `XFormat.STANDARD.isValid(text)`, the same arguments |
+| `Dates.text(date)`, `Durations.text(duration)`, `Periods.text(period)` | `XFormat.STANDARD.write(sink, value)`, into the caller's `StringBuilder` |
+| `Times.text(time, zeroOffset)`, `DateTimes.text(dateTime, zeroOffset)` | `XFormat.STANDARD.write(sink, value, zeroOffset)`, or `write(sink, value)` at the format's `zeroOffset`, `UNKNOWN` unless set |
+| `Dates.writeText(year, month, day, destination, offset)` | `DateFormat.STANDARD.write(destination, offset, year, month, day)` |
+| `Times.writeText(…fields, zReading, destination, offset)`, and `DateTimes.writeText` | `write(destination, offset, …fields)` of a format built with that `zReading`: `TimeFormat.STANDARD` for `RFC_9557` |
+| `Durations.writeText(seconds, nano, destination, offset)` | `DurationFormat.STANDARD.write(destination, offset, seconds, nano)` |
+| `Periods.writeText(months, destination, offset)` | `PeriodFormat.STANDARD.write(destination, offset, months)` |
+| `Times.of`, `DateTimes.of`, `Periods.of` | the same |
+
+A format's write is judged by its options, so `STANDARD`'s refuses a value it would refuse to read; 1.0.0's helpers
+refused the same.
 
 ## 1.0.0 - 2026-12-17
 

@@ -69,8 +69,8 @@ public final class PeriodFormat {
     private static final Comparator<Period> MONTHS = Comparator.comparingLong(Period::toTotalMonths);
 
     /**
-     * The standard's reading, the format of every period of up to 64 code points: no option set, and the library's
-     * refusals.
+     * The standard's reading under the library's default bounds, the format of every period of up to 64 code points:
+     * no option set, and the library's refusals.
      */
     public static final PeriodFormat STANDARD = builder().build();
 
@@ -388,22 +388,27 @@ public final class PeriodFormat {
         return Options.GREATEST_MAX_LENGTH;
     }
 
+    /** The fewest months admitted, as given, or empty where it is unset. */
     public Optional<Period> min() {
         return Optional.ofNullable(min);
     }
 
+    /** The months every period admitted is more than, as given, or empty where it is unset. */
     public Optional<Period> exclusiveMin() {
         return Optional.ofNullable(exclusiveMin);
     }
 
+    /** The most months admitted, as given, or empty where it is unset. */
     public Optional<Period> max() {
         return Optional.ofNullable(max);
     }
 
+    /** The months every period admitted is fewer than, as given, or empty where it is unset. */
     public Optional<Period> exclusiveMax() {
         return Optional.ofNullable(exclusiveMax);
     }
 
+    /** The step a period admitted is a whole multiple of, in months, as given, or empty where it is unset. */
     public Optional<Period> multipleOf() {
         return Optional.ofNullable(multipleOf);
     }

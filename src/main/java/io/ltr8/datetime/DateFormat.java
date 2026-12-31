@@ -279,18 +279,22 @@ public final class DateFormat {
                 && year >= 0 && year <= Formats.LARGEST_YEAR && judge(key(year, month, day)) == null;
     }
 
+    /** The earliest date admitted, as given, or empty where it is unset. */
     public Optional<LocalDate> min() {
         return Optional.ofNullable(min);
     }
 
+    /** The date every date admitted is after, as given, or empty where it is unset. */
     public Optional<LocalDate> exclusiveMin() {
         return Optional.ofNullable(exclusiveMin);
     }
 
+    /** The latest date admitted, as given, or empty where it is unset. */
     public Optional<LocalDate> max() {
         return Optional.ofNullable(max);
     }
 
+    /** The date every date admitted is before, as given, or empty where it is unset. */
     public Optional<LocalDate> exclusiveMax() {
         return Optional.ofNullable(exclusiveMax);
     }

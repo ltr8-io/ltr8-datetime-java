@@ -192,8 +192,8 @@ Each is easy to break silently; the test that holds it is named.
   with no option by `STANDARD` and the plain writes too; a text refused for a constraint on the value is read again
   without it and written; and a refusal's reason or constraint, its kind, and the `count` and the bound of a length
   are compared, of a read and of a write (`HubWrites`). Where a case's `written` breaks a length the text read keeps,
-  the write is refused for it, and the parser with that length lifted, a `max_length` set or by default to its ceiling
-  of 512 and a `min_length` left out, writes `written`, but where `written` is past the ceiling. Each parser that
+  the write is refused for it, and the format with that length lifted, a `max_length` set or by default to its ceiling
+  of 512 and a `min_length` left out, writes `written`, but where `written` is past the ceiling. Each format that
   writes `written` reads it back as the value read, and the count of the texts read back is held to the suite's at the
   pin (`HubVectorsTest`, `HubEpochSeconds`). A case left unasked an entry point it names, a count left
   uncompared, or a text left unwritten again, is a fault of the reader, an index past the end of its text a fault of

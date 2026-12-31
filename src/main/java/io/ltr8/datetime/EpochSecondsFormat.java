@@ -66,8 +66,8 @@ import java.util.OptionalLong;
 public final class EpochSecondsFormat {
 
     /**
-     * The standard's reading, the format of every count of the years 0000 to 9999, of up to 64 code points, with no
-     * leading zero: no option set, and the library's refusals.
+     * The standard's reading under the library's default bounds, the format of every count of the years 0000 to 9999,
+     * of up to 64 code points, with no leading zero: no option set, and the library's refusals.
      */
     public static final EpochSecondsFormat STANDARD = builder().build();
 
@@ -127,8 +127,8 @@ public final class EpochSecondsFormat {
     }
 
     /**
-     * The count {@code [from, to)} of {@code text} is, if the options admit it. It allocates nothing where the count is
-     * admitted.
+     * The count of seconds from the epoch {@code [from, to)} of {@code text} is, if the options admit it. It allocates
+     * nothing where the count is admitted.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, by default a
      *         {@link DateTimeSyntaxException} or an {@link EpochSecondsConstraintException}, where the text is refused
@@ -399,6 +399,7 @@ public final class EpochSecondsFormat {
         return lower == Constraint.MIN ? OptionalLong.of(least) : OptionalLong.empty();
     }
 
+    /** The count every count admitted is more than, as given, or empty where it is unset. */
     public OptionalLong exclusiveMin() {
         return exclusiveMin == NONE ? OptionalLong.empty() : OptionalLong.of(exclusiveMin);
     }
@@ -411,6 +412,7 @@ public final class EpochSecondsFormat {
         return upper == Constraint.MAX ? OptionalLong.of(greatest) : OptionalLong.empty();
     }
 
+    /** The count every count admitted is less than, as given, or empty where it is unset. */
     public OptionalLong exclusiveMax() {
         return exclusiveMax == NONE ? OptionalLong.empty() : OptionalLong.of(exclusiveMax);
     }

@@ -36,6 +36,7 @@ public final class SpanTextException extends IllegalArgumentException {
         this.reason = reason;
     }
 
+    /** What the form cannot spell. */
     public Reason reason() {
         return reason;
     }
