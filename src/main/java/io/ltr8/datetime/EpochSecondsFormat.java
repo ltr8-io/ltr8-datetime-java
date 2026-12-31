@@ -175,9 +175,8 @@ public final class EpochSecondsFormat {
     /**
      * What {@code value} makes of the count {@code [from, to)} of {@code text} is, if the options admit it. The options
      * are judged before {@code value} is called, so a refused count is never made; what it returns or throws is the
-     * read's. A value function may not answer null: a read through it, {@code readValue} and {@code tryReadValue}
-     * alike, throws a {@link NullPointerException}, "the value function answered null", so that no read answers null
-     * and an empty {@code tryReadValue} is a refusal.
+     * read's. A value function may not answer null: every read through it, {@code readValue} and {@code tryReadValue}
+     * alike, throws a {@link NullPointerException} whose message is {@code the value function answered null}.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
@@ -268,9 +267,9 @@ public final class EpochSecondsFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, EpochSecondsValue)} would answer, or empty where it would refuse
-     * the text. The refusal is not called. A value function may not answer null: a read through it, {@code readValue}
-     * and {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so
-     * that no read answers null and an empty {@code tryReadValue} is a refusal.
+     * the text. The refusal is not called. A value function may not answer null: every read through it,
+     * {@code readValue} and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
@@ -550,7 +549,7 @@ public final class EpochSecondsFormat {
         }
         Constraint broken = judge(scanned);
         if (broken == null) {
-            return Formats.made(value.of(scanned));
+            return Objects.requireNonNull(value.of(scanned), "the value function answered null");
         }
         if (mode == QUIET) {
             return REFUSED;

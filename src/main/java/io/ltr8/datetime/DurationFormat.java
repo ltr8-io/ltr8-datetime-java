@@ -216,9 +216,9 @@ public final class DurationFormat {
     /**
      * What {@code value} makes of the seconds and the nanosecond of the duration {@code [from, to)} of {@code text}
      * names, if the options admit it. The options are judged before {@code value} is called, so a refused duration is
-     * never made; what it returns or throws is the read's. A value function may not answer null: a read through it,
-     * {@code readValue} and {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function
-     * answered null", so that no read answers null and an empty {@code tryReadValue} is a refusal.
+     * never made; what it returns or throws is the read's. A value function may not answer null: every read through it,
+     * {@code readValue} and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
@@ -287,9 +287,9 @@ public final class DurationFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, DurationValue)} would answer, or empty where it would refuse the
-     * text. The refusal is not called. A value function may not answer null: a read through it, {@code readValue} and
-     * {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so that no
-     * read answers null and an empty {@code tryReadValue} is a refusal.
+     * text. The refusal is not called. A value function may not answer null: every read through it, {@code readValue}
+     * and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
@@ -570,8 +570,8 @@ public final class DurationFormat {
         if (nanos == NO_NANOS) {
             return REFUSED;
         }
-        return Formats.made(value.of(Math.floorDiv(nanos, NANOS_PER_SECOND),
-                (int) Math.floorMod(nanos, NANOS_PER_SECOND)));
+        return Objects.requireNonNull(value.of(Math.floorDiv(nanos, NANOS_PER_SECOND),
+                (int) Math.floorMod(nanos, NANOS_PER_SECOND)), "the value function answered null");
     }
 
     /**

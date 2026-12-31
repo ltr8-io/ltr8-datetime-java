@@ -314,9 +314,9 @@ Each is easy to break silently; the test that holds it is named.
   (`CallerFunctionsTest.theFunctionsReceiveWhatEachInputHandsThem`).
 - Nothing is built for a refused value: the text and the options are judged before the value function is called.
   A try read calls the value function and never the refusal; `isValid` and `isWritable` call neither. A value function
-  may not answer null: a read through it, `readValue` and `tryReadValue` alike, throws a `NullPointerException`, "the
-  value function answered null", so that no read answers null and an empty `tryReadValue` is a refusal
-  (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
+  may not answer null: every read through it, `readValue` and `tryReadValue` alike, throws a `NullPointerException`
+  whose message is `the value function answered null`. So no read answers null, and an empty `tryReadValue` is a
+  refusal (`CallerFunctionsTest.tryReadValueMakesItsValueWithTheFunctionAndNeverCallsTheRefusal`,
   `isValidAndIsWritableCallNeitherRefusal`, `aValueFunctionsNullIsANullPointerExceptionToReadValueAndTryReadValue`).
 - A date-time format reads an `Instant`, the instant the text names at every offset, and writes one at UTC at its
   `zeroOffset`, the unknown offset by default, refusing a year at UTC outside 0000 to 9999; the date a write counts

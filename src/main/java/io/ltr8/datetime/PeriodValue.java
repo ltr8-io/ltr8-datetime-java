@@ -17,9 +17,8 @@ public interface PeriodValue<T> {
 
     /**
      * The value of the period of {@code months}, signed, a year being twelve. What it returns is the read's result. A
-     * value function may not answer null: a read through it, {@code readValue} and {@code tryReadValue} alike, throws a
-     * {@link NullPointerException}, "the value function answered null", so that no read answers null and an empty
-     * {@code tryReadValue} is a refusal.
+     * value function may not answer null: every read through it, {@code readValue} and {@code tryReadValue} alike,
+     * throws a {@link NullPointerException} whose message is {@code the value function answered null}.
      */
     T of(int months);
 }

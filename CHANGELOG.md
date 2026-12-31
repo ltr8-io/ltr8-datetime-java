@@ -21,8 +21,8 @@ parsers or the static helpers' reads and writes compiles against it.
   offset, parts…)`, answering the index after the text. `isWritable`, of a value, of the parts and of a text, answers
   whether a write would succeed; it replaces a parser's `violation`. A time's and a date-time's builder takes
   `zeroOffset(ZeroOffset)`, `UNKNOWN` until given, for a write given no `ZeroOffset`. A value function may not answer
-  null: a read through it, `readValue` and `tryReadValue` alike, throws a `NullPointerException`, "the value function
-  answered null", where 1.0.0's parser answered the null and its try parse answered empty
+  null: every read through it, `readValue` and `tryReadValue` alike, throws a `NullPointerException` whose message is
+  `the value function answered null`, where 1.0.0's parser answered the null and its try parse answered empty
   (ltr8-io/ltr8-io-standards#118).
 - **The parsers are removed.** `DateParser`, `TimeParser`, `DateTimeParser`, `DurationParser` and `PeriodParser`,
   their builders and `reading(value, refusal)`, the refusal interfaces `DateRefusal` to `PeriodRefusal` and their

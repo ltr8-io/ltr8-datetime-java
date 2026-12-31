@@ -114,9 +114,9 @@ public final class DateFormat {
     /**
      * What {@code value} makes of the fields of the date {@code [from, to)} of {@code text} names, if the options admit
      * it. The options are judged before {@code value} is called, so a refused date is never made; what it returns or
-     * throws is the read's. A value function may not answer null: a read through it, {@code readValue} and
-     * {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so that no
-     * read answers null and an empty {@code tryReadValue} is a refusal.
+     * throws is the read's. A value function may not answer null: every read through it, {@code readValue} and
+     * {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
@@ -185,9 +185,9 @@ public final class DateFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, DateValue)} would answer, or empty where it would refuse the text.
-     * The refusal is not called. A value function may not answer null: a read through it, {@code readValue} and
-     * {@code tryReadValue} alike, throws a {@link NullPointerException}, "the value function answered null", so that no
-     * read answers null and an empty {@code tryReadValue} is a refusal.
+     * The refusal is not called. A value function may not answer null: every read through it, {@code readValue} and
+     * {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
      * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
@@ -411,7 +411,7 @@ public final class DateFormat {
         int day = DateTimeGrammar.number(text, from + 8, 2);
         Constraint broken = judge(key(year, month, day));
         if (broken == null) {
-            return Formats.made(value.of(year, month, day));
+            return Objects.requireNonNull(value.of(year, month, day), "the value function answered null");
         }
         if (mode == QUIET) {
             return REFUSED;

@@ -422,9 +422,8 @@ very sequence the read was given, the same reference, with the range**, and a re
 same array as a `CharSequence`, a character an octet, made only where it is refused, so that an index into it is an
 index into the array (`SecondPassTest` holds both). `tryReadValue` makes
 its value with the value function and answers a refusal empty itself, never calling the refusal; `isValid` and
-`isWritable` call neither. A value function may not answer null: a read through it, `readValue` and `tryReadValue`
-alike, throws a `NullPointerException`, "the value function answered null", so that no read answers null and an empty
-`tryReadValue` is a refusal.
+`isWritable` call neither. A value function may not answer null: every read through it, `readValue` and
+`tryReadValue` alike, throws a `NullPointerException` whose message is `the value function answered null`.
 The fields are written back by the format's write of parts, into a `StringBuilder` or from an offset of a `byte[]`:
 
 ```java
