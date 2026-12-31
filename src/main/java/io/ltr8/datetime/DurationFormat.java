@@ -73,8 +73,8 @@ import java.util.OptionalLong;
 public final class DurationFormat {
 
     /**
-     * The standard's reading, the format of every duration of up to 64 code points: no option set, and the library's
-     * refusals.
+     * The standard's reading under the library's default bounds, the format of every duration of up to 64 code points:
+     * no option set, and the library's refusals.
      */
     public static final DurationFormat STANDARD = builder().build();
 
@@ -410,18 +410,22 @@ public final class DurationFormat {
         return Options.GREATEST_MAX_LENGTH;
     }
 
+    /** The least duration admitted, as given, or empty where it is unset. */
     public Optional<Duration> min() {
         return Optional.ofNullable(min);
     }
 
+    /** The duration every duration admitted is greater than, as given, or empty where it is unset. */
     public Optional<Duration> exclusiveMin() {
         return Optional.ofNullable(exclusiveMin);
     }
 
+    /** The greatest duration admitted, as given, or empty where it is unset. */
     public Optional<Duration> max() {
         return Optional.ofNullable(max);
     }
 
+    /** The duration every duration admitted is less than, as given, or empty where it is unset. */
     public Optional<Duration> exclusiveMax() {
         return Optional.ofNullable(exclusiveMax);
     }
@@ -431,6 +435,7 @@ public final class DurationFormat {
         return Options.given(fractionDigits);
     }
 
+    /** The step a duration admitted is a whole multiple of, in magnitude, as given, or empty where it is unset. */
     public Optional<Duration> multipleOf() {
         return Optional.ofNullable(multipleOf);
     }

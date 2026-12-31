@@ -34,6 +34,7 @@ public final class DateTimeTextException extends IllegalArgumentException {
         this.reason = reason;
     }
 
+    /** What the form cannot spell. */
     public Reason reason() {
         return reason;
     }

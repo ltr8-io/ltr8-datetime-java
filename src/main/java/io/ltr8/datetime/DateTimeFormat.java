@@ -390,18 +390,22 @@ public final class DateTimeFormat {
                 && judge(epochSecond(year, month, day, hour, minute, second, offsetSeconds), nano) == null;
     }
 
+    /** The earliest instant admitted, as given, or empty where it is unset. */
     public Optional<OffsetDateTime> min() {
         return Optional.ofNullable(min);
     }
 
+    /** The instant every date-time admitted is after, as given, or empty where it is unset. */
     public Optional<OffsetDateTime> exclusiveMin() {
         return Optional.ofNullable(exclusiveMin);
     }
 
+    /** The latest instant admitted, as given, or empty where it is unset. */
     public Optional<OffsetDateTime> max() {
         return Optional.ofNullable(max);
     }
 
+    /** The instant every date-time admitted is before, as given, or empty where it is unset. */
     public Optional<OffsetDateTime> exclusiveMax() {
         return Optional.ofNullable(exclusiveMax);
     }

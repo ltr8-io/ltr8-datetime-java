@@ -397,18 +397,22 @@ public final class TimeFormat {
                 && offsetSeconds <= MOST_OFFSET_SECONDS;
     }
 
+    /** The earliest time of day in UTC admitted, as given, or empty where it is unset. */
     public Optional<OffsetTime> min() {
         return Optional.ofNullable(min);
     }
 
+    /** The time of day in UTC every time admitted is after, as given, or empty where it is unset. */
     public Optional<OffsetTime> exclusiveMin() {
         return Optional.ofNullable(exclusiveMin);
     }
 
+    /** The latest time of day in UTC admitted, as given, or empty where it is unset. */
     public Optional<OffsetTime> max() {
         return Optional.ofNullable(max);
     }
 
+    /** The time of day in UTC every time admitted is before, as given, or empty where it is unset. */
     public Optional<OffsetTime> exclusiveMax() {
         return Optional.ofNullable(exclusiveMax);
     }

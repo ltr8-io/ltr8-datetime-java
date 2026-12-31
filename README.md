@@ -127,7 +127,8 @@ and [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519#section-2)'s NumericDate w
 under their own rules, which a format's options state ([below](#rfc-9651s-date)).
 
 The format answers a count as `readInstant`, `readLong`, `readValue` of a caller's function and `readString`, the text
-as given, each with its `tryRead` and the range forms, and `isValid` beside them:
+as given, each with its `tryRead…`, `tryReadInstant`, `tryReadLong`, `tryReadValue` and `tryReadString`, and the range
+forms, and `isValid` beside them:
 
 | Read | Returns | `007` with leading zeros allowed |
 |---|---|---|
@@ -232,12 +233,16 @@ try {
 } catch (SpanParserException refused) {
     throw switch (refused) {
         case SpanSyntaxException e -> new BadInput(e.reason() + " at " + e.index());
-        case DurationConstraintException e -> new BadInput(e.constraint() + ", bound " + e.bound());
-        case PeriodConstraintException e -> new BadInput(e.constraint() + ", bound " + e.bound());
+        case DurationConstraintException e -> new BadInput(e.constraint() + ": " + e.getMessage());
+        case PeriodConstraintException e -> new BadInput(e.constraint() + ": " + e.getMessage());
         case SpanLimitException e -> new TooLarge(e.limit() + " " + e.bound() + " at " + e.index());
     };
 }
 ```
+
+A constraint refusal's message states the option and its value. Its `bound()` is the option's figure only where that
+is a whole number, a length or a duration's `fractionDigits`, and -1 for `MIN` to `MULTIPLE_OF`, whose bound is a
+`Duration` or a `Period` ([below](#the-bound-on-a-spans-length)).
 
 A minor version may add a reason, a constraint or a limit, and a caller that matches every one keeps a default arm. A
 new kind, a new permitted subclass of a base, is a change a caller sees: it breaks a switch with no `default`. A
@@ -398,7 +403,9 @@ TimeFormat millis = TimeFormat.builder().fractionDigits(3).build();
 millis.isValid("10:15:30.0001Z");                                        // false: finer than a millisecond
 ```
 
-`DateFormat.STANDARD` and its siblings are the formats with no option set. A format is immutable, and safe to share between
+`DateFormat.STANDARD` and its siblings are the formats with no option set. A span's and a count's `STANDARD` reads
+the standard's form under the library's default bounds: a text of up to 64 code points, and a count of the years 0000
+to 9999. A format is immutable, and safe to share between
 threads where its refusals are, as the library's own are. A builder refuses options that contradict each other or
 are out of range: both forms of one side, a lower bound above the upper or equal to it where either is exclusive, a step
 not above zero, a `fractionDigits` outside 0 to 9, a duration's bound or step past 2<sup>63</sup> - 1 nanoseconds, a
@@ -435,9 +442,8 @@ DateFormat.STANDARD.write(sink, day.year(), day.month(), day.day());
 int end = DateTimeFormat.STANDARD.write(buffer, at, 2026, 1, 31, 10, 15, 30, 0, 0, false);  // the index after
 ```
 
-A refusal answers an exception and never a value, so a validating read that says why, answering a value in place of a
-refusal, is no longer made of the refusal: a caller asks `isValid` or a `tryRead`, and reads again with the throwing
-refusal where it wants the reason and the index.
+A refusal answers an exception and never a value. A caller that wants a value in place of a refusal asks `isValid` or
+a `tryRead`, and reads again with the throwing refusal where it wants the reason and the index.
 
 **A write refusal is handed text, and never the value.** A write of a `String` hands the caller's own text, the same
 reference. A write of a value or of parts hands the text the write would have appended had it not been refused: the
@@ -520,10 +526,10 @@ the parts into a `byte[]` from an offset and answers the index after the text
 `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat`, `PeriodFormat` and `EpochSecondsFormat` each read a
 type's text and write it, under one set of options, from a builder. Each host type has one read and one write in the
 plain shapes, `readX(CharSequence)`, `readX(CharSequence, int, int)` and `write(StringBuilder, X)`, a `String` among
-them, so a caller binds every format alike (`FormatSurfaceTest`). The builder takes the options, of the names
-1.0.0's parsers gave them, and two refusals: `readRefusal` and `writeRefusal`, each the library's `throwing()` until
-given. A refusal answers the exception to throw, and never a value; a caller wanting a value in place of a refusal uses a try
-read. A format is immutable, is not generic, and is safe to share between threads where its refusals are.
+them, so a caller binds every format alike (`FormatSurfaceTest`). The builder takes the options and two refusals:
+`readRefusal` and `writeRefusal`, each the library's `throwing()` until given. A refusal answers the exception to
+throw, and never a value; a caller wanting a value in place of a refusal uses a try read. A format is immutable, is
+not generic, and is safe to share between threads where its refusals are.
 
 Every format has the same reads. `read` and the type's simple name read the type the library answers: `readLocalDate`,
 `readOffsetTime`, `readOffsetDateTime`, `readDuration`, `readPeriod`, and of a count both `readLong`, which allocates
@@ -536,8 +542,9 @@ answers, since its magnitude is at most 2<sup>63</sup> - 1 ns, and a period's `r
 back by `write(sink, long)` or `write(sink, int)`, and each allocates nothing. `readString` answers the text as given,
 judged by every option. `readValue` answers what a caller's value function makes of the fields, the function given at
 the read and not to the builder. Each has a form of a range and a form of a range of a `byte[]`, and `tryRead…` of each,
-in the same three forms, answers empty in place of a refusal, and `isValid` a boolean. Neither calls a refusal, and
-neither makes an exception.
+in the same three forms, answers empty in place of a refusal: `tryReadLocalDate` and its like, `tryReadString`,
+`tryReadValue`, a duration's `tryReadLong` and a period's `tryReadInt`. `isValid` answers a boolean. Neither calls a
+refusal, and neither makes an exception.
 
 ```java
 DurationFormat slot = DurationFormat.builder().min(Duration.ZERO).max(Duration.ofHours(8))
@@ -599,56 +606,17 @@ writes, and false where it would refuse, for an option, a length of the text it 
 text for, or a part no read gives. It never throws but for a null, calls neither refusal, makes no text and allocates
 nothing. `isWritable(text)` of a `String` answers as `isValid(text)` does, since a write of a text writes it as given
 where the read reads it. A value read is judged as the write of it: `PT05S` reads
-under `minLength(5)`, and `isWritable` of the value read is false, since a write makes `PT5S`. It replaces 1.0.0's
-`violation`, which answered the constraint broken: a caller who needs it writes, and the write refusal is handed it.
+under `minLength(5)`, and `isWritable` of the value read is false, since a write makes `PT5S`. It does not name the
+constraint broken: a caller who needs it writes, and the write refusal is handed it.
 
-### From 1.0.0's helpers
-
-The static helpers' reads and writes are gone, since each was a call on a format's `STANDARD`. `Dates` and
-`Durations`, left with nothing, are gone; `Times.of`, `DateTimes.of` and `Periods.of`, the value functions of the
-formats' own reads, stay, and so do `EpochSeconds.dateTime` and the count's text, which no format writes past its
-bounds. `X` is `Date`, `Time`, `DateTime`, `Duration` or `Period`, and `Host` its value's type: `LocalDate`,
-`OffsetTime`, `OffsetDateTime`, `Duration` or `Period`.
-
-| 1.0.0 | Now |
-|---|---|
-| `Xs.parse(text)`, and of a range or a `byte[]` | `XFormat.STANDARD.readHost(text)`, the same arguments: `DateFormat.STANDARD.readLocalDate(text)` |
-| `Xs.tryParse(text)`, and of a range | `XFormat.STANDARD.tryReadHost(text)`, the same arguments |
-| `Xs.isValid(text)`, and of a range or a `byte[]` | `XFormat.STANDARD.isValid(text)`, the same arguments |
-| `Dates.text(date)`, `Durations.text(duration)`, `Periods.text(period)` | `XFormat.STANDARD.write(sink, value)`, into the caller's `StringBuilder` |
-| `Times.text(time, zeroOffset)`, `DateTimes.text(dateTime, zeroOffset)` | `XFormat.STANDARD.write(sink, value, zeroOffset)`, or `write(sink, value)` at the format's `zeroOffset`, `UNKNOWN` unless set |
-| `Dates.writeText(year, month, day, destination, offset)` | `DateFormat.STANDARD.write(destination, offset, year, month, day)` |
-| `Times.writeText(…fields, zReading, destination, offset)`, and `DateTimes.writeText` | `write(destination, offset, …fields)` of a format built with that `zReading`: `TimeFormat.STANDARD` for `RFC_9557` |
-| `Durations.writeText(seconds, nano, destination, offset)` | `DurationFormat.STANDARD.write(destination, offset, seconds, nano)` |
-| `Periods.writeText(months, destination, offset)` | `PeriodFormat.STANDARD.write(destination, offset, months)` |
-| `Times.of`, `DateTimes.of`, `Periods.of` | the same |
-
-The writes into a `byte[]` take the destination first, as the writes into a `StringBuilder` take the sink, and answer
-the index after the text. A format's write is judged by its options, so `STANDARD`'s refuses a value it would refuse to
-read; 1.0.0's helpers refused the same. A year outside 0000 to 9999, and an offset not of whole minutes, given as
-parts, are refused through the write refusal's `unwritable`, a `DateTimeTextException`, where `writeText` threw an
-`IllegalArgumentException`; a duration's parts past 2<sup>63</sup> - 1 nanoseconds are a `SpanTextException` of
-`MAGNITUDE` the same way.
-
-`EpochSeconds`' reads were added after 1.0.0 and are gone before a release:
-
-| Unreleased | Now |
-|---|---|
-| `EpochSeconds.parse(text)` / `tryParse` | `EpochSecondsFormat.STANDARD.readInstant(text)` / `tryReadInstant` |
-| `EpochSeconds.parseLong(text)` / `tryParseLong` | `EpochSecondsFormat.STANDARD.readLong(text)` / `tryReadLong` |
-| `EpochSeconds.parseText(text)` / `tryParseText` | `EpochSeconds.text(EpochSecondsFormat.STANDARD.readLong(text))`, or of `tryReadLong` |
-| `EpochSeconds.isValid(text)` | `EpochSecondsFormat.STANDARD.isValid(text)` |
-| `EpochSeconds.text(long)`, `text(Instant)`, `writeText(long, byte[], int)` | the same, which now refuse a count outside the years 0000 to 9999 for `MIN` or `MAX`, as `EpochSecondsFormat.STANDARD.write` does; a format of wider bounds writes the rest |
-| `EpochSeconds.dateTime(long)` | the same |
-
-## What a parse allocates
+## What a read allocates
 
 Bytes allocated per call, for `2026-01-31`, `10:15:30.25+05:30`, `2026-01-31T10:15:30.25+05:30`, `P1DT1H30M0.5S`,
 `P1Y6M` and the count `1659578233`, each refused with one character out of place or one field out of range. **Beyond
 the value** is what a successful call allocates and drops: its bytes less those of the value built directly. A
 `tryRead`'s `Optional` (16 bytes) is counted beyond the value. For a form that returns a `boolean`, the figure is
 everything it allocates. A thrown refusal is the exception, its message and its stack trace, most of it the stack
-trace, which grows with the caller's stack: these were measured with the parse called from a frame 104 deep, as the
+trace, which grows with the caller's stack: these were measured with the read called from a frame 104 deep, as the
 trace counts frames. A constraint exception's message is made when it is asked for, so its refusal is the exception
 and its stack trace: 2,800 bytes for a date, 2,808 for a time and a date-time, whose exception holds its figure as a
 `long`, and for a count, whose exception holds the count of a length's text as a `long`, and 2,816 for a duration and
@@ -754,13 +722,13 @@ to the scan of one character at a time, which alone names a refusal's reason and
 the two to one answer. A span is read by the scan alone. `java.time`'s parsers are not used: they read ISO 8601's
 wider forms, so their answer is not this grammar's.
 
-Nanoseconds a call, measured of 1.0.0's facades and parsers, which the formats' reads and writes replace with the same
-scanner and writer, and have not been measured again. The table names the calls measured: `Dates.parse` is now
-`DateFormat.STANDARD.readLocalDate`, `text` a format's write into a `StringBuilder`, `writeText` its write into a
-`byte[]`, and "reading a caller's functions" the parser's of then, a format's `readValue` now. Median of 14
-timed runs over two JVMs, cycling through 1,024 distinct texts or values with
-fractions of 0 to 9 digits and offsets of `Z` and whole hours, JDK 25.0.2, Apple M3 Max, JIT warmed, with
-`java.time`'s call beside each:
+The figures below are of this repository's first commit, `5414654`, imported before 1.0.0, and no format's read or
+write has been measured. Each row names the call measured then, a static helper or a parser since removed, over a
+scanner and a writer since changed. The format's call in its place is `DateFormat.STANDARD.readLocalDate` for
+`Dates.parse` and its like for each type, a format's `write` into a `StringBuilder` for `text`, its `write` into a
+`byte[]` for `writeText`, and its `readValue` for reading a caller's functions. Nanoseconds a call, median of 14 timed
+runs over two JVMs, cycling through 1,024 distinct texts or values with fractions of 0 to 9 digits and offsets of `Z`
+and whole hours, JDK 25.0.2, Apple M3 Max, JIT warmed, with `java.time`'s call beside each:
 
 | | ns | `java.time`'s |
 |---|---|---|
@@ -777,7 +745,7 @@ fractions of 0 to 9 digits and offsets of `Z` and whole hours, JDK 25.0.2, Apple
 | `Durations.text` / `writeText` | 28 / 15 | `Duration.toString()`: 23 |
 | `Periods.text` / `writeText` | 15 / 7.1 | `Period.toString()`: 8.6 |
 
-Most of a date-time's `parse` is making the `OffsetDateTime`: the text is read in 28.
+Most of `DateTimes.parse` was making the `OffsetDateTime`: the text was read in 28.
 
 ## Building
 
