@@ -16,8 +16,9 @@ package io.ltr8.datetime;
 public interface PeriodValue<T> {
 
     /**
-     * The value of the period of {@code months}, signed, a year being twelve. What it returns, null included, is the
-     * read's result, and a {@code tryReadValue} answers a null empty.
+     * The value of the period of {@code months}, signed, a year being twelve. What it returns is the read's result. A
+     * value function may not answer null: every read through it, {@code readValue} and {@code tryReadValue} alike,
+     * throws a {@link NullPointerException} whose message is {@code the value function answered null}.
      */
     T of(int months);
 }

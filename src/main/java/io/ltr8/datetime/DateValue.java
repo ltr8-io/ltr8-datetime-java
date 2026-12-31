@@ -17,8 +17,9 @@ public interface DateValue<T> {
 
     /**
      * The value of the date {@code year}-{@code month}-{@code day}: a year of {@code 0} to {@code 9999}, a month of
-     * {@code 1} to {@code 12} and a day within that month. What it returns, null included, is the read's result, and a
-     * {@code tryReadValue} answers a null empty.
+     * {@code 1} to {@code 12} and a day within that month. What it returns is the read's result. A value function may
+     * not answer null: every read through it, {@code readValue} and {@code tryReadValue} alike, throws a
+     * {@link NullPointerException} whose message is {@code the value function answered null}.
      */
     T of(int year, int month, int day);
 }

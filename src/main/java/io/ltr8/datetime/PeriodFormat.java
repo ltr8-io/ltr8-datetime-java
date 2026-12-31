@@ -205,11 +205,13 @@ public final class PeriodFormat {
     /**
      * What {@code value} makes of the months of the period {@code [from, to)} of {@code text} names, if the options
      * admit it. The options are judged before {@code value} is called, so a refused period is never made; what it
-     * returns or throws is the read's, null included.
+     * returns or throws is the read's. A value function may not answer null: every read through it, {@code readValue}
+     * and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws RuntimeException what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(CharSequence text, int from, int to, PeriodValue<T> value) {
@@ -274,11 +276,12 @@ public final class PeriodFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, PeriodValue)} would answer, or empty where it would refuse the
-     * text. The refusal is not called. A value function that returns null is a {@code NullPointerException}, as at
-     * {@code readValue}.
+     * text. The refusal is not called. A value function may not answer null: every read through it, {@code readValue}
+     * and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      *
      * @throws IndexOutOfBoundsException if the range is not within {@code text}
-     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function returns null
+     * @throws NullPointerException if {@code text} or {@code value} is null, or the value function answers null
      */
     public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, PeriodValue<T> value) {
         return Formats.optional(judged(Formats.checked(text, from, to), from, to, Objects.requireNonNull(value,
@@ -374,6 +377,15 @@ public final class PeriodFormat {
     /** The greatest length of a text, in code points, in force: the one given, or 64 unless it is set. */
     public long maxLength() {
         return maxLength;
+    }
+
+    /**
+     * The largest {@code maxLength} the builder takes, in code points: 512, eight times the default. A
+     * {@link PeriodConstraintException.Constraint#MAX_LENGTH} refusal whose {@code bound()} is the format's
+     * {@code maxLengthCeiling()} cannot be moved by raising the option.
+     */
+    public long maxLengthCeiling() {
+        return Options.GREATEST_MAX_LENGTH;
     }
 
     public Optional<Period> min() {
@@ -498,7 +510,8 @@ public final class PeriodFormat {
      */
     private Object judged(Object text, int from, int to, PeriodValue<?> value, int mode) {
         long months = admitted(text, from, to, mode);
-        return months == NO_MONTHS ? REFUSED : Formats.made(value.of((int) months));
+        return months == NO_MONTHS ? REFUSED
+                : Objects.requireNonNull(value.of((int) months), "the value function answered null");
     }
 
     /**
@@ -621,7 +634,7 @@ public final class PeriodFormat {
 
         /**
          * The exception for {@code [from, to)} of {@code text}, of the form and past {@code limit}, which no option
-         * moves: a magnitude, or months, outside 32 bits.
+         * moves: months outside 32 bits.
          *
          * @param bound the figure passed, as {@link SpanLimitException#bound()} says it
          * @param index where, as {@link SpanLimitException#index()} says it: into {@code text}, not the range

@@ -438,6 +438,14 @@ class HubVectorsTest {
             if (refusal.bound() == null || refusal.bound() != figure) {
                 differences.add(name + " refused " + answered + ", expected the bound " + figure);
             }
+        } else if ("fraction_digits".equals(expected.constraint())) {
+            // The option is a whole number, which the refusal holds; a bound's, a span or an instant, it holds none.
+            long figure = HubSuite.integer(c.option("fraction_digits"));
+            if (refusal.bound() == null || refusal.bound() != figure) {
+                differences.add(name + " refused " + answered + ", expected the bound " + figure);
+            }
+        } else if (expected.constraint() != null && refusal.bound() != null) {
+            differences.add(name + " refused " + answered + ", expected no bound");
         }
     }
 
@@ -1354,7 +1362,7 @@ class HubVectorsTest {
 
         @Override
         public RuntimeException fractionDigits(CharSequence text, int from, int to, TimeFormat format, long bound) {
-            return answered(HubVectorsTest.constraint(TimeConstraintException.Constraint.FRACTION_DIGITS));
+            return answered(HubVectorsTest.figure(TimeConstraintException.Constraint.FRACTION_DIGITS, bound));
         }
 
         @Override
@@ -1379,7 +1387,7 @@ class HubVectorsTest {
         @Override
         public RuntimeException fractionDigits(CharSequence text, int from, int to, DateTimeFormat format,
                 long bound) {
-            return answered(HubVectorsTest.constraint(DateTimeConstraintException.Constraint.FRACTION_DIGITS));
+            return answered(HubVectorsTest.figure(DateTimeConstraintException.Constraint.FRACTION_DIGITS, bound));
         }
 
         @Override
@@ -1410,7 +1418,7 @@ class HubVectorsTest {
         @Override
         public RuntimeException fractionDigits(CharSequence text, int from, int to, DurationFormat format,
                 long bound) {
-            return answered(HubVectorsTest.constraint(DurationConstraintException.Constraint.FRACTION_DIGITS));
+            return answered(HubVectorsTest.figure(DurationConstraintException.Constraint.FRACTION_DIGITS, bound));
         }
 
         @Override
@@ -1551,11 +1559,12 @@ class HubVectorsTest {
         } catch (DateConstraintException e) {
             return constraint(e.constraint());
         } catch (TimeConstraintException e) {
-            return constraint(e.constraint());
+            return e.bound() < 0 ? constraint(e.constraint()) : figure(e.constraint(), e.bound());
         } catch (DateTimeConstraintException e) {
-            return constraint(e.constraint());
+            return e.bound() < 0 ? constraint(e.constraint()) : figure(e.constraint(), e.bound());
         } catch (DurationConstraintException e) {
-            return e.count() < 0 ? constraint(e.constraint()) : length(e.constraint(), e.count(), e.bound());
+            return e.count() >= 0 ? length(e.constraint(), e.count(), e.bound())
+                    : e.bound() < 0 ? constraint(e.constraint()) : figure(e.constraint(), e.bound());
         } catch (PeriodConstraintException e) {
             return e.count() < 0 ? constraint(e.constraint()) : length(e.constraint(), e.count(), e.bound());
         }
@@ -1563,6 +1572,11 @@ class HubVectorsTest {
 
     private static Refusal constraint(Enum<?> constraint) {
         return new Refusal(null, null, name(constraint), false);
+    }
+
+    /** A refusal for a constraint whose option is a whole number but no length, {@code fractionDigits}, and its figure. */
+    private static Refusal figure(Enum<?> constraint, long bound) {
+        return new Refusal(null, null, name(constraint), false, null, bound);
     }
 
     /** A refusal for a length, with the count of the text it was held to and the figure it was held to. */

@@ -91,8 +91,9 @@ public final class SpanSyntaxException extends SpanParserException {
     }
 
     /**
-     * What is wrong, for a person, and where: {@code "the month at index 5 is outside 01 to 12"}. It names no
-     * character and no field of the text. Its words may change; it is not the contract and not a format to parse.
+     * What is wrong, for a person, and where:
+     * {@code "expected the end of the text at index 3, where its form is complete"}. It names no character and no field
+     * of the text. Its words may change; it is not the contract and not a format to parse.
      */
     public String detail() {
         return getMessage();

@@ -4,9 +4,9 @@ package io.ltr8.datetime;
  * Thrown by a read of {@link EpochSecondsFormat} when the format's options refuse a text for its length, or the count
  * of seconds it is, and by its write of a count they refuse, or whose text is outside its lengths: a different type
  * from {@link DateTimeSyntaxException}, so that text not of the form and what is outside the options are told apart.
- * {@link #constraint()} names the option, and {@link #bound()} the figure a length was held to and {@link #count()} the
- * text's code points. The message states the option and its value, the format's own, and nothing of the text or the
- * count refused, so that a refusal is safe to log; it is for reading, and may change.
+ * {@link #constraint()} names the option, and {@link #bound()} the option's figure, a length or a count of seconds, and
+ * {@link #count()} a length's text's code points. The message states the option and its value, the format's own, and
+ * nothing of the text or the count refused, so that a refusal is safe to log; it is for reading, and may change.
  */
 public final class EpochSecondsConstraintException extends DateTimeParserException {
 
@@ -70,13 +70,14 @@ public final class EpochSecondsConstraintException extends DateTimeParserExcepti
     }
 
     /**
-     * The figure {@link #constraint()} held the text to, in code points: the format's {@code minLength} for
-     * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}; and -1 for any other
-     * constraint, which judges the count and not its text. A {@code maxLength} of 512, the most it may be set to, is
-     * one no option moves further.
+     * The figure of the option {@link #constraint()} names: the format's {@code minLength} for
+     * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}, in code points; and
+     * for a bound the count of seconds it holds, the option's or, where neither option of its side is set, the
+     * default's, {@code -62167219200} or {@code 253402300799}. A {@link Constraint#MAX_LENGTH} refusal whose
+     * {@code bound()} is the format's {@code maxLengthCeiling()} cannot be moved by raising the option.
      */
     public long bound() {
-        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? (int) figure : -1;
+        return figure;
     }
 
     /**

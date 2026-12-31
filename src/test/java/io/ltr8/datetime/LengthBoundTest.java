@@ -230,10 +230,10 @@ class LengthBoundTest {
                 PeriodConstraintException.class, () -> periods.readPeriod("P100Y6M")).getMessage());
         assertEquals(-1, assertThrows(DateConstraintException.class,
                 () -> DateFormat.builder().min(LocalDate.of(2026, 1, 1)).build().readLocalDate("2025-12-31")).bound());
-        assertEquals(-1, assertThrows(TimeConstraintException.class,
-                () -> TimeFormat.builder().fractionDigits(0).build().readOffsetTime("10:15:30.5Z")).bound());
-        assertEquals(-1, assertThrows(DateTimeConstraintException.class,
-                () -> DateTimeFormat.builder().fractionDigits(0).build().readOffsetDateTime("2026-01-31T10:15:30.5Z"))
+        assertEquals(2, assertThrows(TimeConstraintException.class,
+                () -> TimeFormat.builder().fractionDigits(2).build().readOffsetTime("10:15:30.555Z")).bound());
+        assertEquals(2, assertThrows(DateTimeConstraintException.class,
+                () -> DateTimeFormat.builder().fractionDigits(2).build().readOffsetDateTime("2026-01-31T10:15:30.555Z"))
                 .bound());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
         assertEquals("the text is shorter than minLength, 5 code points", assertThrows(
@@ -247,7 +247,10 @@ class LengthBoundTest {
                 PeriodConstraintException.class, () -> PeriodFormat.STANDARD.readPeriod(longer)).getMessage());
     }
 
-    /** A length refusal carries its bound as data; a refusal of a value, of a date, a time or a date-time, -1. */
+    /**
+     * A length refusal carries its bound as data, and so does a refusal for {@code fractionDigits}, a whole number; a
+     * refusal for a bound held in the value's own type, a date, a time, a date-time, a duration or a period, -1.
+     */
     @Test
     void aLengthRefusalCarriesItsBoundAndARefusalOfTheValueNone() {
         String longest = "P" + "0".repeat(511) + "1D";
@@ -264,16 +267,18 @@ class LengthBoundTest {
         assertEquals(-1, assertThrows(DurationConstraintException.class,
                 () -> DurationFormat.builder().multipleOf(Duration.ofMinutes(15)).build().readDuration("PT10M")).bound(
                 ));
-        assertEquals(-1, assertThrows(DurationConstraintException.class,
+        assertEquals(2, assertThrows(DurationConstraintException.class,
+                () -> DurationFormat.builder().fractionDigits(2).build().readDuration("PT0.555S")).bound());
+        assertEquals(0, assertThrows(DurationConstraintException.class,
                 () -> DurationFormat.builder().fractionDigits(0).build().readDuration("PT0.5S")).bound());
         assertEquals(-1, assertThrows(PeriodConstraintException.class,
                 () -> PeriodFormat.builder().max(Period.ofYears(1)).build().readPeriod("P2Y")).bound());
         assertEquals(-1, assertThrows(DateConstraintException.class,
                 () -> DateFormat.builder().min(LocalDate.of(2026, 1, 1)).build().readLocalDate("2025-12-31")).bound());
-        assertEquals(-1, assertThrows(TimeConstraintException.class,
-                () -> TimeFormat.builder().fractionDigits(0).build().readOffsetTime("10:15:30.5Z")).bound());
-        assertEquals(-1, assertThrows(DateTimeConstraintException.class,
-                () -> DateTimeFormat.builder().fractionDigits(0).build().readOffsetDateTime("2026-01-31T10:15:30.5Z"))
+        assertEquals(2, assertThrows(TimeConstraintException.class,
+                () -> TimeFormat.builder().fractionDigits(2).build().readOffsetTime("10:15:30.555Z")).bound());
+        assertEquals(2, assertThrows(DateTimeConstraintException.class,
+                () -> DateTimeFormat.builder().fractionDigits(2).build().readOffsetDateTime("2026-01-31T10:15:30.555Z"))
                 .bound());
         byte[] octets = "<P1Y>".getBytes(StandardCharsets.US_ASCII);
         assertEquals(5, assertThrows(PeriodConstraintException.class,

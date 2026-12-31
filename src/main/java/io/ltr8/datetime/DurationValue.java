@@ -19,7 +19,9 @@ public interface DurationValue<T> {
      * The value of the duration of {@code seconds} and {@code nano} nanoseconds, as {@link java.time.Duration} holds
      * one: {@code nano} is {@code 0} to {@code 999999999} and added to {@code seconds}, which carries the sign, so
      * {@code -PT0.5S} is {@code -1} and {@code 500000000}. Its magnitude is at most 2<sup>63</sup> - 1 nanoseconds.
-     * What it returns, null included, is the read's result, and a {@code tryReadValue} answers a null empty.
+     * What it returns is the read's result. A value function may not answer null: every read through it,
+     * {@code readValue} and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is
+     * {@code the value function answered null}.
      */
     T of(long seconds, int nano);
 }

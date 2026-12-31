@@ -285,10 +285,22 @@ syntax refusal. Its `constraint()` is
 `MAX_LENGTH`, or `MIN_LENGTH` where a caller has set a `minLength`, its `bound()` is the figure, and its message states
 it, as `the text is longer than maxLength, 64 code points`. Its `count()` is the text's length in code points, of the
 text read or, of a write, of the text the write would have written: `PT24H` under a `maxLength` of 3 is refused with
-`bound()` 3 and `count()` 5. A text over a `maxLength` of 512, the most it may be set to, can be moved no further: its
-receiver tells so by `bound()`. Every other constraint refusal, of a value and not a text's length, answers `bound()`
-with -1, a date's, a time's and a date-time's among them, and a duration's, a period's and a count's answer `count()`
-with -1.
+`bound()` 3 and `count()` 5. A format answers the most its builder takes, 512, by `maxLengthCeiling()`, on
+`DurationFormat`, `PeriodFormat` and `EpochSecondsFormat`. A `MAX_LENGTH` refusal whose `bound()` is the format's
+`maxLengthCeiling()` cannot be moved by raising the option.
+
+**Every other constraint refusal**, of a value and not a text's length, answers `bound()` with the option's figure
+where it is a whole number, and with -1 where the option is a value of the value's own type:
+
+| Constraint | Of | `bound()` | The refusal's hook is handed |
+|---|---|---|---|
+| `FRACTION_DIGITS` | a time, a date-time, a duration | `fractionDigits` | `fractionDigits(…, long bound)`, the same figure |
+| `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX` | a count of seconds | the bound's count of seconds, the option's or, where neither of its side is set, `-62167219200` or `253402300799` | `bound(…, long bound)`, the same figure |
+| `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX` | a date, a time, a date-time, a duration, a period | -1 | `bound(…, bound)`, the bound in its own type |
+| `MULTIPLE_OF` | a duration, a period | -1 | `bound(…, bound)`, the step in its own type |
+
+`count()` is a length's alone: a duration's, a period's and a count's answer it with -1 for every other constraint. A
+refusal holds no figure read from the text.
 A minor version may add a constraint; a caller that matches every constraint keeps a default arm. A new kind of refusal
 is a change a caller sees too ([Refusals](#refusals)).
 
@@ -410,8 +422,8 @@ very sequence the read was given, the same reference, with the range**, and a re
 same array as a `CharSequence`, a character an octet, made only where it is refused, so that an index into it is an
 index into the array (`SecondPassTest` holds both). `tryReadValue` makes
 its value with the value function and answers a refusal empty itself, never calling the refusal; `isValid` and
-`isWritable` call neither. A value function that returns null is a `NullPointerException`, "the value function returned
-null", from `readValue` and `tryReadValue` alike: no read answers null, and a try read's empty is a refusal alone.
+`isWritable` call neither. A value function may not answer null: every read through it, `readValue` and
+`tryReadValue` alike, throws a `NullPointerException` whose message is `the value function answered null`.
 The fields are written back by the format's write of parts, into a `StringBuilder` or from an offset of a `byte[]`:
 
 ```java

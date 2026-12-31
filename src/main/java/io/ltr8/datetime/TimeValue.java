@@ -16,13 +16,14 @@ package io.ltr8.datetime;
 public interface TimeValue<T> {
 
     /**
-     * The value of the time the fields state: {@code hour} {@code 0} to {@code 23}, {@code minute} and
-     * {@code second} {@code 0} to {@code 59}, {@code nano} the fraction in nanoseconds, {@code 0} to
-     * {@code 999999999}, and {@code offsetSeconds} the offset as written, east of UTC positive, a whole number of
-     * minutes within {@code -23:59} to {@code +23:59}. {@code unknownOffset} is true for the unknown offset, a time
-     * known in UTC whose local offset is not, whose {@code offsetSeconds} is 0: {@code -00:00}, and {@code Z} or
-     * {@code z} under the format's {@link ZReading#RFC_9557}, the default. What it returns, null included, is the
-     * read's result, and a {@code tryReadValue} answers a null empty.
+     * The value of the time the fields state: {@code hour} {@code 0} to {@code 23}, {@code minute} and {@code second}
+     * {@code 0} to {@code 59}, {@code nano} the fraction in nanoseconds, {@code 0} to {@code 999999999}, and
+     * {@code offsetSeconds} the offset as written, east of UTC positive, a whole number of minutes within
+     * {@code -23:59} to {@code +23:59}. {@code unknownOffset} is true for the unknown offset, a time known in UTC whose
+     * local offset is not, whose {@code offsetSeconds} is 0: {@code -00:00}, and {@code Z} or {@code z} under the
+     * format's {@link ZReading#RFC_9557}, the default. What it returns is the read's result. A value function may not
+     * answer null: every read through it, {@code readValue} and {@code tryReadValue} alike, throws a
+     * {@link NullPointerException} whose message is {@code the value function answered null}.
      */
     T of(int hour, int minute, int second, int nano, int offsetSeconds, boolean unknownOffset);
 }

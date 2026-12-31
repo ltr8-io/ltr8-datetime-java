@@ -4,11 +4,11 @@ import java.time.Duration;
 
 /**
  * Thrown by a read of {@link DurationFormat} when the format's options refuse a text for its length, or the duration it
- * is, and by its write of a duration they refuse, or whose text is outside its lengths: a different type from {@link
- * SpanSyntaxException}, so that text not of the form and what is outside the options are told apart. {@link
- * #constraint()} names the option, and {@link #bound()} the figure a length was held to and {@link #count()} the text's
- * code points. The message states the option and its value, the format's own, and nothing of the text or the duration
- * refused, so that a refusal is safe to log; it is for reading, and may change.
+ * is, and by its write of a duration they refuse, or whose text is outside its lengths: a different type from
+ * {@link SpanSyntaxException}, so that text not of the form and what is outside the options are told apart.
+ * {@link #constraint()} names the option, and {@link #bound()} the option's figure, a length or {@code fractionDigits},
+ * and {@link #count()} a length's text's code points. The message states the option and its value, the format's own,
+ * and nothing of the text or the duration refused, so that a refusal is safe to log; it is for reading, and may change.
  */
 public final class DurationConstraintException extends SpanParserException {
 
@@ -45,7 +45,7 @@ public final class DurationConstraintException extends SpanParserException {
     }
 
     private final Constraint constraint;
-    /** The option's figure, a length or {@code fractionDigits}; or 0, where the option is a {@code Duration}. */
+    /** The option's figure, a length or {@code fractionDigits}; or -1, where the option is a {@code Duration}. */
     private final long figure;
     /** The code points of the text a length was held to, or -1. */
     private final long count;
@@ -66,7 +66,7 @@ public final class DurationConstraintException extends SpanParserException {
     DurationConstraintException(Constraint constraint, Duration value) {
         super(null);
         this.constraint = constraint;
-        this.figure = 0;
+        this.figure = -1;
         this.count = -1;
         this.value = value;
     }
@@ -82,13 +82,14 @@ public final class DurationConstraintException extends SpanParserException {
     }
 
     /**
-     * The figure {@link #constraint()} held the text to, in code points: the format's {@code minLength} for
-     * {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}; and -1 for any other
-     * constraint, which judges the duration and not its text. A {@code maxLength} of 512, the most it may be set to, is
-     * one no option moves further.
+     * The figure of the option {@link #constraint()} names, where it is a whole number: the format's {@code minLength}
+     * for {@link Constraint#MIN_LENGTH} and its {@code maxLength} for {@link Constraint#MAX_LENGTH}, in code points,
+     * and its {@code fractionDigits} for {@link Constraint#FRACTION_DIGITS}; and -1 for a bound and for
+     * {@code MULTIPLE_OF}, each a {@code Duration} and no whole number. A {@link Constraint#MAX_LENGTH} refusal whose
+     * {@code bound()} is the format's {@code maxLengthCeiling()} cannot be moved by raising the option.
      */
     public long bound() {
-        return constraint == Constraint.MIN_LENGTH || constraint == Constraint.MAX_LENGTH ? figure : -1;
+        return figure;
     }
 
     /**
